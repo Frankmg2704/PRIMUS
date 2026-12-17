@@ -1,4 +1,5 @@
 name: Rust CI
+
 on:
   push:
     branches: [main, "prototype/**"]
@@ -6,19 +7,43 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   test-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout the event ref
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+
+      - name: Generate dependency lockfile
+        run: cargo generate-lockfile
+
       - name: Check formatting
         run: cargo fmt --all -- --check
+
       - name: Run tests
-        run: cargo test --all-targets
+        run: cargo test --all-targets --locked
+
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets --locked -- -D warnings
+
       - name: Build release
-        run: cargo build --release
+        run: cargo build --release --locked
+
+      - name: Upload generated Cargo.lock
+        if: ${{ always() && hashFiles('Cargo.lock') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: generated-cargo-lock
+          path: Cargo.lock
+          retention-days: 7
