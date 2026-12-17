@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      run_full_lab001:
+        description: "Run the full 20-train/20-holdout per-family LAB-001 pilot for three seeds"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,6 +61,18 @@ jobs:
         run: |
           python experiments/primus-lab001/runner.py --exe target/release/primus.exe --output "$env:RUNNER_TEMP/primus-lab001" --train-per-family 4 --holdout-per-family 6 --seed 4201
 
+      - name: Run full multi-seed PRIMUS-LAB-001 development pilot
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_lab001 }}
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "primus-lab001-full"
+          $seeds = @(4201, 20261217, 8675309)
+          foreach ($seed in $seeds) {
+            $output = Join-Path $base "seed-$seed"
+            python experiments/primus-lab001/runner.py --exe target/release/primus.exe --output $output --train-per-family 20 --holdout-per-family 20 --seed $seed
+            if ($LASTEXITCODE -ne 0) { throw "LAB-001 full pilot failed for seed $seed" }
+          }
+
       - name: Upload Windows validation report
         if: success()
         uses: actions/upload-artifact@v7
@@ -77,4 +95,11 @@ jobs:
         with:
           name: primus-lab001-results
           path: ${{ runner.temp }}/primus-lab001
+          retention-days: 14
+      - name: Upload full multi-seed PRIMUS-LAB-001 results
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && inputs.run_full_lab001 }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: primus-lab001-full-multiseed
+          path: ${{ runner.temp }}/primus-lab001-full
           retention-days: 14
