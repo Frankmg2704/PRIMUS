@@ -153,7 +153,16 @@ Import refuses an existing destination; it never merges into or replaces the def
 .\primus.exe doctor
 \`\`\`
 
-\`doctor\` reports schema version, SQLite integrity, FTS5 availability, record counts, and the number of evidence-supported records eligible for automatic retrieval.
+\`doctor\` reports schema version, SQLite integrity, FTS5 availability and external-content integrity, record counts, and the number of evidence-supported records eligible for automatic retrieval. It fails when the FTS index does not match canonical knowledge content.
+
+Repair the derived full-text index without changing canonical claims or evidence:
+
+```powershell
+.\primus.exe rebuild-fts
+.\primus.exe doctor
+```
+
+`rebuild-fts` reconstructs the FTS5 index from the `knowledge` table and verifies the result. Backups and JSONL imports also verify FTS5 consistency; JSONL import rebuilds the index before publishing the new database.
 
 ## 10. Validate the reference PC
 
