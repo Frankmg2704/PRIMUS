@@ -1,6 +1,6 @@
 # ADR-0008: Versioned portable JSONL export/import
 
-- **Status:** Proposed design; implementation deferred until restore-to-new-path passes its Windows CI gate.
+- **Status:** Accepted and implemented; Windows CI run `50096629767` validated JSONL export/import, SHA-256 tamper rejection, round-trip preservation, and safe new-destination import.
 - **Date:** 2026-12-17
 - **Related:** ADR-0006 (epistemic state and provenance), ADR-0007 (SQLite backup and recovery).
 
@@ -78,6 +78,11 @@ A valid digest proves that the file has not changed relative to its own footer; 
 - Simulate disk/write failure and prove no partial final export/import destination is left behind.
 - Import into an existing destination is refused without modifying the existing file.
 - Export while the live database receives writes and prove the output is one internally consistent snapshot.
+
+
+## Implementation status
+
+The version-1 format is implemented in the model-free Rust core. The importer validates all lines before opening the staging database, preserves explicit knowledge row IDs and provenance state, inserts supersession links after all knowledge rows exist, rebuilds FTS5, validates SQLite integrity and foreign keys, and publishes only a new destination path. Windows CI run `50096629767` passed 23 unit tests, Clippy, release build, and the end-to-end JSONL CLI workflow. See `docs/PROTOTYPE_TEST_REPORT.md` for runner details and metrics.
 
 ## Consequences
 
