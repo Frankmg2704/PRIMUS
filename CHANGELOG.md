@@ -24,11 +24,11 @@ This file records user-visible and architectural changes. Detailed implementatio
 - PRIMUS-LAB-001 deterministic, model-free transfer simulator with five baselines, per-condition isolated PRIMUS databases, JSONL export/import restart validation, and task/applicability/abstention/negative-transfer reports.
 
 ### Model-free learning evaluation
-- Added PRIMUS-LAB-001, a deterministic typed workflow simulator and memory-policy comparison harness (B0–B4), with 14 unit tests, JSONL restart validation, paired negative-transfer metrics, applicability/abstention precision and recall, and action-budget enforcement.
+- Added PRIMUS-LAB-001, a deterministic typed workflow simulator and memory-policy comparison harness (B0–B4), with 15 unit tests, seed-dependent held-out scenario assignment, JSONL restart validation, paired negative-transfer metrics, applicability/abstention precision and recall, and action-budget enforcement.
 - Added the LAB-001 runbook and accepted evaluation contract in ADR-0009.
-- Windows CI run 50107914680 passed 30 Rust tests, 14 LAB-001 tests, Clippy, release build, CLI smoke validation, and the reduced model-free experiment.
+- Windows CI run 50110705731 passed 30 Rust tests, 15 LAB-001 tests, Clippy, release build, CLI validation, and the v0.3 reduced model-free experiment.
 - Smoke (4 training + 6 held-out tasks per family): B0 6/12, B1 0/12, B2 0/12, B3 6/12, B4 8/12. B3 exposed two paired negative-transfer cases; B4 had none and abstained correctly on all six out-of-scope cases in this sample.
-- This is a simulator-only development signal. The 20/20-per-family multi-seed pilot and reference-PC resource validation remain pending.
+- The v0.3 scenario generator rotates held-out variants by seed modulo 3. The three-seed full pilot (20 train/20 held-out per family) and reference-PC resource validation remain pending.
 ### Portable interchange
 - The versioned JSONL format and validation contract are specified in [ADR-0008](docs/DECISIONS/ADR-0008-portable-jsonl.md).
 - Export/import is implemented and passed Windows CI run `50096629767`; import always creates a new database and never merges into the active profile.
@@ -53,7 +53,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Windows CI run `50093615151` passed formatting, **19/19 tests**, Clippy, release build, full CLI smoke workflow, and artifact uploads. Restore created a verified 86,016-byte database from an 86,016-byte backup, preserved evidence/refutation history, excluded post-snapshot writes, and refused existing destinations.
 - Windows CI run `50096629767` passed formatting, **23/23 tests**, Clippy, release build, and end-to-end CLI smoke. JSONL export produced 13,209 bytes; import recreated a 94,208-byte database, preserved claim/evidence/audit states and abstention, rebuilt FTS5, and rejected a tampered file and existing destination. The runner was an AMD EPYC Windows Server 2025 host, not the reference PC.
 - Windows CI run `50101805796` passed formatting, **30/30 tests**, Clippy, release build, and full Windows validation. FTS5 integrity verification detected a deliberately stale index; `rebuild-fts` repaired it and `doctor` reported `fts5_integrity=ok`. The runner was an AMD EPYC Windows Server 2025 host, not the reference PC.
-- Windows CI run `50107914680` passed formatting, Rust tests, Clippy, release build, the Windows CLI validation, **14 Python LAB-001 tests**, and the model-free five-baseline smoke pilot. Seed 4201: B0 6/12, B1 0/12, B2 0/12, B3 6/12, B4 8/12; B4 had zero negative transfer and 100% applicability/abstention precision and recall on the 12-task smoke. This is simulator validation, not proof of general learning.
+- Windows CI run `50107914680` passed formatting, Rust tests, Clippy, release build, the Windows CLI validation, **15 Python LAB-001 tests**, and the model-free five-baseline smoke pilot. Seed 4201: B0 6/12, B1 0/12, B2 0/12, B3 6/12, B4 8/12; B4 had zero negative transfer and 100% applicability/abstention precision and recall on the 12-task smoke. This is simulator validation, not proof of general learning.
 - Backup runner measurements: 2,704,384-byte executable; average add 56.27 ms; average search 8.56 ms; SQLite integrity `ok`. These are CI measurements, not reference-PC performance.
 - An earlier smoke-test assertion mismatch was corrected in `12a1d7e`; no application behavior had to be weakened.
 - CI measurements are from GitHub-hosted Windows runners and must not be described as measurements of the reference H81M-CT / i3-4170 PC.
