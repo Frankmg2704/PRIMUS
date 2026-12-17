@@ -1,73 +1,79 @@
 # PRIMUS-LAB-001 runbook
 
-**Status:** The deterministic harness and Windows CI smoke validation passed in run `50107914680`. This is a small one-seed simulator result, not proof of general learning or autonomous capability.
+**Status:** Typed simulator and memory integration implemented; reduced Windows CI smoke passed in run 50107914680. The result is a development signal inside the simulator, not statistical proof or evidence of general intelligence.
 
-## Purpose
+## Purpose and safety boundary
 
-PRIMUS-LAB-001 checks whether structured experience stored by the Rust/SQLite memory core can be selected and reused on later simulator tasks. The harness has no LLM, does not call the network, and exposes no real files, shell, processes, accounts, or external tools to the simulated agent.
+PRIMUS-LAB-001 compares five model-free memory policies on two deterministic task families. The simulated agent can only submit typed operations to an in-memory state machine. It has no access to host files, shell commands, processes, network, accounts, or real-world actions.
 
-Python 3.12 is optional research orchestration only. It is not a PRIMUS runtime dependency. All durable experiment memories are written through the PRIMUS CLI and SQLite, exported as JSONL, imported into a fresh database, and retrieved after that restart.
+Python 3.12 is optional experiment orchestration, not a PRIMUS runtime dependency. Durable memory uses the real Rust/SQLite CLI. Before holdout evaluation, each isolated profile is exported to JSONL, imported into a fresh database, checked with doctor, and queried from the restored profile.
 
 ## Run it
 
-Build the normal release CLI, then use a new, empty output folder:
+Build the Windows release CLI and use a new, empty output directory:
 
-```powershell
-cargo build --release --locked
-python -m unittest discover -s experiments/primus-lab001 -p "test_*.py"
-python .\experiments\primus-lab001\runner.py --exe .\target\release\primus.exe --output .\out\primus-lab-001 --train-per-family 20 --holdout-per-family 20 --seed 20261217
-```
+    cargo build --release --locked
+    python experiments/primus-lab001/runner.py --exe target/release/primus.exe --output .\lab001-results --train-per-family 20 --holdout-per-family 20 --seed 4201
 
-The full development pilot contains 40 training tasks and 40 held-out tasks (20 per family), repeated over multiple seeds. It is development-scale, not statistical proof. CI runs a smaller smoke configuration with 4 training and 6 held-out tasks per family (8 training and 12 held-out tasks overall).
+The full development pilot contains 20 training and 20 held-out tasks per family (40 in each split). Repeat it with multiple predeclared seeds before making a substantive transfer claim. CI runs a smaller smoke configuration of 4 training and 6 held-out tasks per family.
 
-The output folder must be empty or new. The runner refuses to overwrite existing results.
+The runner refuses to overwrite a non-empty output directory.
 
-## Task families and scope
+## Task families
 
-- **Order-sensitive workflow:** typed operations have prerequisite order. Training includes two known dependency profiles; held-out tasks use new IDs and values and add a third profile with a changed dependency.
-- **Validation/recovery workflow:** typed inspection, invalidation or manifest creation, rebuild, validation, publication, and verification. The held-out set includes a profile whose validation requirements were not present in training.
+- **Order flow:** typed inspection, validation, reservation, commit, and verification. A held-out variant requires an additional audit operation.
+- **Recovery:** stale-index repair, an already-consistent state that should not be unnecessarily repaired, and a missing-source case requiring escalation.
 
-Every task has a unique nonce. The action simulator rejects mismatched task scope, unknown actions, and actions whose preconditions are not met. Rejected actions do not change the simulated state. All policies have the same per-task action budget.
+Every task has a unique task reference. Procedures abstract that reference into a parameter slot. The executor validates operation order, target reference, required steps, and a shared eight-action budget. Invalid operations stop execution before later transitions.
 
-## Compared conditions
+## Compared policies
 
-| Condition | Memory policy |
+| Baseline | Policy |
 |---|---|
-| B0 | No memory; one fixed default recipe per family. |
-| B1 | Bounded recent context; the four most recent interleaved training episodes (two per family), without profile/variant filtering. |
-| B2 | Raw episodic retrieval; FTS5 retrieves an episode for the matching family, without exact variant filtering. Its original task reference makes direct reuse fail the simulator's scope check. |
-| B3 | Abstract procedure; the family procedure is reused without checking its variant/applicability conditions. |
-| B4 | Selective procedure; activation/scope conditions must match. Otherwise it abstains from that procedure and uses the fixed generic fallback. |
+| B0 | No memory; fixed generic baseline plan per family. |
+| B1 | Bounded recent-context episodes held in process memory; no procedure abstraction. |
+| B2 | Raw episodes retrieved from PRIMUS FTS5; task-specific action references remain unchanged. |
+| B3 | Abstract typed procedure retrieved through evidence-gated answer-search, without checking applicability. |
+| B4 | Abstract procedure with activation and negative-applicability checks. Out-of-scope procedures are rejected and the fixed safe baseline is used. |
 
-Training episodes are deterministic successful demonstrations produced by a simulator oracle. Procedure records are extracted only from consistent training demonstrations and linked to curated task-outcome evidence. The evaluation tasks are never used to create or revise memory.
+B2–B4 have isolated PRIMUS databases. B2 stores raw episodes. B3 and B4 additionally derive typed procedures from consistent successful training episodes, replace task references with a parameter slot, and link each procedure to curated simulator-outcome evidence. Holdout tasks are never used to create or revise memory.
 
-## Persistence and reproducibility
+## Persistence and output
 
-Each condition receives an isolated database. Before evaluation the runner:
-1. exports that database to a versioned JSONL snapshot;
-2. imports the snapshot into a new database file;
-3. runs doctor and checks SQLite and FTS5 integrity;
-4. retrieves the stored memories from the restarted database.
+Before evaluation, every condition's profile is exported and imported into a new database. The runner checks SQLite and FTS5 integrity and verifies episode/procedure retrieval after restart.
 
-The runner records the seed, task IDs, CLI version, commit, condition, memory snapshot digest, database/export sizes, raw outcomes, failures, and elapsed time.
+The output directory contains:
 
-## Artifacts
+- manifest.json: seed, task counts and IDs, executable SHA-256, commit, per-profile export sizes and digests, and restart verification.
+- results.jsonl: one result per baseline/task pair, including decision, failure, success, and negative transfer.
+- summary.json and summary.md: overall and per-family comparisons, paired deltas, applicability, abstention, budget, and latency metrics.
+- failures.md: failed, abstained, and negative-transfer attempts.
+- resource.csv: profile export sizes and policy latency.
+- profiles/B0.jsonl through profiles/B4.jsonl: portable snapshots used for the restored profiles.
 
-- manifest.json: protocol, seeds, split IDs, environment, executable version, commit, conditions, and per-condition snapshot metadata.
-- results.jsonl: one result per task and condition, including selected memory, planned action sequence, typed errors, abstention, and success.
-- summary.md: aggregate comparison of the five conditions.
-- resource.csv: per-condition database/export sizes and setup time.
-- failures.md: every failed held-out task and its selected policy.
-- memory-b0.jsonl through memory-b4.jsonl: exact portable memory snapshots used after restart.
+## First validated smoke result
 
-## Interpretation limits
+Windows CI run 50107914680, commit b4fd1f57259b10f3412b0a22486c7853eee6c76f61a1c6a330558cc3bbc3bd5c, passed 30 Rust tests, 14 simulator tests, Clippy, release build, Windows CLI validation, and the LAB-001 smoke pilot.
 
-A green CI run proves only that the harness, CLI, persistence, and result accounting work. It does not prove learning. The simulator's training oracle supplies successful demonstrations; the experiment measures whether memory policies persist, retrieve, scope, and transfer those procedures to new task IDs/values. The third profile measures out-of-scope rejection and fallback.
+The smoke used 4 training and 6 held-out tasks per family (8 training and 12 held-out total):
 
-A learning claim requires repeatable paired held-out benefit, per-family reporting, no concealed regression, correct scope/abstention, retained provenance after restart, and budget compliance. The initial simulator result applies only to these declared task families. It is not evidence of general intelligence or broad real-world autonomy.
+| Baseline | Held-out success | Negative transfer | Interpretation |
+|---|---:|---:|---|
+| B0 | 6/12 (50.0%) | 0 | Reference policy. |
+| B1 | 0/12 (0.0%) | 6 | Raw recent episodes carried task-specific references. |
+| B2 | 0/12 (0.0%) | 6 | Retrieved raw episodes retained their original task references. |
+| B3 | 6/12 (50.0%) | 2 | The unguarded procedure caused two paired regressions. |
+| B4 | 8/12 (66.7%) | 0 | Two more recovery tasks succeeded; no B0 success regressed. |
 
-The reference H81M-CT / i3-4170 PC has not been measured by GitHub-hosted CI. Run the full pilot and the separate hardware-validation script on that PC only when the local build and power situation permit.
+B4 reported 100% applicability precision/recall and 100% abstention precision/recall in this small declared set. It rejected all six out-of-scope procedure uses. No baseline exceeded the eight-action budget.
 
-## Latest CI smoke result
+Interpretation: this smoke demonstrates that raw episode storage/retrieval alone did not adapt task-specific parameters in this fixed executor, and that procedure scope checks prevented the negative-transfer cases exposed by B3. It is not a claim that PRIMUS has learned a general skill; the simulator's training oracle supplies successful demonstrations, and the policy logic is deterministic.
 
-Windows CI run [50107914680](https://github.com/Frankmg2704/PRIMUS/actions/runs/50107914680) passed the full Rust pipeline and LAB-001 smoke. For seed 4201 (4 training and 6 held-out tasks per family), B0 scored 6/12, B1 0/12, B2 0/12, B3 6/12, and B4 8/12. B4 had 100% applicability and abstention precision/recall in this small split and zero negative transfer; B3 had two negative-transfer cases. These results only validate the harness and demonstrate policy differences in this simulator. They are not a general learning claim.
+## Limitations and next evaluation
+
+- One small smoke seed is not statistically conclusive.
+- B1 and B2 are deliberately non-abstracting controls; they do not rewrite old task references.
+- The executor and applicability policy are hand-specified. This test evaluates memory persistence, retrieval, abstraction, scope, and policy behavior—not autonomous procedure discovery.
+- Repeat the full 20/20-per-family pilot over multiple seeds and report each family separately.
+- CI performance measurements come from GitHub-hosted Windows runners, not the H81M-CT / i3-4170 reference PC.
+- Do not integrate Qwen, embeddings, curiosity scheduling, or real-world tools until the model-free results and target-PC resource envelope have been reviewed.
