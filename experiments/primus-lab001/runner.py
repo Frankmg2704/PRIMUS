@@ -1,0 +1,566 @@
+#!/usr/bin/env python3
+"""PRIMUS-LAB-001 deterministic, model-free procedure-transfer pilot.
+
+The simulator has no access to host files, shell commands, networks, or accounts.
+The PRIMUS CLI is used only for local memory persistence and retrieval.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterable
+
+LAB_VERSION = "primus-lab001-v0.1"
+BASELINES = ("B0", "B1", "B2", "B3", "B4")
+EPISODE_MARKER = "LAB001_EPISODE "
+PROCEDURE_MARKER = "LAB001_PROCEDURE "
+UUID_PATTERN = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+
+
+@dataclass(frozen=True)
+class Task:
+    task_id: str
+    family: str
+    task_ref: str
+    scenario: str
+    context: dict[str, Any]
+    required_ops: tuple[str, ...]
+
+    def public_observation(self) -> dict[str, Any]:
+        return {"task_id": self.task_id, "family": self.family, "task_ref": self.task_ref, **self.context}
+
+    def oracle_actions(self) -> list[dict[str, str]]:
+        return [{"op": op, "target": self.task_ref} for op in self.required_ops]
+
+
+@dataclass(frozen=True)
+class SimulationOutcome:
+    success: bool
+    failure_code: str | None
+    completed_steps: int
+    attempted_steps: int
+
+
+def make_task(family: str, split: str, index: int, seed: int) -> Task:
+    import random
+
+    rng = random.Random(f"{seed}:{split}:{family}:{index}")
+    task_id = f"{split}-{family}-{index:03d}"
+    task_ref = f"REF-{rng.randrange(100000, 999999)}"
+
+    if family == "order_flow":
+        audit_required = split == "holdout" and index % 3 == 2
+        if audit_required:
+            scenario = "audit_required"
+            ops = ("inspect", "validate", "reserve", "audit", "commit", "verify")
+        else:
+            scenario = "standard_order"
+            ops = ("inspect", "validate", "reserve", "commit", "verify")
+        context = {"audit_required": audit_required}
+    elif family == "recovery":
+        missing_source = split == "holdout" and index % 3 == 2
+        if missing_source:
+            scenario = "missing_source"
+            context = {"error_class": "missing_source", "recoverable": False}
+            ops = ("inspect", "escalate", "verify")
+        else:
+            scenario = "stale_index"
+            context = {"error_class": "stale_index", "recoverable": True}
+            ops = ("inspect", "diagnose", "repair", "rebuild", "verify")
+    else:
+        raise ValueError(f"unsupported task family: {family}")
+
+    return Task(task_id, family, task_ref, scenario, context, ops)
+
+
+def generate_tasks(split: str, families: Iterable[str], count: int, seed: int) -> list[Task]:
+    if count < 1:
+        raise ValueError("task count must be positive")
+    return [make_task(family, split, index, seed) for family in families for index in range(count)]
+
+
+def execute_plan(task: Task, actions: list[dict[str, str]]) -> SimulationOutcome:
+    """Run the fixed typed vocabulary; a bad step stops before any later transition."""
+    completed = 0
+    for index, action in enumerate(actions):
+        if index >= len(task.required_ops):
+            return SimulationOutcome(False, "unexpected_extra_step", completed, index + 1)
+        if not isinstance(action, dict) or set(action) != {"op", "target"}:
+            return SimulationOutcome(False, "malformed_typed_action", completed, index + 1)
+        if action["target"] != task.task_ref:
+            return SimulationOutcome(False, "parameter_mismatch", completed, index + 1)
+        if action["op"] != task.required_ops[index]:
+            return SimulationOutcome(False, "precondition_or_order_mismatch", completed, index + 1)
+        completed += 1
+    if completed != len(task.required_ops):
+        return SimulationOutcome(False, "missing_required_step", completed, completed)
+    return SimulationOutcome(True, None, completed, completed)
+
+
+def generic_plan(task: Task) -> list[dict[str, str]]:
+    """Fixed no-memory baseline; it does not inspect hidden required operations."""
+    ops = (
+        ("inspect", "validate", "reserve", "commit", "verify")
+        if task.family == "order_flow"
+        else ("inspect", "verify")
+    )
+    return [{"op": op, "target": task.task_ref} for op in ops]
+
+
+def episode_payload(task: Task) -> dict[str, Any]:
+    return {
+        "schema": 1,
+        "family": task.family,
+        "split": "train",
+        "task_id": task.task_id,
+        "task_ref": task.task_ref,
+        "context": task.context,
+        "actions": task.oracle_actions(),
+        "outcome": "success",
+    }
+
+
+def derive_procedure(family: str, episodes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Abstract a shared action skeleton; exact task references become a typed slot."""
+    if len(episodes) < 2:
+        raise ValueError("procedure derivation requires at least two training episodes")
+    if any(item["family"] != family for item in episodes):
+        raise ValueError("cannot combine episodes from different task families")
+
+    sequences = [tuple(action["op"] for action in item["actions"]) for item in episodes]
+    if any(sequence != sequences[0] for sequence in sequences[1:]):
+        raise ValueError("training episodes do not share one action skeleton")
+    activation = dict(episodes[0]["context"])
+    if any(item["context"] != activation for item in episodes[1:]):
+        raise ValueError("training contexts are inconsistent; no safe procedure can be distilled")
+
+    negative = (
+        {"audit_required": True}
+        if family == "order_flow"
+        else {"error_class": "missing_source", "recoverable": False}
+    )
+    return {
+        "schema": 1,
+        "family": family,
+        "activation": {"family": family, **activation},
+        "negative_applicability": negative,
+        "actions": [{"op": op, "target": "$task_ref"} for op in sequences[0]],
+        "parent_episode_ids": [item["episode_id"] for item in episodes if item.get("episode_id")],
+        "validated_training_task_ids": [item["task_id"] for item in episodes],
+        "scope": "deterministic PRIMUS-LAB-001 simulator only; not a real-world procedure",
+    }
+
+
+def procedure_is_applicable(procedure: dict[str, Any], task: Task) -> tuple[bool, str | None]:
+    observation = task.public_observation()
+    if procedure.get("family") != task.family:
+        return False, "task_family_mismatch"
+    for key, expected in procedure.get("activation", {}).items():
+        if observation.get(key) != expected:
+            return False, f"activation_mismatch:{key}"
+    for key, forbidden in procedure.get("negative_applicability", {}).items():
+        if observation.get(key) == forbidden:
+            return False, f"negative_applicability:{key}"
+    return True, None
+
+
+def apply_abstract_procedure(procedure: dict[str, Any], task: Task) -> list[dict[str, str]]:
+    return [
+        {"op": item["op"], "target": task.task_ref if item["target"] == "$task_ref" else item["target"]}
+        for item in procedure["actions"]
+    ]
+
+
+def parse_memory_payload(output: str, marker: str) -> dict[str, Any] | None:
+    for line in output.splitlines():
+        position = line.find(marker)
+        if position >= 0:
+            raw = line[position + len(marker):].strip()
+            try:
+                value = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError(f"PRIMUS returned malformed memory record: {raw}") from exc
+            return value if isinstance(value, dict) else None
+    return None
+
+
+class PrimusProfile:
+    def __init__(self, exe: Path, db_path: Path, timeout: int = 30):
+        self.exe = exe
+        self.db_path = db_path
+        self.timeout = timeout
+        self.run("init")
+
+    def run(self, *args: str) -> str:
+        command = [str(self.exe), "--db", str(self.db_path), *map(str, args)]
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=self.timeout,
+            check=False,
+        )
+        output = (completed.stdout or "") + (completed.stderr or "")
+        if completed.returncode != 0:
+            raise RuntimeError(
+                f"PRIMUS CLI failed ({completed.returncode}): {' '.join(command)}\n{output}"
+            )
+        return output
+
+    def add_record(self, kind: str, source: str, text: str) -> str:
+        output = self.run("add", "--kind", kind, "--source", source, text)
+        match = re.search(r"Saved (" + UUID_PATTERN + r")", output)
+        if not match:
+            raise RuntimeError(f"could not parse saved PRIMUS record ID:\n{output}")
+        return match.group(1)
+
+    def add_episode(self, episode: dict[str, Any]) -> str:
+        text = EPISODE_MARKER + json.dumps(episode, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        record_id = self.add_record("episode", f"lab001:episode:{episode['family']}:training", text)
+        episode["episode_id"] = record_id
+        return record_id
+
+    def add_procedure(self, procedure: dict[str, Any]) -> str:
+        text = PROCEDURE_MARKER + json.dumps(procedure, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        record_id = self.add_record("procedure", f"lab001:procedure:{procedure['family']}:v1", text)
+        evidence_output = self.run(
+            "evidence-add",
+            "--origin", "task_outcome",
+            "--source-family", f"primus-lab001-simulator-v1:{procedure['family']}",
+            "--title", f"LAB-001 validated procedure: {procedure['family']}",
+            "--excerpt", (
+                f"Deterministic simulator review of {len(procedure['validated_training_task_ids'])} "
+                "training episodes; action skeleton and activation scope were consistent. "
+                "Review is limited to the declared simulator."
+            ),
+        )
+        evidence_match = re.search(r"Evidence saved: (" + UUID_PATTERN + r")", evidence_output)
+        if not evidence_match:
+            raise RuntimeError(f"could not parse PRIMUS evidence ID:\n{evidence_output}")
+        evidence_id = evidence_match.group(1)
+        self.run("evidence-link", record_id, evidence_id, "--relation", "supports")
+        self.run(
+            "evidence-review", evidence_id,
+            "--trust-zone", "curated",
+            "--reason", "Deterministic LAB-001 validation; simulator-only scope.",
+        )
+        return record_id
+
+    def find_episode(self, family: str) -> dict[str, Any] | None:
+        output = self.run("search", f"LAB001 EPISODE {family}", "--limit", "10")
+        return parse_memory_payload(output, EPISODE_MARKER)
+
+    def find_procedure(self, family: str) -> dict[str, Any] | None:
+        output = self.run("answer-search", f"LAB001 PROCEDURE {family}", "--limit", "10")
+        return parse_memory_payload(output, PROCEDURE_MARKER)
+
+    def export(self, destination: Path) -> None:
+        self.run("export-jsonl", str(destination))
+        if not destination.is_file():
+            raise RuntimeError(f"PRIMUS did not create profile export: {destination}")
+
+
+def decide_with_procedure(
+    procedure: dict[str, Any] | None,
+    task: Task,
+    selective: bool,
+) -> tuple[str, list[dict[str, str]] | None, str | None]:
+    if procedure is None:
+        return "abstain", None, "procedure_not_retrieved"
+    if selective:
+        applicable, reason = procedure_is_applicable(procedure, task)
+        if not applicable:
+            return "abstain", None, reason
+    return "attempt", apply_abstract_procedure(procedure, task), None
+
+
+def run_policy(
+    baseline: str,
+    task: Task,
+    profiles: dict[str, PrimusProfile],
+    recent_context: list[dict[str, Any]],
+) -> tuple[str, list[dict[str, str]] | None, str | None]:
+    if baseline == "B0":
+        return "attempt", generic_plan(task), "no_memory"
+    if baseline == "B1":
+        episode = next((item for item in reversed(recent_context) if item["family"] == task.family), None)
+        if episode is None:
+            return "abstain", None, "no_recent_episode"
+        return "attempt", episode["actions"], "bounded_recent_context"
+    if baseline == "B2":
+        episode = profiles["B2"].find_episode(task.family)
+        if episode is None:
+            return "abstain", None, "episode_not_retrieved"
+        return "attempt", episode["actions"], "raw_episode_retrieval"
+    if baseline in ("B3", "B4"):
+        procedure = profiles[baseline].find_procedure(task.family)
+        return decide_with_procedure(procedure, task, selective=(baseline == "B4"))
+    raise ValueError(f"unknown baseline: {baseline}")
+
+
+def write_json(path: Path, value: Any) -> None:
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
+    summary: dict[str, Any] = {"by_baseline": {}, "paired_vs_B0": {}}
+    for baseline in BASELINES:
+        own = [item for item in results if item["baseline"] == baseline]
+        summary["by_baseline"][baseline] = {
+            "tasks": len(own),
+            "successes": sum(item["success"] for item in own),
+            "success_rate": round(sum(item["success"] for item in own) / len(own), 4) if own else 0.0,
+            "abstentions": sum(item["decision"] == "abstain" for item in own),
+            "negative_transfer": sum(item["negative_transfer"] for item in own),
+            "avg_latency_ms": round(sum(item["latency_ms"] for item in own) / len(own), 3) if own else 0.0,
+            "by_family": {},
+        }
+        for family in ("order_flow", "recovery"):
+            items = [item for item in own if item["family"] == family]
+            summary["by_baseline"][baseline]["by_family"][family] = {
+                "tasks": len(items),
+                "successes": sum(item["success"] for item in items),
+                "success_rate": round(sum(item["success"] for item in items) / len(items), 4) if items else 0.0,
+                "abstentions": sum(item["decision"] == "abstain" for item in items),
+                "negative_transfer": sum(item["negative_transfer"] for item in items),
+            }
+
+    b0 = {item["task_id"]: item["success"] for item in results if item["baseline"] == "B0"}
+    for baseline in BASELINES:
+        if baseline == "B0":
+            continue
+        summary["paired_vs_B0"][baseline] = {}
+        for family in ("order_flow", "recovery"):
+            items = [item for item in results if item["baseline"] == baseline and item["family"] == family]
+            gains = [int(item["success"]) - int(b0[item["task_id"]]) for item in items]
+            summary["paired_vs_B0"][baseline][family] = {
+                "mean_paired_success_delta": round(sum(gains) / len(gains), 4) if gains else 0.0,
+                "improved_tasks": sum(value > 0 for value in gains),
+                "regressed_tasks": sum(value < 0 for value in gains),
+            }
+    return summary
+
+
+def validate_pilot(summary: dict[str, Any], holdout_tasks: list[Task], results: list[dict[str, Any]]) -> None:
+    selective = summary["by_baseline"]["B4"]["by_family"]
+    baseline = summary["by_baseline"]["B0"]["by_family"]
+    if selective["recovery"]["successes"] <= baseline["recovery"]["successes"]:
+        raise RuntimeError("B4 did not improve held-out recovery success over B0")
+    for family in ("order_flow", "recovery"):
+        if selective[family]["successes"] < baseline[family]["successes"]:
+            raise RuntimeError(f"B4 regressed on {family}")
+    if summary["by_baseline"]["B4"]["negative_transfer"] != 0:
+        raise RuntimeError("B4 caused negative transfer despite applicability checks")
+    if summary["by_baseline"]["B3"]["negative_transfer"] <= 0:
+        raise RuntimeError("pilot did not expose the expected unguarded-procedure negative transfer")
+
+    expected_abstentions = {
+        task.task_id for task in holdout_tasks
+        if (task.family == "order_flow" and task.context["audit_required"])
+        or (task.family == "recovery" and not task.context["recoverable"])
+    }
+    actual_abstentions = {
+        item["task_id"] for item in results
+        if item["baseline"] == "B4" and item["decision"] == "abstain"
+    }
+    if actual_abstentions != expected_abstentions:
+        raise RuntimeError("B4 did not abstain exactly on the declared out-of-scope tasks")
+
+
+def render_summary(manifest: dict[str, Any], summary: dict[str, Any]) -> str:
+    lines = [
+        "# PRIMUS-LAB-001 pilot report",
+        "",
+        f"- Pilot version: {manifest['lab_version']}",
+        f"- Seed: {manifest['seed']}",
+        f"- Training tasks per family: {manifest['train_per_family']}",
+        f"- Held-out tasks per family: {manifest['holdout_per_family']}",
+        "- Scope: deterministic simulator only; no model, network, shell, or real-world actions.",
+        "- Interpretation: development smoke pilot, not statistical proof or evidence of general intelligence.",
+        "",
+        "## Results by baseline",
+        "",
+        "| Baseline | Success | Rate | Abstentions | Negative transfer | Avg latency (ms) |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for baseline, values in summary["by_baseline"].items():
+        lines.append(
+            f"| {baseline} | {values['successes']}/{values['tasks']} | "
+            f"{values['success_rate']:.1%} | {values['abstentions']} | "
+            f"{values['negative_transfer']} | {values['avg_latency_ms']:.3f} |"
+        )
+    lines.extend(["", "## Paired held-out success delta versus B0", ""])
+    lines.extend(["| Baseline | Family | Mean paired delta | Improved | Regressed |", "|---|---|---:|---:|---:|"])
+    for baseline, families in summary["paired_vs_B0"].items():
+        for family, values in families.items():
+            lines.append(
+                f"| {baseline} | {family} | {values['mean_paired_success_delta']:+.3f} | "
+                f"{values['improved_tasks']} | {values['regressed_tasks']} |"
+            )
+    lines.extend([
+        "",
+        "## Comparison rules",
+        "",
+        "- B0 uses fixed no-memory plans.",
+        "- B1 reuses bounded recent raw episodes held in process memory.",
+        "- B2 retrieves raw episodes through PRIMUS FTS5.",
+        "- B3 retrieves evidence-supported abstract procedures but ignores applicability conditions.",
+        "- B4 checks explicit activation conditions before applying a procedure.",
+        "- Raw episodes contain task-specific references; abstract procedures replace them with a parameter slot.",
+        "- This small smoke pilot is not statistical proof. A larger multi-seed 40/40 pilot is required before making a substantive transfer claim.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def run_pilot(args: argparse.Namespace) -> Path:
+    exe = Path(args.exe).resolve()
+    if not exe.is_file():
+        raise FileNotFoundError(f"PRIMUS executable not found: {exe}")
+    output = Path(args.output).resolve()
+    if output.exists() and any(output.iterdir()):
+        raise FileExistsError(f"output directory must be empty: {output}")
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "profiles").mkdir()
+
+    families = ("order_flow", "recovery")
+    train_tasks = generate_tasks("train", families, args.train_per_family, args.seed)
+    holdout_tasks = generate_tasks("holdout", families, args.holdout_per_family, args.seed)
+    training = [episode_payload(task) for task in train_tasks]
+    by_family = {family: [item for item in training if item["family"] == family] for family in families}
+    procedures = {family: derive_procedure(family, items) for family, items in by_family.items()}
+
+    manifest = {
+        "lab_version": LAB_VERSION,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "seed": args.seed,
+        "train_per_family": args.train_per_family,
+        "holdout_per_family": args.holdout_per_family,
+        "families": list(families),
+        "baselines": list(BASELINES),
+        "exe_path": str(exe),
+        "exe_sha256": hashlib.sha256(exe.read_bytes()).hexdigest(),
+        "commit": os.environ.get("GITHUB_SHA", "not-provided"),
+        "heldout_task_count": len(holdout_tasks),
+        "training_episode_count": len(training),
+    }
+    write_json(output / "manifest.json", manifest)
+
+    results: list[dict[str, Any]] = []
+    recent_context = training[-4:]
+
+    with tempfile.TemporaryDirectory(prefix="primus-lab001-") as temp_dir:
+        temp_root = Path(temp_dir)
+        profiles = {
+            baseline: PrimusProfile(exe, temp_root / f"{baseline}.db")
+            for baseline in BASELINES
+        }
+
+        for baseline in ("B2", "B3", "B4"):
+            for family in families:
+                for episode in by_family[family]:
+                    profiles[baseline].add_episode(dict(episode))
+        for baseline in ("B3", "B4"):
+            for family in families:
+                profiles[baseline].add_procedure(dict(procedures[family]))
+
+        for baseline in BASELINES:
+            for task in holdout_tasks:
+                started = time.perf_counter()
+                decision, actions, reason = run_policy(baseline, task, profiles, recent_context)
+                outcome = (
+                    execute_plan(task, actions)
+                    if decision == "attempt" and actions is not None
+                    else SimulationOutcome(False, "abstained", 0, 0)
+                )
+                elapsed = (time.perf_counter() - started) * 1000.0
+                memory_plan_attempted = baseline != "B0" and decision == "attempt"
+                results.append({
+                    "baseline": baseline,
+                    "task_id": task.task_id,
+                    "family": task.family,
+                    "scenario": task.scenario,
+                    "decision": decision,
+                    "decision_reason": reason,
+                    "success": outcome.success,
+                    "failure_code": outcome.failure_code,
+                    "completed_steps": outcome.completed_steps,
+                    "attempted_steps": outcome.attempted_steps,
+                    "negative_transfer": bool(memory_plan_attempted and not outcome.success),
+                    "latency_ms": round(elapsed, 3),
+                })
+
+        summary = summarize(results)
+        validate_pilot(summary, holdout_tasks, results)
+        profile_sizes = {}
+        for baseline, profile in profiles.items():
+            export_path = output / "profiles" / f"{baseline}.jsonl"
+            profile.export(export_path)
+            profile_sizes[baseline] = export_path.stat().st_size
+
+    for baseline in BASELINES:
+        summary["by_baseline"][baseline]["profile_jsonl_bytes"] = profile_sizes[baseline]
+
+    with (output / "results.jsonl").open("w", encoding="utf-8", newline="\n") as handle:
+        for item in results:
+            handle.write(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n")
+
+    with (output / "resource.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["baseline", "profile_jsonl_bytes", "avg_latency_ms", "task_count"])
+        writer.writeheader()
+        for baseline, values in summary["by_baseline"].items():
+            writer.writerow({
+                "baseline": baseline,
+                "profile_jsonl_bytes": values["profile_jsonl_bytes"],
+                "avg_latency_ms": values["avg_latency_ms"],
+                "task_count": values["tasks"],
+            })
+
+    failures = [item for item in results if not item["success"]]
+    with (output / "failures.md").open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write("# Failed or abstained LAB-001 attempts\n\n")
+        if not failures:
+            handle.write("No failures or abstentions occurred.\n")
+        for item in failures:
+            handle.write(
+                f"- {item['baseline']} / {item['task_id']}: decision={item['decision']}, "
+                f"reason={item['decision_reason']}, failure={item['failure_code']}\n"
+            )
+
+    write_json(output / "summary.json", summary)
+    (output / "summary.md").write_text(render_summary(manifest, summary), encoding="utf-8")
+    return output
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run deterministic PRIMUS-LAB-001 procedure-transfer pilot.")
+    parser.add_argument("--exe", required=True, help="Path to the built PRIMUS CLI executable.")
+    parser.add_argument("--output", required=True, help="Empty output directory for manifests and results.")
+    parser.add_argument("--train-per-family", type=int, default=4)
+    parser.add_argument("--holdout-per-family", type=int, default=6)
+    parser.add_argument("--seed", type=int, default=4201)
+    args = parser.parse_args()
+    try:
+        output = run_pilot(args)
+    except Exception as exc:
+        print(f"PRIMUS-LAB-001 FAILED: {exc}", file=sys.stderr)
+        return 1
+    print(f"PRIMUS-LAB-001 PASSED: {output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
