@@ -44,8 +44,10 @@ These labels do not create truth automatically. Source credibility and corrobora
 - Fresh database initializes successfully and reports schema version.
 - Re-running initialization is safe and does not duplicate schema.
 - Add/read/search work for Spanish and English sample records.
-- FTS5 query handles punctuation and operator-like user input safely.
-- Data remains after closing and reopening the process.
+- FTS5 search treats user-supplied operators as ordinary terms; quote-only and punctuation-only queries return no results without parser errors.
+- Data remains after closing and reopening the database/process.
+- A simple relative database filename (for example, `primus.db`) does not attempt to create an empty parent directory.
+- Empty knowledge text and empty provenance are rejected.
 - A correction creates a new record and retains the prior record with a supersession relation.
 - Unknown query returns an explicit empty/unknown result, not a fabricated answer.
 - Database integrity check succeeds.
@@ -62,5 +64,5 @@ These labels do not create truth automatically. Source credibility and corrobora
 - Use explicit transactions for record creation and supersession.
 - Do not store model-generated text as trusted knowledge by default.
 - Add a deterministic fake model adapter only when the core actually needs a model boundary; the initial storage spike does not.
-- Pin dependencies and commit the lockfile.
-- CI must run format, lint, and tests on a clean checkout.
+- Generate a Cargo lockfile in CI for this spike, retrieve it as an artifact, and commit it so later builds use `--locked`.
+- CI must run format, lint, tests, and release build on a clean Windows checkout.

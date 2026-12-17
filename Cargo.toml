@@ -3,7 +3,6 @@ name = "primus"
 version = "0.1.0"
 edition = "2021"
 description = "Local-first, model-independent learning and memory core"
-license = "MIT"
 publish = false
 
 [dependencies]

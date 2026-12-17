@@ -47,8 +47,11 @@ Reference development machine reported by the user: H81M-CT motherboard, Intel C
 - `main` contains the initial `README.md`.
 - Initial README commit: `3ba62cc004b934f2d0652012f0ce841ff7d9876a8cd2fbc7fc559c46bb27ab5d`.
 - Research branch created: `research/foundation`, based on that README commit.
-- `research/foundation` contains research and architecture decisions. `prototype/desktop-core` is the active implementation branch, created from that foundation. No production code has been started yet.
-- The README explicitly leaves the language, runtime, and storage decisions open pending comparative evaluation.
+- `research/foundation` contains research and architecture decisions. `prototype/desktop-core` is the active implementation branch.
+- `prototype/desktop-core` contains the first Rust library/CLI feasibility implementation using SQLite and FTS5, plus a Windows GitHub Actions workflow.
+- The initial CI run (`50074083015`, commit `e3dbab5`) failed during `actions/checkout` with `fatal: couldn't find remote ref`. Rust setup, formatting, tests, Clippy, and release build were all skipped. This is a checkout failure, not evidence that the Rust code passes or fails to compile.
+- A follow-up CI commit updates checkout to use the event ref and fetch complete history. The active prototype does not yet contain a committed `Cargo.lock`; CI now generates and uploads it for review.
+- The README on `main` remains the original project overview; the prototype branch contains the current implementation details.
 
 ## 5. Working technical direction (provisional, not a final implementation commitment)
 
@@ -77,7 +80,11 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 - [ ] Review license, dependency, maintenance, and offline constraints for every candidate before borrowing any implementation.
 - [ ] Define a repeatable curiosity/learning evaluation suite.
 - [x] Create the Windows feasibility branch and first Rust/SQLite/FTS5 CLI implementation.
-- [ ] Compile and test the prototype in Windows CI and on a clean local Windows checkout. Android cross-compilation and bindings are out of scope.
+- [x] Inspect the first CI failure and identify that it stopped before compilation at checkout.
+- [x] Harden FTS query construction against operator/quote/punctuation input and add restart-persistence tests (execution pending).
+- [ ] Obtain a successful Windows CI run for formatting, tests, Clippy, and release build.
+- [ ] Retrieve the generated Cargo.lock artifact and commit it.
+- [ ] Run the executable on a clean local Windows checkout. Android cross-compilation and bindings are out of scope.
 
 ### Architecture gates before implementation
 - [ ] Freeze the core domain model and epistemic status vocabulary.
@@ -90,7 +97,8 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 
 ### Prototype and validation
 - [x] Create a minimal Rust CLI/core for the feasibility spike; keep scope deliberately narrow.
-- [ ] Prove persistent memory survives process restart.
+- [x] Add an automated test for persistence across database close/reopen (execution pending).
+- [ ] Verify the persistence test passes in Windows CI and in a local Windows run.
 - [ ] Prove source-backed recall and explicit abstention on unknown facts.
 - [ ] Prove contradictory knowledge is versioned rather than silently overwritten.
 - [ ] Prove experience can create a candidate procedure and improve a held-out task.
@@ -120,4 +128,4 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 
 ## 9. Next concrete action
 
-Build a minimal Windows Rust CLI with SQLite/FTS5 and deterministic tests. Verify CRUD, full-text search, persistence across process restart, and bounded resource use. Do not implement Android targets or Kotlin bindings. Record actual output and measurements before expanding into the memory engine.
+Run the corrected Windows CI on the current prototype branch. Confirm that checkout succeeds and that formatting, unit tests, Clippy, and release build actually execute. Retrieve the generated Cargo.lock artifact and commit it. Only after that gate passes should the CLI be exercised on the reference Windows PC and resource measurements be collected. Do not integrate Qwen, embeddings, background curiosity, GUI, Android, or GPU inference yet.
