@@ -37,7 +37,7 @@
 **Exit criteria:** Rust recommendation either confirmed or replaced by a documented ADR backed by Windows desktop measurements.
 
 ## Phase 2 — Memory foundation
-**Status:** Memory foundation, recovery, portability, FTS5 repair, and the three-seed model-free LAB-001 evaluation are validated in Windows CI; advanced memory auditing and broader learning research remain.
+**Status:** Memory foundation, recovery, portability, FTS5 repair, and v0.3/v0.4 multi-seed LAB-001 evaluations are validated in Windows CI; advanced memory auditing and broader learning research remain.
 
 - [x] Implement schema v2 migration with conservative v1 state mapping and rollback tests.
 - [x] Add first-class evidence records and claim/evidence relations.
@@ -57,7 +57,7 @@
 **Exit criteria:** v1 data migrates without loss; claim support, lifecycle, and evidence trust remain separate; provenance and state transitions are auditable; default answer retrieval abstains on unsupported or conflicting claims; backup/restore/export/import round trips preserve history; FTS rebuild and integrity checks pass.
 
 ## Phase 3 — First measurable learning loop
-**Status:** Three-seed model-free evaluation completed. B4 showed repeatable scoped improvement in recovery with no regression in order flow; autonomous learning is not established.
+**Status:** v0.4 three-seed evaluation completed. A conditional procedure inferred from successful demonstrations improved both synthetic task families without paired regressions; autonomous discovery and general learning remain unproven.
 
 - [x] Select a small isolated typed task environment with two workflow families.
 - [x] Record training episodes and outcomes through the PRIMUS memory CLI.
@@ -66,9 +66,11 @@
 - [x] Compare no-memory, recent-context, raw-episode, unguarded-procedure, and selective-procedure baselines.
 - [x] Pass the reduced held-out smoke comparison and measure paired negative transfer.
 - [x] Run the predeclared 20-train/20-held-out-per-family evaluation over three seeds and publish per-family paired results.
-- [ ] Reject or revise procedure candidates that fail held-out acceptance criteria.
+- [x] Infer and evaluate multiple conditional procedure branches from successful demonstrations while excluding irrelevant changing fields.
+- [x] Verify parameter-slot transfer to new task references and abstention on an unseen branch.
+- [ ] Learn from failed/contradictory demonstrations and revise stale or superseded procedure versions.
 
-**Scoped simulator exit criterion met:** retained experience improved recovery in all three seeds with no paired regression in order flow. This does not establish generalization beyond the declared simulator or autonomous procedure discovery.
+**Scoped simulator exit criterion met for v0.4:** conditional procedures improved order flow and recovery in all three seeds with no paired regression. This does not establish generalization beyond the declared simulator or autonomous procedure discovery.
 ## Phase 4 — Curiosity and reflection
 **Status:** Planned after first learning loop
 
