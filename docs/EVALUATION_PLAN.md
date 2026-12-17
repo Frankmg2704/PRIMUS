@@ -1,5 +1,5 @@
 # PRIMUS evaluation plan
-**Date:** 2026-12-17 · **Status:** LAB-001 harness implemented; one reduced Windows smoke run passed. Full multi-seed evaluation and target-PC measurements remain pending.
+**Date:** 2026-12-17 · **Status:** LAB-001 harness implemented and Windows CI smoke passed. The full three-seed development pilot and target-PC measurements remain pending.
 
 ## External references
 - **LongMemEval (ACL 2024):** long conversational recall, temporal updates, multi-session reasoning and abstention. Useful memory baseline, not a skill-learning benchmark. https://aclanthology.org/2024.acl-long.747/
@@ -47,7 +47,7 @@ Train and holdout use different seeds/instances. Holdout changes surface values 
 
 The CI smoke harness is deterministic and model-free. PRIMUS memory itself is real (Rust/SQLite); the task world and typed actions are synthetic. A later LLM comparison must hold model, quantization, prompt, tool schema, decoding and context budget constant.
 
-Pilot: 40 training + 40 held-out tasks overall (20 per family), repeated over multiple seeds. The current CI smoke run is smaller (4 training and 6 held-out tasks per family, one seed). This is development-scale evaluation, not statistical proof. Do not tune against holdout.
+Pilot: 40 training + 40 held-out tasks overall (20 per family), repeated over predeclared seeds `4201`, `20261217`, and `8675309`. Normal CI runs a smaller smoke (4 training and 6 held-out tasks per family); manually dispatch `Rust CI` with `run_full_lab001=true` to run the three-seed pilot and archive its results. This is development-scale evaluation, not statistical proof. Do not tune against holdout.
 
 
 ### Initial CI smoke result (seed 4201)
