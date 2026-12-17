@@ -49,7 +49,9 @@
 - [x] Pass Windows CI for validated restore into a new staging path, including history preservation and overwrite refusal.
 - [x] Implement and validate versioned JSONL export/import from [ADR-0008](DECISIONS/ADR-0008-portable-jsonl.md), preserving provenance, lifecycle, supersession, and audit history.
 - [x] Add FTS5 external-content integrity verification to `doctor`, backup, and JSONL import; add tested `rebuild-fts` repair command.
-- [ ] Implement PRIMUS-LAB-001 deterministic model-free procedure-transfer evaluation adapter (see [ADR-0009](DECISIONS/ADR-0009-model-free-procedure-evaluation.md)); define audit inspection/export beyond the portable JSONL archive.
+- [x] Implement PRIMUS-LAB-001 deterministic, model-free simulator and CI smoke evaluation (see [ADR-0009](DECISIONS/ADR-0009-model-free-procedure-evaluation.md)); verify five baselines, JSONL restart persistence, applicability, abstention, and negative transfer.
+- [ ] Run the full 20-training/20-held-out tasks per-family pilot over multiple seeds; analyze per-family paired transfer and negative transfer before claiming learning.
+- [ ] Define audit inspection/export beyond the portable JSONL archive.
 - [ ] Add property-based and adversarial memory-poisoning tests.
 
 **Exit criteria:** v1 data migrates without loss; claim support, lifecycle, and evidence trust remain separate; provenance and state transitions are auditable; default answer retrieval abstains on unsupported or conflicting claims; backup/restore/export/import round trips preserve history; FTS rebuild and integrity checks pass.
