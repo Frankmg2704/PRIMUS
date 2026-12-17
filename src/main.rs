@@ -183,12 +183,17 @@ fn print_record(record: &primus::KnowledgeRecord) {
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
-    let db_path = cli.db.unwrap_or_else(default_database_path);
+    let db_path = cli.db.clone().unwrap_or_else(default_database_path);
     let command = match cli.command {
         Command::Restore {
             source_backup,
             destination,
         } => {
+            if cli.db.is_some() {
+                return Err(anyhow!(
+                    "--db is not used with restore; provide the destination as the second positional argument"
+                ));
+            }
             let restored_path = restore_database(&source_backup, &destination)?;
             println!(
                 "Verified backup restored to new database: {}",
