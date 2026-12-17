@@ -37,18 +37,19 @@
 **Exit criteria:** Rust recommendation either confirmed or replaced by a documented ADR backed by Windows desktop measurements.
 
 ## Phase 2 — Memory foundation
-**Status:** Design underway; schema v2 vocabulary and migration rules accepted in ADR-0006.
+**Status:** Initial schema-v2 claim/evidence vertical slice validated on Windows CI; backup/restore and full episodic/procedural memory remain.
 
-- [ ] Implement schema v2 migration with conservative v1 state mapping and rollback tests.
-- [ ] Add first-class evidence records and claim/evidence relations.
-- [ ] Define claim scope, observed time, ingestion time, support state, and lifecycle separately.
-- [ ] Specify episodic, semantic, procedural, and working memory contracts; implement only the first tested evidence-backed vertical slice.
-- [ ] FTS5 retrieval plus bounded ranking.
-- [ ] Contradiction and supersession workflow.
-- [ ] Export/backup/restore and database integrity checks.
-- [ ] Deterministic test adapter and property-based tests where useful.
+- [x] Implement schema v2 migration with conservative v1 state mapping and rollback tests.
+- [x] Add first-class evidence records and claim/evidence relations.
+- [x] Define claim support, object lifecycle, and evidence trust separately, including observed/captured/ingested timestamps.
+- [x] Specify episodic, semantic, procedural, and working-memory contracts; implement the first tested evidence-backed claim slice.
+- [x] FTS5 administrative retrieval and separate evidence-gated answer retrieval with bounded result count.
+- [x] Contradiction, explicit refutation, and supersession workflow.
+- [ ] Add WAL-safe database backup, restore, and portable JSONL export/import with round-trip validation.
+- [ ] Add full integrity/FTS rebuild checks, audit export, and deterministic model-free learning test adapter.
+- [ ] Add property-based and adversarial memory-poisoning tests.
 
-**Exit criteria:** v1 data migrates without loss; claim support, lifecycle, and evidence trust remain separate; provenance and state transitions are auditable; recall, abstention, update, contradiction, quarantine, and migration rollback tests pass.
+**Exit criteria:** v1 data migrates without loss; claim support, lifecycle, and evidence trust remain separate; provenance and state transitions are auditable; default answer retrieval abstains on unsupported or conflicting claims; backup/restore/export/import round trips preserve history; FTS rebuild and integrity checks pass.
 
 ## Phase 3 — First measurable learning loop
 **Status:** Planned after memory foundation
