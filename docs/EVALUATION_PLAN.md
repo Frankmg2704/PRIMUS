@@ -8,15 +8,15 @@
 - **AFTER (2026):** procedural memory transfer across tasks/roles/models. https://arxiv.org/abs/2606.23127
 - **MPBench / MemSecBench:** memory-poisoning lifecycle and downstream effects. https://arxiv.org/abs/2606.04329 · https://arxiv.org/abs/2607.27080
 
-The implementation contract for the first deterministic, model-free procedure-transfer simulator is defined in [ADR-0009](DECISIONS/ADR-0009-model-free-procedure-evaluation.md). This remains a proposed evaluation design; no learning or transfer results exist yet.
+The implementation contract for the first deterministic, model-free procedure-transfer simulator is defined in [ADR-0009](DECISIONS/ADR-0009-model-free-procedure-evaluation.md). The harness has produced a small simulator smoke result; no statistically meaningful learning or general transfer claim has been established.
 
 ## Implementation and first smoke result
 
 The typed simulator, tests, CLI adapter, JSONL restart path, and Windows CI workflow are implemented in experiments/primus-lab001/. Runbook: [LAB-001 runbook](LAB_001_RUNBOOK.md). The canonical contract remains [ADR-0009](DECISIONS/ADR-0009-model-free-procedure-evaluation.md).
 
-Windows CI run [50107914680](https://github.com/Frankmg2704/PRIMUS/actions/runs/50107914680), commit b4fd1f57259b10f3412b0a22486c7853eee6c76f61a1c6a330558cc3bbc3bd5c, passed 30 Rust tests, 14 LAB-001 tests, Clippy, release build, Windows CLI validation, and the LAB-001 smoke pilot. Each condition was exported to JSONL and imported into a new database before evaluation; doctor and post-restart retrieval were checked.
+Windows CI run [50110705731](https://github.com/Frankmg2704/PRIMUS/actions/runs/50110705731), commit 1c7f064f89b67a1cbaa98d055327486ee074b6205fb9e6adae4b1df5bb962304, passed 30 Rust tests, 15 LAB-001 tests, Clippy, release build, Windows CLI validation, and the LAB-001 v0.3 smoke pilot. Each condition was exported to JSONL and imported into a new database before evaluation; doctor and post-restart retrieval were checked.
 
-Smoke size: 4 training and 6 held-out tasks per family (8 train, 12 holdout total), one seed. Results:
+Smoke size: 4 training and 6 held-out tasks per family (8 train, 12 holdout total), one seed (`4201`, scenario offset 1 modulo 3). The v0.3 generator rotates held-out scenario assignments by seed modulo 3; the manual full workflow uses `4201`, `20261217`, and `8675309` to exercise all three offsets. Results:
 
 | Baseline | Success | Paired delta vs B0 | Negative transfer |
 |---|---:|---:|---:|
