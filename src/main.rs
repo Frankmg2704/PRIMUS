@@ -3,9 +3,9 @@ use clap::{Parser, Subcommand};
 use primus::{
     add_evidence, add_record, backup_database, export_jsonl_database, get_record,
     import_jsonl_database, integrity_check, link_evidence, list_evidence_for_claim, open_database,
-    restore_database, review_evidence, schema_version,
-    search_answerable_records, search_records, set_claim_refuted, ClaimSupport, EvidenceInput,
-    EvidenceOrigin, EvidenceRelation, EvidenceTrustZone,
+    restore_database, review_evidence, schema_version, search_answerable_records, search_records,
+    set_claim_refuted, ClaimSupport, EvidenceInput, EvidenceOrigin, EvidenceRelation,
+    EvidenceTrustZone,
 };
 use std::path::PathBuf;
 
@@ -375,7 +375,10 @@ fn main() -> Result<()> {
         }
         Command::ExportJsonl { destination } => {
             let export_path = export_jsonl_database(&conn, destination)?;
-            println!("Validated PRIMUS JSONL export created: {}", export_path.display());
+            println!(
+                "Validated PRIMUS JSONL export created: {}",
+                export_path.display()
+            );
         }
         Command::ClaimRefute {
             knowledge_id,
