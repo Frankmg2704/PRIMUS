@@ -68,7 +68,7 @@ Every durable claim should point to its provenance. A claim should carry:
 - supersession/history metadata;
 - review state and expiry policy, if applicable.
 
-Initial statuses to evaluate: `verified`, `corroborated`, `provisional`, `hypothesis`, `disputed`, `obsolete`, and `unknown`.
+The accepted vocabulary is defined in [ADR-0006](DECISIONS/ADR-0006-epistemic-and-provenance.md). Claim support (`candidate`, `supported`, `corroborated`, `contested`, `refuted`), object lifecycle (`active`, `superseded`, `archived`), and evidence trust zone (`untrusted`, `curated`, `quarantined`) are separate axes. `unknown` is a query-time abstention, not a stored claim status.
 
 These labels do not create truth automatically. Source credibility, independent corroboration, and calibrated abstention require explicit policies and tests. Never collapse model confidence into evidence quality.
 
