@@ -4,8 +4,10 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-17  
-**Current work branch:** `research/lab001-v04-design` (design only)  
-**Implementation branch:** `prototype/desktop-core` (LAB-001 v0.3 validated in Windows CI)  
+**Current work branch:** `feature/lab001-v04-typed-graph` (LAB-001 v0.4 simulator slice)  
+**Memory implementation branch:** `prototype/desktop-core` (LAB-001 v0.3 validated in Windows CI)  
+**Stable memory baseline:** `stable/v0.1.0-memory-core`  
+**Qwen chat candidate:** `feature/qwen35-llama-integration` (Windows CI passed; reference-PC GGUF inference pending)  
 **Main branch:** `main` (keep stable)
 
 > This file is the project's durable working memory. Read it at the start of every new work session. Update it before ending a meaningful task. Conversation history is not the source of truth.
@@ -164,3 +166,16 @@ The memory foundation and the first three-seed LAB-001 evaluation are green in W
 - No code, database schema, or runtime dependency was changed in this research checkpoint. The existing Windows executable remains the v0.3 model-free memory prototype.
 - Reference-PC validation remains open: run `scripts/validate-windows.ps1` on the H81M-CT / i3-4170 and record CPU, memory, startup, query latency, database growth, and integrity output. Do not substitute GitHub-hosted runner measurements.
 - **Next action:** review the open v0.4 design decisions; then implement the simulator-only slice on a dedicated implementation branch. Keep Qwen/llama.cpp gated until reference-PC resource measurements and stronger model-free transfer tests are available.
+
+
+## 11. 2026-12-17 — LAB-001 v0.4 initial simulator slice
+
+- Created implementation branch `feature/lab001-v04-typed-graph` from the v0.4 design checkpoint.
+- Added `experiments/primus-lab001-v04/graph_lab.py`, a deterministic, closed in-memory graph simulator; `test_graph_lab.py`; a runbook; and a dedicated GitHub Actions workflow.
+- The first slice models a typed DAG with two independent branches and a conditional compliance branch derived from observable numeric/categorical features.
+- Procedure abstraction now identifies multiple varying typed parameter slots (`order_id`, `customer_id`, `warehouse_id`, `quantity`) instead of replacing only one fixed task reference.
+- Added a generic deterministic decision tree over positive/negative feature examples. Missing, unseen, and contradictory feature cases abstain.
+- Added candidate → validation → promotion gates, read-only blind holdout evaluation, and in-memory contested/superseded lifecycle tests.
+- Windows/Qwen app is untouched. The Qwen candidate bundle remains on `feature/qwen35-llama-integration`; its CI build artifact is run `50120350181`.
+- LAB-001 v0.4 CI run [50121882179](https://github.com/Frankmg2704/PRIMUS/actions/runs/50121882179), commit `b8d8a843f0b3338a05bcc832d9fa15c0907088b26f217263a4d7716a2ecf9483`, passed all 13 Python unit tests and the development pilot.
+- **Important limit:** this v0.4 slice still stores candidate/version lifecycle in the Python experiment object. It is not yet persisted through the Rust/SQLite CLI, and it is not evidence of autonomous learning or deployment safety. The next implementation gate is to store episodes, candidates, validation outcomes, contradictory evidence, and revisions through the real PRIMUS memory CLI, then prove export/import/restart preservation.

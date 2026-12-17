@@ -126,3 +126,19 @@ A proposed design brief is available at [LAB_001_V04_DESIGN.md](LAB_001_V04_DESI
 - A failure or unknown must not be silently converted into a confident answer.
 - No uncontrolled background work, network action, or unbounded model calls.
 - Keep main branch stable and maintain a current `PROJECT_STATE.md`.
+
+
+## LAB-001 v0.4 implementation checkpoint
+
+**Branch:** `feature/lab001-v04-typed-graph`  
+**Status:** First simulator-only slice passes CI; Rust/SQLite integration is next.
+
+- [x] Typed task graphs with independent branches and observable conditional audit branch.
+- [x] Multi-slot typed parameter abstraction and rebinding to unseen identifiers/values.
+- [x] Generic deterministic applicability tree trained on positive and negative examples.
+- [x] Conservative abstention on missing, unseen, and contradictory feature examples.
+- [x] Candidate → validation → promotion gate and read-only blind holdout measurement.
+- [ ] Persist candidate procedures and validation evidence through Rust/SQLite CLI.
+- [ ] Verify contradiction, stale versions, revision and supersession through the real CLI.
+- [ ] Verify JSONL export/import and restart persistence of all procedure/evidence states.
+- [ ] Expand task structures and run predeclared multi-seed holdout trials.

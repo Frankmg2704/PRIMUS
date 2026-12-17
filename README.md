@@ -83,3 +83,14 @@ The `prototype/desktop-core` branch contains the initial Rust CLI and SQLite/FTS
 - [Portable JSONL export/import format](docs/DECISIONS/ADR-0008-portable-jsonl.md)
 - [Feasibility spike specification](docs/FEASIBILITY_SPIKE.md)
 - [Rust CI workflow](.github/workflows/ci.yml)
+
+
+## LAB-001 v0.4 experiment
+
+The branch [`feature/lab001-v04-typed-graph`](https://github.com/Frankmg2704/PRIMUS/tree/feature/lab001-v04-typed-graph) contains the first simulator-only v0.4 slice. It adds dependency graphs, multi-slot typed parameter abstraction, conservative applicability learning and candidate validation gates.
+
+- [v0.4 design brief](docs/LAB_001_V04_DESIGN.md)
+- [v0.4 simulator and tests](experiments/primus-lab001-v04/README.md)
+- [v0.4 CI run 50121882179](https://github.com/Frankmg2704/PRIMUS/actions/runs/50121882179)
+
+The first slice passes its 13 Python tests and development pilot, but its procedure lifecycle is still in memory. Integration with Rust/SQLite persistence and JSONL restart checks remains pending. This experiment is separate from the Qwen3.5 chat candidate and the stable v0.1.0 memory branch.

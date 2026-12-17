@@ -88,3 +88,13 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Created the isolated `research/lab001-v04-design` branch and added `docs/LAB_001_V04_DESIGN.md`.
 - Recorded the v0.3 limitations and a proposed path toward typed dependency graphs, multi-slot parameter abstraction, conservative applicability learning, validation-gated procedure promotion, and stale/contradictory version handling.
 - Documentation-only checkpoint. No simulator code, Rust runtime code, database schema, or model integration changed. No tests were run for this design-only change.
+
+
+### 2026-12-17 — LAB-001 v0.4 first simulator slice
+
+- Added deterministic typed dependency graphs with independent action branches and a feature-derived conditional audit branch.
+- Added generic multi-slot parameter abstraction, including order/customer/warehouse identifiers and quantity; fresh task values are rebound at execution.
+- Added a conservative numeric/categorical decision tree that abstains on missing, unseen, and conflicting feature combinations.
+- Added candidate, validation, promotion, contested and superseded lifecycle logic plus read-only blind holdout evaluation.
+- CI run [50121882179](https://github.com/Frankmg2704/PRIMUS/actions/runs/50121882179) passed all 13 Python unit tests and the development pilot.
+- This is still a simulator-only in-memory experiment. Rust/SQLite persistence, evidence linkage, JSONL restart tests, and broader external evaluation remain pending.
