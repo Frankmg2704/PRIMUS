@@ -3112,6 +3112,388 @@ mod tests {
     }
 
     #[test]
+    fn sha256_matches_standard_vectors_and_incremental_updates() {
+        let empty = Sha256State::new().finish_hex();
+        assert_eq!(
+            empty,
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+
+        let mut abc = Sha256State::new();
+        abc.update(b"a");
+        abc.update(b"bc");
+        assert_eq!(
+            abc.finish_hex(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+
+        let mut multi_block = Sha256State::new();
+        multi_block.update(&vec![b'a'; 1_000_000]);
+        assert_eq!(
+            multi_block.finish_hex(),
+            "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
+        );
+    }
+
+    #[test]
+    fn jsonl_round_trip_preserves_claims_evidence_audit_and_retrieval() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let export_dir = tempfile::tempdir().unwrap();
+        let import_dir = tempfile::tempdir().unwrap();
+        let source_path = source_dir.path().join("source.db");
+        let export_path = export_dir.path().join("primus-export.jsonl");
+        let imported_path = import_dir.path().join("primus-imported.db");
+
+        let source = open_database(&source_path).unwrap();
+
+        let supported = add_record(
+            &source,
+            "fact",
+            "JSONL supported citrus claim is preserved",
+            "verified",
+            "legacy:jsonl-supported",
+            None,
+        )
+        .unwrap();
+        let supporting = add_evidence(
+            &source,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Document,
+                source_family: "jsonl-primary-source".to_owned(),
+                locator: Some("local:jsonl-primary".to_owned()),
+                title: Some("JSONL primary source".to_owned()),
+                content_sha256: Some(
+                    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+                        .to_owned(),
+                ),
+                excerpt: Some("A source excerpt for export/import.".to_owned()),
+                observed_at: Some(1_700_000_000),
+            },
+        )
+        .unwrap();
+        link_evidence(
+            &source,
+            &supported.id,
+            &supporting.id,
+            EvidenceRelation::Supports,
+        )
+        .unwrap();
+        review_evidence(
+            &source,
+            &supporting.id,
+            EvidenceTrustZone::Curated,
+            "Reviewed before JSONL export.",
+        )
+        .unwrap();
+
+        let corroborated = add_record(
+            &source,
+            "fact",
+            "JSONL corroborated mango claim is preserved",
+            "provisional",
+            "legacy:jsonl-corroborated",
+            None,
+        )
+        .unwrap();
+        for (family, relation) in [
+            ("jsonl-family-a", EvidenceRelation::Supports),
+            ("jsonl-family-b", EvidenceRelation::Supports),
+        ] {
+            let item = add_evidence(
+                &source,
+                &EvidenceInput {
+                    origin_type: EvidenceOrigin::Web,
+                    source_family: family.to_owned(),
+                    locator: None,
+                    title: Some(family.to_owned()),
+                    content_sha256: None,
+                    excerpt: None,
+                    observed_at: None,
+                },
+            )
+            .unwrap();
+            link_evidence(&source, &corroborated.id, &item.id, relation).unwrap();
+            review_evidence(
+                &source,
+                &item.id,
+                EvidenceTrustZone::Curated,
+                "Reviewed as an independent source family.",
+            )
+            .unwrap();
+        }
+
+        let contested = add_record(
+            &source,
+            "fact",
+            "JSONL contested papaya claim is preserved",
+            "provisional",
+            "legacy:jsonl-contested",
+            None,
+        )
+        .unwrap();
+        for (family, relation) in [
+            ("jsonl-contested-support", EvidenceRelation::Supports),
+            ("jsonl-contested-counter", EvidenceRelation::Contradicts),
+        ] {
+            let item = add_evidence(
+                &source,
+                &EvidenceInput {
+                    origin_type: EvidenceOrigin::Document,
+                    source_family: family.to_owned(),
+                    locator: None,
+                    title: None,
+                    content_sha256: None,
+                    excerpt: None,
+                    observed_at: None,
+                },
+            )
+            .unwrap();
+            link_evidence(&source, &contested.id, &item.id, relation).unwrap();
+            review_evidence(
+                &source,
+                &item.id,
+                EvidenceTrustZone::Curated,
+                "Reviewed for the contested JSONL claim.",
+            )
+            .unwrap();
+        }
+
+        let refuted = add_record(
+            &source,
+            "fact",
+            "JSONL refuted guava claim is preserved",
+            "provisional",
+            "legacy:jsonl-refuted",
+            None,
+        )
+        .unwrap();
+        let counter = add_evidence(
+            &source,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Document,
+                source_family: "jsonl-refutation-source".to_owned(),
+                locator: None,
+                title: None,
+                content_sha256: None,
+                excerpt: None,
+                observed_at: None,
+            },
+        )
+        .unwrap();
+        link_evidence(
+            &source,
+            &refuted.id,
+            &counter.id,
+            EvidenceRelation::Contradicts,
+        )
+        .unwrap();
+        review_evidence(
+            &source,
+            &counter.id,
+            EvidenceTrustZone::Curated,
+            "Reviewed counter-evidence.",
+        )
+        .unwrap();
+        set_claim_refuted(&source, &refuted.id, "Accepted counter-evidence.").unwrap();
+
+        let predecessor = add_record(
+            &source,
+            "fact",
+            "JSONL predecessor fact",
+            "provisional",
+            "legacy:jsonl-predecessor",
+            None,
+        )
+        .unwrap();
+        let successor = add_record(
+            &source,
+            "fact",
+            "JSONL successor fact",
+            "verified",
+            "legacy:jsonl-successor",
+            Some(&predecessor.id),
+        )
+        .unwrap();
+
+        let candidate = add_record(
+            &source,
+            "question",
+            "JSONL unsupported candidate question",
+            "hypothesis",
+            "legacy:jsonl-candidate",
+            None,
+        )
+        .unwrap();
+
+        let before_counts = jsonl_counts(&source).unwrap();
+        let before_rowid: i64 = source
+            .query_row(
+                "SELECT rowid FROM knowledge WHERE id = ?1",
+                [&supported.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+
+        export_jsonl_database(&source, &export_path).unwrap();
+        assert!(export_path.is_file());
+        assert!(export_jsonl_database(&source, &export_path).is_err());
+        drop(source);
+
+        import_jsonl_database(&export_path, &imported_path).unwrap();
+        let imported = open_database(&imported_path).unwrap();
+
+        assert_eq!(jsonl_counts(&imported).unwrap(), before_counts);
+        assert_eq!(schema_version(&imported).unwrap(), 2);
+        assert_eq!(integrity_check(&imported).unwrap(), "ok");
+
+        assert_eq!(
+            get_record(&imported, &supported.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
+            ClaimSupport::Supported
+        );
+        assert_eq!(
+            get_record(&imported, &corroborated.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
+            ClaimSupport::Corroborated
+        );
+        assert_eq!(
+            get_record(&imported, &contested.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
+            ClaimSupport::Contested
+        );
+        assert_eq!(
+            get_record(&imported, &refuted.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
+            ClaimSupport::Refuted
+        );
+        assert_eq!(
+            get_record(&imported, &predecessor.id)
+                .unwrap()
+                .unwrap()
+                .lifecycle_state,
+            MemoryLifecycle::Superseded
+        );
+        assert_eq!(
+            get_record(&imported, &successor.id)
+                .unwrap()
+                .unwrap()
+                .supersedes_id
+                .as_deref(),
+            Some(predecessor.id.as_str())
+        );
+        assert_eq!(
+            get_record(&imported, &candidate.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
+            ClaimSupport::Candidate
+        );
+
+        let imported_rowid: i64 = imported
+            .query_row(
+                "SELECT rowid FROM knowledge WHERE id = ?1",
+                [&supported.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(imported_rowid, before_rowid);
+
+        let linked = list_evidence_for_claim(&imported, &supported.id).unwrap();
+        assert_eq!(linked.len(), 1);
+        assert_eq!(
+            linked[0].evidence.trust_zone,
+            EvidenceTrustZone::Curated
+        );
+        assert_eq!(
+            linked[0].evidence.content_sha256.as_deref(),
+            Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        );
+
+        assert_eq!(
+            search_answerable_records(&imported, "supported citrus claim", 10)
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(
+            search_answerable_records(&imported, "contested papaya claim", 10)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            search_answerable_records(&imported, "refuted guava claim", 10)
+                .unwrap()
+                .is_empty()
+        );
+        let audit_count: i64 = imported
+            .query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(audit_count as u64, before_counts.audit_events);
+    }
+
+    #[test]
+    fn jsonl_import_rejects_tampering_before_creating_destination() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let export_dir = tempfile::tempdir().unwrap();
+        let import_dir = tempfile::tempdir().unwrap();
+        let source_path = source_dir.path().join("source.db");
+        let export_path = export_dir.path().join("original.jsonl");
+        let tampered_path = export_dir.path().join("tampered.jsonl");
+        let destination = import_dir.path().join("must-not-exist.db");
+
+        let source = open_database(&source_path).unwrap();
+        add_record(
+            &source,
+            "fact",
+            "A tamper-evident JSONL test record",
+            "provisional",
+            "test:jsonl-tamper",
+            None,
+        )
+        .unwrap();
+        export_jsonl_database(&source, &export_path).unwrap();
+
+        let original = fs::read_to_string(&export_path).unwrap();
+        let tampered = original.replace(
+            "tamper-evident",
+            "tamper-evldent",
+        );
+        assert_ne!(tampered, original);
+        fs::write(&tampered_path, tampered).unwrap();
+
+        assert!(import_jsonl_database(&tampered_path, &destination).is_err());
+        assert!(!destination.exists());
+    }
+
+    #[test]
+    fn jsonl_import_refuses_existing_destination_without_modifying_it() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let export_dir = tempfile::tempdir().unwrap();
+        let import_dir = tempfile::tempdir().unwrap();
+        let source_path = source_dir.path().join("source.db");
+        let export_path = export_dir.path().join("source.jsonl");
+        let destination = import_dir.path().join("existing.db");
+
+        let source = open_database(&source_path).unwrap();
+        export_jsonl_database(&source, &export_path).unwrap();
+
+        fs::write(&destination, b"preserve-existing-import-target").unwrap();
+        assert!(import_jsonl_database(&export_path, &destination).is_err());
+        assert_eq!(
+            fs::read(destination).unwrap(),
+            b"preserve-existing-import-target"
+        );
+    }
+
+    #[test]
     fn integrity_check_passes() {
         let (_dir, conn) = db();
         assert_eq!(integrity_check(&conn).unwrap(), "ok");
