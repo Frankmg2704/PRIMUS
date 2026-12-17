@@ -1,0 +1,64 @@
+name: PRIMUS Windows desktop installer
+on:
+  push:
+    branches: ["feature/windows-desktop-installer"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Rust format, tests, lint and release build
+        shell: pwsh
+        run: |
+          cargo fmt --all -- --check
+          cargo test --all-targets --locked
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo build --release --locked
+      - name: Build desktop GUI
+        shell: pwsh
+        run: .\scripts\build-desktop.ps1
+      - name: Download pinned llama.cpp and assemble payload
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $url = "https://github.com/ggml-org/llama.cpp/releases/download/b13418/llama-b13418-bin-win-cpu-x64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP "llama-cpu.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "llama-cpu"
+          $bundle = Join-Path $env:GITHUB_WORKSPACE "dist/bundle"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
+          $server = Get-ChildItem -LiteralPath $extract -Filter "llama-server.exe" -File -Recurse | Select-Object -First 1
+          if ($null -eq $server) { throw "llama-server.exe missing from pinned llama.cpp package." }
+          New-Item -ItemType Directory -Force -Path $bundle | Out-Null
+          Copy-Item "target/release/primus.exe" $bundle
+          Get-ChildItem -LiteralPath $server.Directory.FullName -File | Copy-Item -Destination $bundle -Force
+          & (Join-Path $bundle "llama-server.exe") --version
+          if ($LASTEXITCODE -ne 0) { throw "llama-server startup smoke failed." }
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          $iscc = "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found." }
+          & $iscc "installer\primus.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+      - name: Upload installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: primus-windows-desktop-installer
+          path: dist/PRIMUS-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 30
