@@ -4,7 +4,7 @@
 
 **Initial product target:** local desktop PC application (Windows first; Linux where practical). Android/mobile is explicitly deferred until after a functional PC release.
 
-**Reference PC:** H81M-CT, i3-4170, 8 GB RAM, Radeon R7 200 2 GB GDDR5, approximately 90 GB/s bandwidth (user-reported), no usable AI inference acceleration; CPU-only inference. **Initial LLM candidate:** Qwen3.5-0.8B GGUF Q4_K_M, CPU-only; integration is deferred until the model-free core is validated.  
+**Reference PC:** H81M-CT, i3-4170, 8 GB RAM, Radeon R7 200 2 GB GDDR5, approximately 90 GB/s bandwidth (user-reported), no usable AI inference acceleration; CPU-only inference. **Initial LLM candidate:** Qwen3.5-0.8B GGUF Q4_K_M, CPU-only; a managed llama.cpp chat candidate is implemented and CI-packaged, but real inference on the reference PC is not yet measured.  
 **Rule:** A phase advances only when its exit criteria have evidence in the repository. Dates are not commitments; quality gates matter more than calendar estimates.
 
 ## Phase 0 — Research and foundations
@@ -81,7 +81,7 @@ A proposed design brief is available at [LAB_001_V04_DESIGN.md](LAB_001_V04_DESI
 - [ ] Preserve B0–B4 for comparison; add a validation-gated condition only if the protocol remains fair.
 
 ## Phase 4 — Curiosity and reflection
-**Status:** Planned after first learning loop
+**Status:** Not implemented; the v0.4 procedure lifecycle now supplies a base for later bounded learning.
 
 - [ ] Create question/contradiction/failure candidate queue.
 - [ ] Implement bounded expected-value scoring.
@@ -94,11 +94,12 @@ A proposed design brief is available at [LAB_001_V04_DESIGN.md](LAB_001_V04_DESI
 **Exit criteria:** curiosity leads to measurable learning progress under enforced limits; reflection is auditable and idempotent.
 
 ## Phase 5 — Model adapters and applications
-**Status:** Deferred until the model-free core is validated
+**Status:** First Qwen3.5/llama.cpp Windows CPU chat candidate is CI-validated; reference-PC model inference and a replaceable adapter contract remain open.
 
-- [ ] Stable model adapter interface and capability negotiation.
-- [ ] Local inference adapter(s), beginning with Qwen3.5-0.8B through llama.cpp on CPU only.
-- [ ] Benchmark 2K vs 4K context and 2 vs 4 CPU threads on reference hardware; verify Spanish quality and termination. No GPU-offload tasks for the reference PC.
+- [ ] Verify actual Qwen3.5-0.8B Q4_K_M model loading and Spanish generation on the reference PC.
+- [ ] Measure startup, tokens/second, peak RAM, CPU responsiveness, thermal behavior, 2K vs 4K context, and 2 vs 4 CPU threads. No GPU offload.
+- [ ] Define a stable model-independent adapter interface and capability negotiation; current Qwen path is a first backend-specific implementation.
+- [ ] Add and validate a second replaceable local model backend without changing the memory domain model.
 - [ ] Optional embedding adapter with no mandatory download.
 - [ ] CLI/debug interface.
 - [ ] Consider Android or other platform reuse only after desktop release.
@@ -131,14 +132,16 @@ A proposed design brief is available at [LAB_001_V04_DESIGN.md](LAB_001_V04_DESI
 ## LAB-001 v0.4 implementation checkpoint
 
 **Branch:** `feature/lab001-v04-typed-graph`  
-**Status:** First simulator-only slice passes CI; Rust/SQLite integration is next.
+**Status:** Typed-graph simulator and Rust/SQLite evidence-lifecycle integration pass Windows CI; broader multi-seed/generalization evaluation remains.
 
 - [x] Typed task graphs with independent branches and observable conditional audit branch.
 - [x] Multi-slot typed parameter abstraction and rebinding to unseen identifiers/values.
 - [x] Generic deterministic applicability tree trained on positive and negative examples.
 - [x] Conservative abstention on missing, unseen, and contradictory feature examples.
 - [x] Candidate → validation → promotion gate and read-only blind holdout measurement.
-- [ ] Persist candidate procedures and validation evidence through Rust/SQLite CLI.
-- [ ] Verify contradiction, stale versions, revision and supersession through the real CLI.
-- [ ] Verify JSONL export/import and restart persistence of all procedure/evidence states.
-- [ ] Expand task structures and run predeclared multi-seed holdout trials.
+- [x] Persist candidate procedures and validation evidence through the real Rust/SQLite CLI.
+- [x] Verify candidate abstention, curated validation evidence, contradiction/refutation, revision and supersession through the real CLI.
+- [x] Verify JSONL export/import, restart persistence, evidence history, and SQLite/FTS5 integrity.
+- [ ] Add a second structurally distinct task family and more graph/parameter variants.
+- [ ] Compare against preserved B0–B4 baselines over predeclared multi-seed blind holdouts.
+- [ ] Test candidate rejection/revision under noisy, incomplete, contradictory and out-of-distribution training sets.

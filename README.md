@@ -32,13 +32,13 @@ Build an adaptable intelligence system that can:
 
 ## Project status
 
-PRIMUS has a working Windows desktop memory prototype on the `prototype/desktop-core` branch. The Rust + SQLite/FTS5 core includes schema-v2 migration, evidence provenance, claim support states, answer-safe retrieval, WAL-safe backup, restore-to-new-path, versioned JSONL interchange, and FTS5 integrity/repair. The deterministic, model-free PRIMUS-LAB-001 simulator is implemented and its three-seed development pilot completed in Windows CI run [50114382726](https://github.com/Frankmg2704/PRIMUS/actions/runs/50114382726).
+PRIMUS has a Windows desktop Rust + SQLite/FTS5 memory core on `prototype/desktop-core`, with a pinned stable memory baseline on `stable/v0.1.0-memory-core`. It includes schema-v2 migration, evidence provenance, support/lifecycle states, answer-safe retrieval, WAL-safe backup, restore-to-new-path, versioned JSONL interchange, and FTS5 integrity/repair. The initial Qwen3.5-0.8B Q4_K_M chat path is implemented as a test candidate on `feature/qwen35-llama-integration`: PRIMUS starts/stops a bundled llama.cpp CPU companion and stores unverified chat episodes separately from reviewed knowledge. The actual GGUF has not yet been run or benchmarked on the reference PC.
 
 Across 120 held-out tasks, selective procedure policy B4 achieved 80/120 successes (66.7%) versus 60/120 (50.0%) for no-memory B0. The entire gain came from the synthetic recovery family; order-flow results were unchanged, and B4 had no paired regressions in these runs. This is simulator-scoped evidence, not a claim of general learning or intelligence. See [the full results and limitations](docs/LAB_001_MULTI_SEED_RESULTS.md).
 
 Rust remains provisional until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**. GitHub-hosted Windows CI does not replace that hardware validation.
 
-This is a model-free persistent-memory foundation, **not yet an autonomous learning AI**. Qwen, llama.cpp, embeddings, episodic/procedural skill acquisition, autonomous curiosity, and reflection remain unimplemented and will be added only through measured, reproducible stages.
+PRIMUS is **not yet a complete autonomous learning AI**. The Qwen chat candidate exists but needs real hardware validation. LAB-001 v0.4 now tests typed procedure candidates, validation gates, contradiction/revision and persistence through the real SQLite CLI, but it still operates in one synthetic task family and does not prove general learning. Autonomous curiosity, bounded reflection/consolidation, multi-domain transfer, a replaceable multi-model adapter contract, embeddings, GUI, and security hardening remain future work.
 
 ## Roadmap
 
@@ -94,3 +94,10 @@ The branch [`feature/lab001-v04-typed-graph`](https://github.com/Frankmg2704/PRI
 - [v0.4 CI run 50121882179](https://github.com/Frankmg2704/PRIMUS/actions/runs/50121882179)
 
 The first slice passes its 13 Python tests and development pilot, but its procedure lifecycle is still in memory. Integration with Rust/SQLite persistence and JSONL restart checks remains pending. This experiment is separate from the Qwen3.5 chat candidate and the stable v0.1.0 memory branch.
+
+
+## Current development branches
+
+- Stable memory baseline: [`stable/v0.1.0-memory-core`](https://github.com/Frankmg2704/PRIMUS/tree/stable/v0.1.0-memory-core).
+- Qwen3.5 chat candidate: [`feature/qwen35-llama-integration`](https://github.com/Frankmg2704/PRIMUS/tree/feature/qwen35-llama-integration). Download the Windows CPU bundle from [CI run 50120350181](https://github.com/Frankmg2704/PRIMUS/actions/runs/50120350181); validate actual GGUF inference on the reference PC before declaring a stable Qwen release.
+- LAB-001 v0.4: [`feature/lab001-v04-typed-graph`](https://github.com/Frankmg2704/PRIMUS/tree/feature/lab001-v04-typed-graph). Its simulator and persistent lifecycle passed [Windows CI run 50123532752](https://github.com/Frankmg2704/PRIMUS/actions/runs/50123532752). It remains a one-family synthetic experiment, not proof of general autonomous learning.

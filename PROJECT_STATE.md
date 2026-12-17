@@ -50,7 +50,7 @@ Reference development machine reported by the user: H81M-CT motherboard, Intel C
 - `main` contains the initial `README.md`.
 - Initial README commit: `3ba62cc004b934f2d0652012f0ce841ff7d9876a8cd2fbc7fc559c46bb27ab5d`.
 - Research branch created: `research/foundation`, based on that README commit.
-- `research/foundation` contains research and architecture decisions. `prototype/desktop-core` is the active implementation branch.
+- `research/foundation` contains research and architecture decisions. `prototype/desktop-core` is the validated memory-core implementation. `feature/qwen35-llama-integration` contains the first Qwen chat candidate. `feature/lab001-v04-typed-graph` is the current learning-experiment implementation.
 - `prototype/desktop-core` contains the first Rust library/CLI feasibility implementation using SQLite and FTS5, plus a Windows GitHub Actions workflow.
 - The first CI run (`50074083015`, commit `e3dbab5`) failed during checkout before any Rust checks. The workflow now checks out the event branch ref explicitly and fetches complete history.
 - The first test execution exposed a shared SQLite initialization bug: `journal_mode=WAL` returns a row, so `pragma_update` raised `ExecuteReturnedResults`. It was corrected to read the pragma with `query_row`; a dedicated WAL/foreign-key test was added.
@@ -179,3 +179,14 @@ The memory foundation and the first three-seed LAB-001 evaluation are green in W
 - Windows/Qwen app is untouched. The Qwen candidate bundle remains on `feature/qwen35-llama-integration`; its CI build artifact is run `50120350181`.
 - LAB-001 v0.4 CI run [50121882179](https://github.com/Frankmg2704/PRIMUS/actions/runs/50121882179), commit `b8d8a843f0b3338a05bcc832d9fa15c0907088b26f217263a4d7716a2ecf9483`, passed all 13 Python unit tests and the development pilot.
 - **Important limit:** this v0.4 slice still stores candidate/version lifecycle in the Python experiment object. It is not yet persisted through the Rust/SQLite CLI, and it is not evidence of autonomous learning or deployment safety. The next implementation gate is to store episodes, candidates, validation outcomes, contradictory evidence, and revisions through the real PRIMUS memory CLI, then prove export/import/restart preservation.
+
+
+## 12. 2026-12-17 — LAB-001 v0.4 SQLite lifecycle checkpoint
+
+- Windows CI run [50123532752](https://github.com/Frankmg2704/PRIMUS/actions/runs/50123532752), commit `f6ffa6b547ca3872b186f658c4d942879ed26e8aae37d199714722080aa22d5d`, passed the complete pipeline: Rust formatting, Rust unit tests, Clippy with warnings denied, Release build, all 13 LAB-001 v0.4 Python tests, deterministic development pilot, and the new real Rust/SQLite persistent integration.
+- The persistent test used a temporary SQLite database and exercised training-episode storage, unreviewed procedure candidate abstention, curated validation evidence, supported retrieval, curated contradiction, answer-search abstention, explicit refutation, a separately validated v2 revision linked with supersession, and portable JSONL export/import into a new database.
+- After import/restart, `doctor` reported SQLite and FTS5 integrity as OK; the previous version remained inspectable as refuted/superseded, its support and counter-evidence remained linked, and only the active supported revision was returned by answer-search.
+- CI artifact `primus-lab001-v04-persistence` contains `integration-report.json` and `primus-lab001-v04.jsonl`, SHA-256 `8e0125272231e28b4803ad9c99307f67ce45c6405425611a360269f34f104ac5`, expires 2027-01-16.
+- **Interpretation limit:** v0.4 still uses one explicit synthetic task family, one simulator-defined applicability oracle, and deterministic graph abstraction. This validates the persistence and review lifecycle, not general autonomous learning. Broader graph variants, a second task family, multi-seed paired baselines, and blind transfer remain required.
+- Qwen3.5 chat remains a separate Windows x64 CPU candidate on `feature/qwen35-llama-integration`. Windows CI validated the managed llama.cpp bundle and CLI, but did not load the actual GGUF. Reference-PC inference, Spanish quality, latency, peak RAM, CPU responsiveness, and thermal behavior remain unmeasured.
+- **Next priorities:** (1) user-run Qwen GGUF verification/benchmark on H81M-CT / i3-4170 / 8 GB; (2) expand and multi-seed LAB-001 v0.4 before claims of general procedure learning; (3) implement a bounded curiosity queue and reflection/consolidation loop; (4) stable replaceable model-adapter contract and hardening.

@@ -98,3 +98,12 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Added candidate, validation, promotion, contested and superseded lifecycle logic plus read-only blind holdout evaluation.
 - CI run [50121882179](https://github.com/Frankmg2704/PRIMUS/actions/runs/50121882179) passed all 13 Python unit tests and the development pilot.
 - This is still a simulator-only in-memory experiment. Rust/SQLite persistence, evidence linkage, JSONL restart tests, and broader external evaluation remain pending.
+
+
+### 2026-12-17 — LAB-001 v0.4 persistent lifecycle validated
+
+- Windows CI run [50123532752](https://github.com/Frankmg2704/PRIMUS/actions/runs/50123532752) passed formatting, Rust tests, Clippy, Release build, 13 Python tests, development pilot, and real Rust/SQLite persistent integration.
+- The integration verified candidate abstention, curated task-outcome support, contradiction/refutation, separate v2 validation, supersession, JSONL export/import, restart, and SQLite/FTS5 integrity.
+- Artifact `primus-lab001-v04-persistence` contains integration report and portable JSONL, SHA-256 `8e0125272231e28b4803ad9c99307f67ce45c6405425611a360269f34f104ac5`.
+- This is still one synthetic task family and simulator-defined procedure semantics; multi-seed paired transfer evaluation and a second task family remain open.
+- Qwen3.5 chat remains a test candidate until actual GGUF inference and resource usage are verified on the reference PC.
