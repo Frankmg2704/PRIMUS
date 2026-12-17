@@ -35,8 +35,8 @@ jobs:
       - name: Smoke-test desktop GUI initialization
         shell: pwsh
         run: |
-          & ".\dist\desktop\PRIMUS.exe" --smoke-test
-          if ($LASTEXITCODE -ne 0) { throw "PRIMUS desktop GUI initialization smoke test failed with exit code $LASTEXITCODE." }
+          $smoke = Start-Process -FilePath ".\dist\desktop\PRIMUS.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($smoke.ExitCode -ne 0) { throw "PRIMUS desktop GUI initialization smoke test failed with exit code $($smoke.ExitCode)." }
       - name: Download pinned llama.cpp and assemble payload
         shell: pwsh
         run: |
