@@ -3,10 +3,9 @@ use clap::{Parser, Subcommand};
 use primus::{
     add_evidence, add_record, backup_database, export_jsonl_database, get_record,
     import_jsonl_database, integrity_check, link_evidence, list_evidence_for_claim, open_database,
-    rebuild_fts_index, restore_database, review_evidence, schema_version, search_answerable_records,
-    search_records, verify_fts_index,
-    set_claim_refuted, ClaimSupport, EvidenceInput, EvidenceOrigin, EvidenceRelation,
-    EvidenceTrustZone,
+    rebuild_fts_index, restore_database, review_evidence, schema_version,
+    search_answerable_records, search_records, set_claim_refuted, verify_fts_index, ClaimSupport,
+    EvidenceInput, EvidenceOrigin, EvidenceRelation, EvidenceTrustZone,
 };
 use std::path::PathBuf;
 
