@@ -69,6 +69,17 @@
 - [ ] Reject or revise procedure candidates that fail held-out acceptance criteria.
 
 **Scoped simulator exit criterion met:** retained experience improved recovery in all three seeds with no paired regression in order flow. This does not establish generalization beyond the declared simulator or autonomous procedure discovery.
+### Next evaluation — LAB-001 v0.4 (design only)
+
+A proposed design brief is available at [LAB_001_V04_DESIGN.md](LAB_001_V04_DESIGN.md). This work is not yet implemented or validated.
+
+- [ ] Replace linear task recipes with typed dependency graphs and branch conditions.
+- [ ] Test multiple typed parameter slots and unseen values.
+- [ ] Compare generic applicability-learning methods using positive and negative training examples.
+- [ ] Separate candidate proposal, validation, promotion, and blind holdout evaluation.
+- [ ] Exercise stale, contradictory, revised, and superseded procedure versions through the real memory CLI.
+- [ ] Preserve B0–B4 for comparison; add a validation-gated condition only if the protocol remains fair.
+
 ## Phase 4 — Curiosity and reflection
 **Status:** Planned after first learning loop
 
