@@ -38,9 +38,9 @@ The command prints the record ID. Keep it if you later want to inspect or supers
 
 Supported kinds: `fact`, `episode`, `procedure`, and `question`.
 
-Supported epistemic statuses: `verified`, `corroborated`, `provisional`, `hypothesis`, `disputed`, `obsolete`, and `unknown`.
+**Legacy v1 CLI values:** `verified`, `corroborated`, `provisional`, `hypothesis`, `disputed`, `obsolete`, and `unknown`.
 
-A status is only a label at this stage; PRIMUS does not yet have an automated evidence-verification policy.
+These are compatibility labels from the feasibility spike, not the final epistemic model. Schema v2 (ADR-0006) separates claim support, object lifecycle, and evidence trust. During migration, legacy labels without recoverable evidence are conservatively mapped to `candidate`; `disputed` maps to `contested`, and `obsolete` maps to `archived`. The original label is retained for audit. A status supplied in the CLI is not independently verified by PRIMUS.
 
 ## 3. Search and inspect
 
