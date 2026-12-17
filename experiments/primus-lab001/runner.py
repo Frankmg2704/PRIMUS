@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-LAB_VERSION = "primus-lab001-v0.2"
+LAB_VERSION = "primus-lab001-v0.3"
 BASELINES = ("B0", "B1", "B2", "B3", "B4")
 ACTION_BUDGET_PER_TASK = 8
 EPISODE_MARKER = "LAB001_EPISODE "
@@ -502,7 +502,7 @@ def render_summary(manifest: dict[str, Any], summary: dict[str, Any]) -> str:
         "# PRIMUS-LAB-001 pilot report",
         "",
         f"- Pilot version: {manifest['lab_version']}",
-        f"- Seed: {manifest['seed']}",
+        f"- Seed: {manifest['seed']} (scenario offset mod 3: {manifest['seed_scenario_offset_mod3']})",
         f"- Training tasks per family: {manifest['train_per_family']}",
         f"- Held-out tasks per family: {manifest['holdout_per_family']}",
         "- Scope: deterministic simulator only; no model, network, shell, or real-world actions.",
@@ -572,6 +572,7 @@ def run_pilot(args: argparse.Namespace) -> Path:
         "lab_version": LAB_VERSION,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "seed": args.seed,
+        "seed_scenario_offset_mod3": args.seed % 3,
         "train_per_family": args.train_per_family,
         "holdout_per_family": args.holdout_per_family,
         "families": list(families),
