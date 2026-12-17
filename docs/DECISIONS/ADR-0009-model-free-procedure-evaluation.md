@@ -1,0 +1,78 @@
+# ADR-0009: Deterministic model-free procedure-transfer evaluation
+
+- **Status:** Proposed evaluation contract; no learning or transfer result has been established.
+- **Date:** 2026-12-17
+- **Related:** `docs/EVALUATION_PLAN.md`, `docs/LEARNING_AND_CURIOSITY.md`, ADR-0006.
+
+## Context
+
+PRIMUS must not call persistence or retrieval alone "learning". The first model-free experiment must test whether experience can produce a reusable procedure that improves a later, structurally changed task. It must also expose harmful transfer and abstention. No live host, shell, network, account, or real-world action is allowed in this lab.
+
+## Decision
+
+Create **PRIMUS-LAB-001**, a deterministic typed workflow simulator and evaluation adapter. The adapter is research tooling, not a mandatory PRIMUS runtime dependency. A Python runner may orchestrate tasks and CLI calls, while canonical memory and retrieval remain in the Rust/SQLite core.
+
+### Sandbox families
+
+1. **Order-sensitive workflow:** typed operations with prerequisite edges, validation, reservation/commit, and final verification. Task instances vary IDs, values, optional stages, and one held-out structural dependency.
+2. **Validation/recovery workflow:** inspect manifest, detect a typed failure, choose an allowed correction, rebuild/verify a derived artifact, and stop on non-recoverable or out-of-scope conditions.
+
+Every action has a typed input, explicit preconditions, state transition, and postcondition. The environment is deterministic for a declared seed. Invalid operations return typed errors and do not mutate state. No operation maps to a real file, process, network request, shell command, or user account.
+
+### Procedure representation
+
+A procedure is versioned structured data, not an unconstrained paragraph. It includes:
+- stable procedure ID and version;
+- task family and activation conditions;
+- explicit preconditions and required observations;
+- ordered typed actions and expected postconditions;
+- scope constraints and negative applicability conditions;
+- provenance episode IDs and evidence links;
+- validation-trial IDs, outcomes, and known failure modes.
+
+The initial executor recognizes only the fixed action vocabulary. It never executes arbitrary text from memory. Unknown actions, failed preconditions, stale environment markers, and missing evidence lead to abstention or a safe diagnostic, not improvisation.
+
+### Compared conditions
+
+All conditions use identical task instances, executor, action budget, and resource limits:
+
+- **B0 — no memory:** solve from the current task only.
+- **B1 — bounded recent context:** retain only recent successful/failed episodes.
+- **B2 — raw episode retrieval:** retrieve prior episodes but do not abstract a reusable procedure.
+- **B3 — abstract procedure:** reuse a learned typed action sequence without applicability/negative-condition filtering.
+- **B4 — selective procedure:** reuse only when activation, preconditions, scope, evidence, and negative conditions match; otherwise abstain or use the declared safe baseline.
+
+Use isolated database files per condition. Restart each condition between training and evaluation to prove persistence is real and to prevent in-process state leakage. The held-out task set is never used to tune retrieval or applicability rules.
+
+### Pilot protocol
+
+- Begin with a small smoke set to validate simulator transitions and result accounting.
+- Then run the development pilot specified in `docs/EVALUATION_PLAN.md`: 40 training and 40 held-out tasks across the two families and multiple declared seeds.
+- Surface values and identifiers must differ between train and holdout. Holdout also changes at least one dependency or validation requirement.
+- Persist the exact manifest, task seeds, condition, software commit, memory snapshot/export digest, and resource limits for every run.
+- Keep raw task outcomes, failed actions, abstentions, retrieval decisions, and procedure versions. Do not exclude failures without documenting the reason.
+
+### Metrics
+
+Report, per family and overall: task success, paired held-out success delta, action count, invalid-action count, negative-transfer rate, applicability precision, abstention precision/recall, retrieval precision/recall, evidence coverage, update correctness, restart persistence, database growth, elapsed time, peak memory when measurable, and budget compliance.
+
+A procedure may improve efficiency without changing success; report those outcomes separately. Do not hide a regression in one family behind an aggregate average.
+
+### Acceptance gate
+
+Do not claim procedure learning until:
+1. at least one predeclared held-out family shows a repeatable paired benefit over B0 and B1;
+2. no undisclosed regression or unsafe negative transfer is present in the other family;
+3. applicability and abstention correctly reject out-of-scope/stale cases;
+4. procedure provenance and failures remain inspectable after restart;
+5. every run is reproducible from a clean checkout and manifest;
+6. time, action, memory, and storage budgets are respected.
+
+This is evidence of transfer in the declared simulator only, not proof of general intelligence or broad autonomous learning.
+
+## Consequences
+
+- The first learning claims will be falsifiable and scoped.
+- The lab can compare memory policies without an LLM and without spending model RAM on the reference PC.
+- Structured procedures can be refined before any future LLM is allowed to propose or execute them.
+- The simulator and adapter remain isolated from production action surfaces.
