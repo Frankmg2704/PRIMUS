@@ -1,0 +1,113 @@
+# PRIMUS — persistent project state
+
+**Tagline:** Autonomous Learning Intelligence  
+**Subheading:** Persistent memory · Curiosity · Self-improvement  
+**Repository:** https://github.com/Frankmg2704/PRIMUS  
+**State last updated:** 2026-12-17  
+**Current work branch:** `research/foundation`  
+**Main branch:** `main` (keep stable)
+
+> This file is the project's durable working memory. Read it at the start of every new work session. Update it before ending a meaningful task. Conversation history is not the source of truth.
+
+## 1. Mission
+
+Build an open-source, lightweight, local-first and model-independent architecture that can accumulate knowledge and improve its future behavior from evidence and evaluated experience, without requiring model fine-tuning.
+
+PRIMUS must go beyond saving conversations. It should:
+- retain useful facts, episodes, skills/procedures, provenance, and unresolved questions;
+- notice meaningful gaps, uncertainty, contradictions, and opportunities to improve;
+- investigate within explicit time, compute, storage, and permission budgets;
+- turn reliable observations and task outcomes into reusable knowledge or procedures;
+- test whether that knowledge is retained, retrieved, corrected, and transferred to new situations;
+- revise or retire outdated knowledge without silently erasing its history;
+- use replaceable model and inference backends, including small local models.
+
+PRIMUS must not claim human-like consciousness, feelings, or desires. "Curiosity" means a measurable computational policy for selecting worthwhile information-gathering actions.
+
+## 2. Non-negotiable principles
+
+1. **Local-first and private by default.** Offline operation should remain possible for core memory and learning functions.
+2. **Model-independent.** Do not bind core state or logic to a single model, vendor, prompt format, or inference runtime.
+3. **Evidence-aware.** Store provenance and distinguish verified/corroborated claims, provisional claims, hypotheses, disputed claims, obsolete claims, and unknowns.
+4. **Learning is measurable.** Saving or retrieving a fact is not sufficient proof of learning. Use holdout tasks to test whether prior experience improves later performance.
+5. **Resource-bounded.** No infinite loops, unbounded memory growth, or always-on expensive inference. Idle CPU should approach zero unless a user has enabled a bounded maintenance task.
+6. **Safe autonomy.** Reading, proposing, and learning are separate from external actions. Side effects require policy authorization and, when appropriate, user approval.
+7. **Modular, testable, inspectable.** A component should be replaceable without migrating the entire project.
+8. **No mandatory fine-tuning.** Accumulation through external memory, procedures, retrieval, and policy adaptation is the initial learning path. Weight updates may be researched later as optional work.
+
+## 3. Current verified repository state
+
+- Public repository: `Frankmg2704/PRIMUS`.
+- `main` contains the initial `README.md`.
+- Initial README commit: `3ba62cc004b934f2d0652012f0ce841ff7d9876a8cd2fbc7fc559c46bb27ab5d`.
+- Research branch created: `research/foundation`, based on that README commit.
+- This branch is for research, architecture, and decision records. No production code has been started.
+- The README explicitly leaves the language, runtime, and storage decisions open pending comparative evaluation.
+
+## 4. Working technical direction (provisional, not a final implementation commitment)
+
+- **Core language candidate:** Rust.
+- **Research/evaluation tooling:** Python may be used for datasets, notebooks, baselines, and analysis, but must not become a mandatory runtime dependency.
+- **Android integration:** Kotlin host/app layer may call a Rust core through generated bindings (UniFFI is a candidate).
+- **Inference:** model adapters; investigate llama.cpp for GGUF/local LLMs and ONNX Runtime for ONNX tasks. Neither inference engine is the PRIMUS core.
+- **Persistence candidate:** SQLite as the initial local store; FTS5 for lexical search; relational edge tables for knowledge relations; vector search optional and replaceable.
+- **Knowledge shape:** episodic, semantic/factual, procedural, and short-lived working memory, all with provenance and lifecycle state.
+- **Learning loop:** observe → identify candidate → evaluate evidence/outcome → update versioned knowledge → test on later tasks → measure transfer and correction.
+- **Curiosity policy:** rank candidate investigations by expected uncertainty reduction/learning progress and relevance, minus compute, time, risk, and interruption cost. Always apply budgets and stop rules.
+
+See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/ADR-0001-core-language.md`.
+
+## 5. Current checklist
+
+### Foundation and research
+- [x] Verify GitHub read/write access by creating and reading back README.
+- [x] Create a persistent project-state document and agent instructions.
+- [x] Create first comparative review of relevant memory/agent projects.
+- [x] Create initial language evaluation and record a provisional choice.
+- [x] Create initial architecture and staged roadmap.
+- [ ] Expand research into continual/lifelong learning methods beyond conversational memory.
+- [ ] Compare memory, knowledge-graph, and skill-learning approaches using source code and reproducible tests.
+- [ ] Review license, dependency, maintenance, and offline constraints for every candidate before borrowing any implementation.
+- [ ] Define a repeatable curiosity/learning evaluation suite.
+- [ ] Validate Rust toolchain, cross-compilation, Android bindings, SQLite, and inference FFI with a tiny spike.
+
+### Architecture gates before implementation
+- [ ] Freeze the core domain model and epistemic status vocabulary.
+- [ ] Define memory schema, provenance, versioning, contradiction, and supersession rules.
+- [ ] Define model adapter interface and deterministic fake adapter.
+- [ ] Define tool permission model, budget controls, stop conditions, and audit trail.
+- [ ] Define target hardware profiles and measurable resource ceilings.
+- [ ] Approve ADRs for storage, model boundary, and safety policy.
+- [ ] Define measurable acceptance criteria for the first vertical slice.
+
+### Prototype and validation
+- [ ] Create a minimal Rust workspace only after the architecture gates are met.
+- [ ] Prove persistent memory survives process restart.
+- [ ] Prove source-backed recall and explicit abstention on unknown facts.
+- [ ] Prove contradictory knowledge is versioned rather than silently overwritten.
+- [ ] Prove experience can create a candidate procedure and improve a held-out task.
+- [ ] Prove curiosity obeys time/compute/action budgets and terminates.
+- [ ] Measure CPU, resident memory, storage growth, startup, and task latency on reference hardware.
+
+## 6. Research conclusions so far
+
+1. Several current open-source projects demonstrate useful pieces of persistent memory, but their claims do not by themselves demonstrate general learning.
+2. SQLite with lexical search is a strong simple baseline. Embeddings and graph expansion should be optional additions justified by measured retrieval gains.
+3. Memory must retain provenance, timestamps, version history, and epistemic status; a flat text blob is not enough for contradiction handling or reliable learning.
+4. Sleep-time or idle consolidation is promising, but PRIMUS must implement it as a bounded, resumable job, not an always-running loop.
+5. LongMemEval and LoCoMo can test long-term conversational memory; LongMemEval-V2 adds environment/workflow experience questions. These benchmarks are useful but do not replace PRIMUS-specific tests for skill transfer, curiosity, and safe action.
+6. Rust is the provisional choice for the runtime core because of memory-safety without a tracing garbage collector, Android target availability, and generated Kotlin/Python bindings. The key risk is the steeper development curve and smaller AI research ecosystem compared with Python.
+
+## 7. Open questions to resolve
+
+- Is PRIMUS primarily a persistent personal learner, a general agent runtime, or a reusable learning layer embedded in other agents? The first prototype should target a narrow use case without blocking broader reuse.
+- Which learning operations can be deterministic and model-free, and where is an LLM genuinely necessary?
+- How should source reliability be represented without pretending to have a universal truth score?
+- What minimal graph relations are needed before a dedicated graph database becomes justified?
+- How can procedures be tested in a simulator or safe sandbox before they are promoted?
+- What memory/CPU/storage envelope is realistic on low-end Android and desktop devices?
+- Which small embedding model, if any, provides enough benefit to justify its download and resident memory?
+
+## 8. Next concrete action
+
+Complete the next research pass on continual learning, curiosity/learning progress, knowledge provenance, agent memory and evaluation. Then run a minimal Rust feasibility spike (host build + SQLite + Android target + Kotlin binding), measure it, and update the language ADR before starting the production workspace.

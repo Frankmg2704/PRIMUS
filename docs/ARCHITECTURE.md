@@ -1,0 +1,209 @@
+# PRIMUS preliminary architecture
+
+**Status:** Research design, not implementation contract.  
+**Last reviewed:** 2026-12-17
+
+## 1. Architectural objective
+
+Keep the learning system independent of any one language model, inference engine, user interface, or host agent. PRIMUS owns durable knowledge, evidence, learning policy, curiosity scheduling, evaluation, and safety boundaries. Models are replaceable reasoning/generation services.
+
+The initial architecture should be a modular monolith with explicit interfaces, not microservices. One process and one local database are easier to ship, inspect, test, back up, and run offline.
+
+## 2. High-level layers
+
+```text
+ User / Host App / External Agent
+             |
+       PRIMUS API boundary
+             |
+      Safety & Budget Gate
+             |
+       PRIMUS Coordinator
+       /       |        \
+      /        |         \
+ Memory     Learning   Curiosity
+ Engine     Engine     Engine
+   |           |          |
+   +----- Knowledge ------+
+         & Evidence
+             |
+      Reflection / Review
+             |
+    Model Adapter Interface
+      /        |         \
+ local LLM   embedder   optional tools
+ llama.cpp   ONNX       approved connectors
+```
+
+The diagram is conceptual. The adapter can be called by more than one engine, but no engine may assume that a particular model exists.
+
+## 3. Proposed modules
+
+### 3.1 Core coordinator
+Owns the bounded state machine and dispatches work. It does not contain business rules for every subsystem. Every job receives a deadline, cancellation token, resource budget, and audit context.
+
+### 3.2 Memory engine
+Stores and retrieves:
+- **Episodic memory:** what happened, when, in which environment, and with what outcome.
+- **Semantic memory:** claims, concepts, entities, relations, and supporting evidence.
+- **Procedural memory:** candidate and validated methods, workflows, rules, and skills.
+- **Working memory:** temporary state for the active task, with expiry and recovery rules.
+
+Memory records are inspectable and versioned. The first implementation should use a local SQLite database. FTS5 is the baseline lexical index. Relations can start as normal relational tables. Vector indexing is optional and can be added only if benchmarks justify it.
+
+### 3.3 Evidence and epistemic layer
+Every durable claim should point to its provenance. A claim should carry:
+- a stable identifier and normalized statement;
+- kind/type and epistemic status;
+- source/evidence references and capture time;
+- observed/valid time where relevant;
+- confidence or support level with explanation;
+- links to related or contradicting claims;
+- supersession/history metadata;
+- review state and expiry policy, if applicable.
+
+Initial statuses to evaluate: `verified`, `corroborated`, `provisional`, `hypothesis`, `disputed`, `obsolete`, and `unknown`.
+
+These labels do not create truth automatically. Source credibility, independent corroboration, and calibrated abstention require explicit policies and tests. Never collapse model confidence into evidence quality.
+
+### 3.4 Learning engine
+Learning is an explicit pipeline, not a side effect of storing text:
+
+1. Capture observation, feedback, task result, or external evidence.
+2. Extract one or more candidate claims, relations, or procedure changes.
+3. Check novelty, source, relevance, contradictions, and whether evidence is sufficient.
+4. Add a versioned candidate to the knowledge store.
+5. Run a validation step appropriate to its type.
+6. Promote, retain as provisional, reject, or supersede the candidate.
+7. Measure later retrieval and performance on new/held-out tasks.
+
+A stored fact can improve recall without improving task capability. A learned procedure should be evaluated on a task family or safe simulator, not merely repeated verbatim.
+
+### 3.5 Curiosity engine
+Curiosity creates a ranked queue of investigation candidates from:
+- unresolved questions that block a task;
+- contradictions or stale claims;
+- high-impact, low-confidence knowledge;
+- recurring failures or repeated corrections;
+- promising areas where a small experiment may improve performance.
+
+Initial scoring hypothesis:
+
+`priority = expected_learning_progress × relevance × success_probability
+            − compute_cost − time_cost − risk_cost − interruption_cost`
+
+This is a starting heuristic, not a scientifically settled formula. It must be tested against baselines such as FIFO, random, highest-uncertainty, and user-priority-first.
+
+The engine must have:
+- per-job and per-session budgets;
+- maximum search/experiment depth;
+- cooldowns and duplicate-question detection;
+- deadlines and cancellation;
+- a hard stop when expected value falls below cost;
+- no default always-on web access or inference.
+
+### 3.6 Reflection and consolidation
+Runs as a separate, resumable, idempotent maintenance job. It may:
+- merge exact/near duplicates while preserving provenance;
+- identify contradictions and stale claims;
+- propose links and summaries;
+- review low-value memories for archival;
+- extract candidate procedures from repeated episodes;
+- create a report of what changed and why.
+
+It must not silently delete or rewrite authoritative knowledge. Consolidation outputs a decision ledger. Idle processing is optional and bounded; default idle CPU target is effectively zero.
+
+### 3.7 Model adapter
+A stable interface for text generation, structured extraction, embeddings, and optional scoring. Capability discovery must be explicit: an adapter may support generation but not embeddings or tool calling. Tests must use a deterministic fake adapter so core correctness does not require a model download.
+
+Candidate adapters to investigate:
+- llama.cpp for local GGUF inference;
+- ONNX Runtime for specific ONNX models and embedding/classification tasks;
+- optional remote providers only as opt-in adapters, never required for core operation.
+
+### 3.8 Safety and tool gateway
+All tool or environment access passes a common policy gate. Separate permission classes for read, propose, write, execute, network, and irreversible actions. Record the request, policy decision, resource use, and outcome. Deny by default when the permission or budget is unclear.
+
+## 4. Main task cycle
+
+```text
+IDLE
+  -> OBSERVE
+  -> CLASSIFY (question / feedback / evidence / task outcome)
+  -> RETRIEVE (bounded, evidence-aware)
+  -> PLAN (model-independent plan representation)
+  -> POLICY CHECK
+  -> ACT (only permitted actions)
+  -> EVALUATE (outcome, evidence, cost)
+  -> LEARN (candidate update and validation)
+  -> COMMIT KNOWLEDGE + AUDIT
+  -> RESPOND / QUEUE OPTIONAL CURIOSITY JOB
+  -> IDLE
+```
+
+Not every user request needs every stage. A simple factual retrieval should not trigger web research, model inference, reflection, or a background learning cycle unnecessarily.
+
+## 5. Storage direction
+
+Initial candidate: one SQLite database, with migrations and explicit schema version. Suggested logical tables (names provisional):
+
+- `memory_items`: content, type, status, timestamps, importance, lifecycle.
+- `evidence`: source URI/identifier, source type, capture time, excerpt/hash, trust metadata.
+- `memory_evidence`: many-to-many provenance links.
+- `entities` and `relations`: typed edges and relation provenance.
+- `episodes`: observations, task context, actions, outcomes, environment identifiers.
+- `procedures`: versioned steps, preconditions, expected results, evidence, status.
+- `procedure_trials`: validation runs, outcomes, metrics, failure details.
+- `jobs`: durable bounded learning/reflection/curiosity tasks and checkpoints.
+- `audit_events`: append-oriented record of state transitions and policy decisions.
+
+Do not create all tables before the first use case is specified. This is a candidate domain map, not a final schema.
+
+### Search strategy
+
+Start with:
+1. SQLite primary-key and filtered relational queries.
+2. FTS5/BM25 for exact terms, names, identifiers, and natural-language keyword match.
+3. Optional embeddings as a plugin when semantic retrieval demonstrably improves a fixed test set.
+4. A bounded reranking stage if it improves answer evidence coverage enough to justify runtime cost.
+
+The database must remain useful without any embedding model. Indexes should be rebuildable where possible.
+
+## 6. Learning proof and acceptance tests
+
+The first evaluation suite must measure at least:
+
+- **Persistence:** knowledge survives process termination/restart and schema migration.
+- **Recall:** correct information is retrieved with its evidence and timestamp.
+- **Abstention:** unknown information is not invented.
+- **Update:** newer supported knowledge supersedes an outdated claim while history remains inspectable.
+- **Contradiction:** incompatible claims are surfaced, not merged into a false consensus.
+- **Procedure acquisition:** repeated episodes create a candidate procedure with explicit preconditions.
+- **Transfer:** the procedure improves a held-out task not copied from the training episodes.
+- **Curiosity:** selected investigations produce measurable uncertainty reduction or performance gain.
+- **Budget compliance:** curiosity/reflection stops at deadline, memory, CPU, model-call, or action limits.
+- **Resource cost:** startup, idle RSS, peak RSS, CPU time, storage growth, and latency are recorded.
+
+LongMemEval and LoCoMo can be external conversational-memory baselines. LongMemEval-V2 can inform environment/workflow memory tests. None alone demonstrates general autonomous learning.
+
+## 7. Resource and autonomy policy
+
+Do not freeze numeric budgets based on guesses. Establish reference profiles, then benchmark them. Initial principle:
+- no loaded model for a pure memory read;
+- lazy-load optional embedding/model runtimes;
+- no perpetual polling loop;
+- no autonomous network research unless an explicit policy grants it;
+- persist job checkpoints before risky/long work;
+- use bounded queues and deduplication;
+- expose a clear pause/stop control;
+- record resource use and explain why a job ran.
+
+## 8. Open design gates
+
+- Choose a narrow first environment/task for genuine skill learning.
+- Finalize epistemic status semantics and how evidence confidence is represented.
+- Decide whether SQLite is canonical source-of-truth or whether a human-readable Markdown layer is canonical.
+- Specify model adapter error, timeout, cancellation, and structured-output contracts.
+- Specify tool permission policy and audit schema.
+- Determine Android packaging/binding shape from a feasibility spike.
+- Select test datasets and create a holdout set that is never used to tune the curiosity score.
