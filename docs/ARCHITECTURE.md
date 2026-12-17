@@ -169,13 +169,15 @@ Do not create all tables before the first use case is specified. This is a candi
 
 ### Search strategy
 
-Start with:
-1. SQLite primary-key and filtered relational queries.
-2. FTS5/BM25 for exact terms, names, identifiers, and natural-language keyword match.
-3. Optional embeddings as a plugin when semantic retrieval demonstrably improves a fixed test set.
-4. A bounded reranking stage if it improves answer evidence coverage enough to justify runtime cost.
+Keep administrative inspection separate from answer retrieval:
 
-The database must remain useful without any embedding model. Indexes should be rebuildable where possible.
+1. Administrative search may expose active candidates and contested claims for human review, always showing support state, lifecycle, and provenance warnings.
+2. Answer retrieval is a separate API. It returns only active claims in `supported` or `corroborated` state; it excludes candidates, contested/refuted claims, superseded/archived records, and evidence quarantined from support.
+3. Both paths use SQLite filters before FTS5/BM25 ranking. Do not retrieve broadly and ask the LLM to decide which evidence is trustworthy.
+4. Optional embeddings may improve candidate discovery, but they cannot promote epistemic state or bypass the evidence gate.
+5. A bounded reranking stage is allowed only if it improves evidence coverage without weakening the deterministic eligibility filter.
+
+The database must remain useful without any embedding model. FTS5 and derived indexes should be rebuildable where possible. See ADR-0006 for the claim/evidence state model.
 
 ## 7. Learning proof and acceptance tests
 
