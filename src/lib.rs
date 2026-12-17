@@ -2054,14 +2054,24 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
             .unwrap_or(0);
         let has_contradiction = curated_contradictions.contains(&record.id);
         match record.support_state.as_str() {
-            "supported" if support_families == 0 || has_contradiction => {
+            "candidate" if support_families > 0 || has_contradiction => {
                 return Err(anyhow!(
-                    "JSONL supported claim lacks curated support or contains curated contradiction"
+                    "JSONL candidate claim conflicts with curated supporting or contradictory evidence"
+                ));
+            }
+            "supported" if support_families != 1 || has_contradiction => {
+                return Err(anyhow!(
+                    "JSONL supported claim requires exactly one curated supporting family and no contradiction"
                 ));
             }
             "corroborated" if support_families < 2 || has_contradiction => {
                 return Err(anyhow!(
-                    "JSONL corroborated claim requires two independent curated supporting families"
+                    "JSONL corroborated claim requires at least two independent curated supporting families and no contradiction"
+                ));
+            }
+            "contested" if !has_contradiction => {
+                return Err(anyhow!(
+                    "JSONL contested claim requires curated contradictory evidence"
                 ));
             }
             "refuted" if !has_contradiction => {
