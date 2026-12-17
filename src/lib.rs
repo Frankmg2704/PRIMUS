@@ -1498,6 +1498,20 @@ pub fn export_jsonl_database(conn: &Connection, destination: impl AsRef<Path>) -
     let export_result = (|| -> Result<()> {
         // Establish one SQLite read snapshot before collecting any table data.
         let tx = conn.unchecked_transaction()?;
+        let integrity = integrity_check(&tx)?;
+        if integrity != "ok" {
+            return Err(anyhow!("JSONL source failed SQLite integrity_check: {integrity}"));
+        }
+        let foreign_key_violations: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM pragma_foreign_key_check",
+            [],
+            |row| row.get(0),
+        )?;
+        if foreign_key_violations != 0 {
+            return Err(anyhow!(
+                "JSONL source contains {foreign_key_violations} foreign-key violations"
+            ));
+        }
         let counts = jsonl_counts(&tx)?;
         let header = JsonlHeader {
             format: "primus-jsonl".to_owned(),
@@ -1658,6 +1672,10 @@ pub fn export_jsonl_database(conn: &Connection, destination: impl AsRef<Path>) -
         }
         drop(writer);
         tx.commit().context("closing JSONL export read snapshot")?;
+        // Validate the finished interchange file before publishing it. This
+        // checks its checksum, referential graph, support states, and limits.
+        read_validated_jsonl(&temporary_path)
+            .context("validating completed JSONL export")?;
         publish_new_file(&temporary_path, destination)?;
         Ok(())
     })();
@@ -3648,6 +3666,46 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))
             .unwrap();
         assert_eq!(audit_count as u64, before_counts.audit_events);
+    }
+
+    #[test]
+    fn jsonl_export_refuses_source_with_foreign_key_violations() {
+        let (dir, conn) = db();
+        conn.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
+        conn.execute(
+            "INSERT INTO knowledge_evidence(
+                knowledge_id, evidence_id, relation, created_at
+             ) VALUES ('missing-claim', 'missing-evidence', 'supports', 1)",
+            [],
+        )
+        .unwrap();
+
+        let destination = dir.path().join("must-not-export-invalid-db.jsonl");
+        assert!(export_jsonl_database(&conn, &destination).is_err());
+        assert!(!destination.exists());
+    }
+
+    #[test]
+    fn jsonl_export_refuses_inconsistent_source_epistemic_state() {
+        let (dir, conn) = db();
+        let candidate = add_record(
+            &conn,
+            "fact",
+            "An unsubstantiated source claim",
+            "provisional",
+            "test:invalid-source-state",
+            None,
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE knowledge SET support_state = 'supported' WHERE id = ?1",
+            [&candidate.id],
+        )
+        .unwrap();
+
+        let destination = dir.path().join("must-not-export-invalid-state.jsonl");
+        assert!(export_jsonl_database(&conn, &destination).is_err());
+        assert!(!destination.exists());
     }
 
     #[test]
