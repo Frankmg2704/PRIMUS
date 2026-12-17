@@ -49,9 +49,13 @@ Reference development machine reported by the user: H81M-CT motherboard, Intel C
 - Research branch created: `research/foundation`, based on that README commit.
 - `research/foundation` contains research and architecture decisions. `prototype/desktop-core` is the active implementation branch.
 - `prototype/desktop-core` contains the first Rust library/CLI feasibility implementation using SQLite and FTS5, plus a Windows GitHub Actions workflow.
-- The initial CI run (`50074083015`, commit `e3dbab5`) failed during `actions/checkout` with `fatal: couldn't find remote ref`. Rust setup, formatting, tests, Clippy, and release build were all skipped. This is a checkout failure, not evidence that the Rust code passes or fails to compile.
-- A follow-up CI commit updates checkout to use the event ref and fetch complete history. The active prototype does not yet contain a committed `Cargo.lock`; CI now generates and uploads it for review.
-- The README on `main` remains the original project overview; the prototype branch contains the current implementation details.
+- The first CI run (`50074083015`, commit `e3dbab5`) failed during checkout before any Rust checks. The workflow now checks out the event branch ref explicitly and fetches complete history.
+- The first test execution exposed a shared SQLite initialization bug: `journal_mode=WAL` returns a row, so `pragma_update` raised `ExecuteReturnedResults`. It was corrected to read the pragma with `query_row`; a dedicated WAL/foreign-key test was added.
+- Windows CI run `50077720177` completed successfully: Rust formatting, 9 unit tests, Clippy with `-D warnings`, and the release build all passed.
+- Windows CI run `50078345734` repeated the green checks, generated the lockfile, and built a Windows x86-64 release executable. Its successful post-build step committed the canonical rustfmt output and `Cargo.lock` as `0bd1aa1`; the Windows executable was uploaded as the `primus-windows-x86_64` artifact.
+- `Cargo.lock` is now tracked. Rust checks use `--locked`.
+- The current work is adding a strict non-mutating CI workflow and an end-to-end CLI smoke test. The CI run for that final workflow is still pending.
+- The README on `main` remains the original project overview; implementation work stays on `prototype/desktop-core`.
 
 ## 5. Working technical direction (provisional, not a final implementation commitment)
 
@@ -81,10 +85,12 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 - [ ] Define a repeatable curiosity/learning evaluation suite.
 - [x] Create the Windows feasibility branch and first Rust/SQLite/FTS5 CLI implementation.
 - [x] Inspect the first CI failure and identify that it stopped before compilation at checkout.
-- [x] Harden FTS query construction against operator/quote/punctuation input and add restart-persistence tests (execution pending).
-- [ ] Obtain a successful Windows CI run for formatting, tests, Clippy, and release build.
-- [ ] Retrieve the generated Cargo.lock artifact and commit it.
-- [ ] Run the executable on a clean local Windows checkout. Android cross-compilation and bindings are out of scope.
+- [x] Harden FTS query construction against operator/quote/punctuation input and add restart-persistence tests.
+- [x] Pass Windows CI formatting, all 9 unit tests, Clippy, and release build.
+- [x] Retrieve and commit the generated Cargo.lock.
+- [x] Build and upload a Windows x86-64 release executable.
+- [ ] Pass strict CI using the committed source and lockfile, including the new CLI smoke test.
+- [ ] Run the executable on the reference PC and collect resource measurements. Android cross-compilation and bindings are out of scope.
 
 ### Architecture gates before implementation
 - [ ] Freeze the core domain model and epistemic status vocabulary.
@@ -97,8 +103,8 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 
 ### Prototype and validation
 - [x] Create a minimal Rust CLI/core for the feasibility spike; keep scope deliberately narrow.
-- [x] Add an automated test for persistence across database close/reopen (execution pending).
-- [ ] Verify the persistence test passes in Windows CI and in a local Windows run.
+- [x] Add and pass the automated persistence test across database close/reopen in Windows CI.
+- [ ] Verify persistence on the reference PC.
 - [ ] Prove source-backed recall and explicit abstention on unknown facts.
 - [ ] Prove contradictory knowledge is versioned rather than silently overwritten.
 - [ ] Prove experience can create a candidate procedure and improve a held-out task.
@@ -128,4 +134,4 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 
 ## 9. Next concrete action
 
-Run the corrected Windows CI on the current prototype branch. Confirm that checkout succeeds and that formatting, unit tests, Clippy, and release build actually execute. Retrieve the generated Cargo.lock artifact and commit it. Only after that gate passes should the CLI be exercised on the reference Windows PC and resource measurements be collected. Do not integrate Qwen, embeddings, background curiosity, GUI, Android, or GPU inference yet.
+Run the strict Windows CI with the committed `Cargo.lock` and source unchanged. It must pass format check, all tests, Clippy, release build, and the command-line smoke test (default LOCALAPPDATA database path, init, add, Spanish search, doctor). Then make the Windows executable available for a controlled test on the reference PC and measure binary size, startup, RAM, CPU, database size, and retrieval latency. Do not integrate Qwen, embeddings, background curiosity, GUI, Android, or GPU inference until the model-free CLI gate is complete.

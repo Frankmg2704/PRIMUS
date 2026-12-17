@@ -13,7 +13,7 @@ Reference PC: H81M-CT, Intel i3-4170 (2C/4T, AVX2), 8 GB RAM, Radeon R7 200 2 GB
 ## Scope of the spike
 
 Build a small native Rust command-line application and a reusable core library. It must:
-1. create/open a local SQLite database in an application data directory;
+1. create/open a local SQLite database in the Windows `%LOCALAPPDATA%\\PRIMUS\\primus.db` directory by default (or a user-specified path);
 2. apply a versioned schema migration transactionally;
 3. store a minimal knowledge record with ID, kind, text, epistemic status, source/provenance, created time, and optional superseded record ID;
 4. retrieve records by exact ID and lexical FTS5 query;
@@ -51,8 +51,11 @@ These labels do not create truth automatically. Source credibility and corrobora
 - A correction creates a new record and retains the prior record with a supersession relation.
 - Unknown query returns an explicit empty/unknown result, not a fabricated answer.
 - Database integrity check succeeds.
+- WAL mode and foreign-key enforcement are confirmed after opening the database.
 - Tests run deterministically offline.
 - Release binary builds on Windows CI.
+- CLI smoke test executes init, add, Spanish search, and doctor against a temporary Windows database.
+- Windows default database path is verified under `%LOCALAPPDATA%\\PRIMUS\\primus.db`.
 - Resource report captures binary size, startup, peak working set/RSS where measurable, and query latency. No performance target is claimed before measurement.
 
 ## Implementation rules
@@ -64,5 +67,5 @@ These labels do not create truth automatically. Source credibility and corrobora
 - Use explicit transactions for record creation and supersession.
 - Do not store model-generated text as trusted knowledge by default.
 - Add a deterministic fake model adapter only when the core actually needs a model boundary; the initial storage spike does not.
-- Generate a Cargo lockfile in CI for this spike, retrieve it as an artifact, and commit it so later builds use `--locked`.
-- CI must run format, lint, tests, and release build on a clean Windows checkout.
+- Commit `Cargo.lock` and use `--locked` for tests, lint, and release builds.
+- CI must run format check, tests, Clippy, release build, and a real CLI smoke test on a clean Windows checkout.

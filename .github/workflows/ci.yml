@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test-windows:
@@ -19,19 +19,13 @@ jobs:
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
-          persist-credentials: true
+          persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
 
-      - name: Generate dependency lockfile
-        run: cargo generate-lockfile
-
-      - name: Apply canonical Rust formatting
-        run: cargo fmt --all
-
-      - name: Verify formatting
+      - name: Check formatting
         run: cargo fmt --all -- --check
 
       - name: Run tests
@@ -43,19 +37,38 @@ jobs:
       - name: Build release
         run: cargo build --release --locked
 
-      - name: Commit canonical formatting and dependency lockfile
-        if: success()
-        shell: bash
+      - name: Smoke test Windows CLI
+        shell: pwsh
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Cargo.lock src/lib.rs src/main.rs
-          if git diff --cached --quiet; then
-            echo "No formatting or lockfile changes to commit."
-          else
-            git commit -m "chore: commit canonical Rust formatting and dependency lockfile"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
+          $exe = Join-Path $env:GITHUB_WORKSPACE "target/release/primus.exe"
+
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "primus-localappdata"
+          & $exe init
+          if ($LASTEXITCODE -ne 0) { throw "Default-path init failed." }
+          $defaultDb = Join-Path $env:LOCALAPPDATA "PRIMUS/primus.db"
+          if (-not (Test-Path $defaultDb)) { throw "Default database was not created under LOCALAPPDATA." }
+
+          $dbDir = Join-Path $env:RUNNER_TEMP "primus-smoke"
+          New-Item -ItemType Directory -Force -Path $dbDir | Out-Null
+          $db = Join-Path $dbDir "smoke.db"
+
+          & $exe --db $db init
+          if ($LASTEXITCODE -ne 0) { throw "Explicit-path init failed." }
+
+          & $exe --db $db add --kind fact --status provisional --source "ci-smoke" "La memoria persistente conserva conocimientos"
+          if ($LASTEXITCODE -ne 0) { throw "Add command failed." }
+
+          $searchOutput = & $exe --db $db search "memoria persistente"
+          if ($LASTEXITCODE -ne 0) { throw "Search command failed." }
+          if (($searchOutput -join "`n") -notmatch "La memoria persistente conserva conocimientos") {
+            throw "Search did not return the saved Spanish record."
+          }
+
+          $doctorOutput = & $exe --db $db doctor
+          if ($LASTEXITCODE -ne 0) { throw "Doctor command failed." }
+          if (($doctorOutput -join "`n") -notmatch "sqlite_integrity=ok") {
+            throw "Doctor did not report a healthy SQLite database."
+          }
 
       - name: Upload Windows CLI
         if: success()
@@ -64,22 +77,3 @@ jobs:
           name: primus-windows-x86_64
           path: target/release/primus.exe
           retention-days: 14
-
-
-      - name: Upload formatted source and lockfile for bootstrap review
-        if: ${{ always() && hashFiles('Cargo.lock') != '' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: primus-bootstrap-files
-          path: |
-            Cargo.lock
-            src/
-          retention-days: 7
-
-      - name: Upload generated Cargo.lock
-        if: ${{ always() && hashFiles('Cargo.lock') != '' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: generated-cargo-lock
-          path: Cargo.lock
-          retention-days: 7

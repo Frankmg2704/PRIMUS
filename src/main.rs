@@ -12,8 +12,8 @@ use std::path::PathBuf;
     about = "Local-first learning and persistent memory core"
 )]
 struct Cli {
-    #[arg(long, global = true, default_value = "data/primus.db")]
-    db: PathBuf,
+    #[arg(long, global = true)]
+    db: Option<PathBuf>,
     #[command(subcommand)]
     command: Command,
 }
@@ -43,14 +43,40 @@ enum Command {
     Doctor,
 }
 
+fn default_database_path() -> PathBuf {
+    if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
+        return PathBuf::from(local_app_data)
+            .join("PRIMUS")
+            .join("primus.db");
+    }
+
+    if let Some(xdg_data_home) = std::env::var_os("XDG_DATA_HOME") {
+        return PathBuf::from(xdg_data_home)
+            .join("primus")
+            .join("primus.db");
+    }
+
+    if let Some(home) = std::env::var_os("HOME") {
+        return PathBuf::from(home)
+            .join(".local")
+            .join("share")
+            .join("primus")
+            .join("primus.db");
+    }
+
+    PathBuf::from("data").join("primus.db")
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
-    let conn = open_database(&cli.db).with_context(|| format!("database: {}", cli.db.display()))?;
+    let db_path = cli.db.unwrap_or_else(default_database_path);
+    let conn = open_database(&db_path)
+        .with_context(|| format!("database: {}", db_path.display()))?;
     match cli.command {
         Command::Init => println!(
             "PRIMUS database ready (schema v{}): {}",
             schema_version(&conn)?,
-            cli.db.display()
+            db_path.display()
         ),
         Command::Add {
             kind,
