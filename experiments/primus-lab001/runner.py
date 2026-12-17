@@ -65,7 +65,10 @@ def make_task(family: str, split: str, index: int, seed: int) -> Task:
     task_ref = f"REF-{rng.randrange(100000, 999999)}"
 
     if family == "order_flow":
-        audit_required = split == "holdout" and index % 3 == 2
+        # The seed changes which held-out instances receive the harder
+        # dependency variant, not just their display/reference identifiers.
+        scenario_slot = (index + (seed % 3)) % 3
+        audit_required = split == "holdout" and scenario_slot == 2
         if audit_required:
             scenario = "audit_required"
             ops = ("inspect", "validate", "reserve", "audit", "commit", "verify")
@@ -74,8 +77,9 @@ def make_task(family: str, split: str, index: int, seed: int) -> Task:
             ops = ("inspect", "validate", "reserve", "commit", "verify")
         context = {"audit_required": audit_required}
     elif family == "recovery":
-        already_consistent = split == "holdout" and index % 3 == 1
-        missing_source = split == "holdout" and index % 3 == 2
+        scenario_slot = (index + (seed % 3)) % 3
+        already_consistent = split == "holdout" and scenario_slot == 1
+        missing_source = split == "holdout" and scenario_slot == 2
         if already_consistent:
             scenario = "already_consistent"
             context = {"error_class": "none", "recoverable": True}
