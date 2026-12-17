@@ -87,8 +87,8 @@ class Lab001SimulatorTests(unittest.TestCase):
         self.assertEqual(len(procedure["branches"]), 2)
         self.assertEqual(procedure["parent_episode_ids"], [f"episode-{i}" for i in range(8)])
 
-        standard = make_task("order_flow", "holdout", 0, 4202)
-        audited = make_task("order_flow", "holdout", 2, 4202)
+        standard = make_task("order_flow", "holdout", 0, 4203)
+        audited = make_task("order_flow", "holdout", 2, 4203)
         self.assertFalse(standard.context["audit_required"])
         self.assertTrue(audited.context["audit_required"])
 
@@ -107,7 +107,7 @@ class Lab001SimulatorTests(unittest.TestCase):
         self.assertEqual(len(procedure["branches"]), 2)
 
         for index in (0, 1):
-            task = make_task("recovery", "holdout", index, 4201)
+            task = make_task("recovery", "holdout", index, 4203)
             applicable, reason = procedure_is_applicable(procedure, task)
             self.assertTrue(applicable, reason)
             actions = apply_abstract_procedure(procedure, task)
@@ -162,7 +162,7 @@ class Lab001SimulatorTests(unittest.TestCase):
 
     def test_selective_procedure_abstains_on_unknown_context_and_fallback_is_bounded(self):
         procedure = derive_procedure("recovery", self._training_episodes("recovery", 8, 53))
-        missing_source = make_task("recovery", "holdout", 2, 53)
+        missing_source = make_task("recovery", "holdout", 2, 54)
         self.assertEqual(missing_source.context["error_class"], "missing_source")
         self.assertFalse(missing_source.procedure_supported)
 
@@ -177,8 +177,9 @@ class Lab001SimulatorTests(unittest.TestCase):
     def test_selective_procedure_accepts_each_learned_branch(self):
         for family in ("order_flow", "recovery"):
             procedure = derive_procedure(family, self._training_episodes(family, 8, 67))
-            for index in (0, 1):
-                task = make_task(family, "holdout", index, 68)
+            indices = (0, 1, 2) if family == "order_flow" else (0, 1)
+            for index in indices:
+                task = make_task(family, "holdout", index, 4203)
                 applicable, reason = procedure_is_applicable(procedure, task)
                 self.assertTrue(applicable, reason)
                 self.assertTrue(
