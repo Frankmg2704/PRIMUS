@@ -1,6 +1,6 @@
 # PRIMUS-LAB-001 runbook
 
-**Status:** Initial deterministic harness implemented; Windows CI smoke validation pending. No learning/transfer result is established by the smoke test.
+**Status:** The deterministic harness and Windows CI smoke validation passed in run `50107914680`. This is a small one-seed simulator result, not proof of general learning or autonomous capability.
 
 ## Purpose
 
@@ -14,10 +14,11 @@ Build the normal release CLI, then use a new, empty output folder:
 
 ```powershell
 cargo build --release --locked
-python .\scripts\primus_lab_001.py --primus-exe .\target\release\primus.exe --output .\out\primus-lab-001 --train-per-family 20 --eval-per-family 20 --seed 20261217
+python -m unittest discover -s experiments/primus-lab001 -p "test_*.py"
+python .\experiments\primus-lab001\runner.py --exe .\target\release\primus.exe --output .\out\primus-lab-001 --train-per-family 20 --holdout-per-family 20 --seed 20261217
 ```
 
-The full development pilot contains 40 training tasks and 40 held-out tasks (20 per family). It is a development experiment, not statistical proof. CI deliberately runs a smaller smoke configuration with 6 training and 6 held-out tasks per family to validate the harness and CLI integration quickly.
+The full development pilot contains 40 training tasks and 40 held-out tasks (20 per family), repeated over multiple seeds. It is development-scale, not statistical proof. CI runs a smaller smoke configuration with 4 training and 6 held-out tasks per family (8 training and 12 held-out tasks overall).
 
 The output folder must be empty or new. The runner refuses to overwrite existing results.
 
@@ -33,10 +34,10 @@ Every task has a unique nonce. The action simulator rejects mismatched task scop
 | Condition | Memory policy |
 |---|---|
 | B0 | No memory; one fixed default recipe per family. |
-| B1 | Bounded recent context; five recent episodes per family, without profile filtering. |
-| B2 | Raw episodic retrieval; only an episode matching both family and profile is selected. |
-| B3 | Abstract procedure; latest family procedure is used without a profile/applicability check. |
-| B4 | Selective procedure; exact family/profile and validated scope must match, otherwise the policy abstains and uses the safe default baseline. |
+| B1 | Bounded recent context; the four most recent interleaved training episodes (two per family), without profile/variant filtering. |
+| B2 | Raw episodic retrieval; FTS5 retrieves an episode for the matching family, without exact variant filtering. Its original task reference makes direct reuse fail the simulator's scope check. |
+| B3 | Abstract procedure; the family procedure is reused without checking its variant/applicability conditions. |
+| B4 | Selective procedure; activation/scope conditions must match. Otherwise it abstains from that procedure and uses the fixed generic fallback. |
 
 Training episodes are deterministic successful demonstrations produced by a simulator oracle. Procedure records are extracted only from consistent training demonstrations and linked to curated task-outcome evidence. The evaluation tasks are never used to create or revise memory.
 
@@ -66,3 +67,7 @@ A green CI run proves only that the harness, CLI, persistence, and result accoun
 A learning claim requires repeatable paired held-out benefit, per-family reporting, no concealed regression, correct scope/abstention, retained provenance after restart, and budget compliance. The initial simulator result applies only to these declared task families. It is not evidence of general intelligence or broad real-world autonomy.
 
 The reference H81M-CT / i3-4170 PC has not been measured by GitHub-hosted CI. Run the full pilot and the separate hardware-validation script on that PC only when the local build and power situation permit.
+
+## Latest CI smoke result
+
+Windows CI run [50107914680](https://github.com/Frankmg2704/PRIMUS/actions/runs/50107914680) passed the full Rust pipeline and LAB-001 smoke. For seed 4201 (4 training and 6 held-out tasks per family), B0 scored 6/12, B1 0/12, B2 0/12, B3 6/12, and B4 8/12. B4 had 100% applicability and abstention precision/recall in this small split and zero negative transfer; B3 had two negative-transfer cases. These results only validate the harness and demonstrate policy differences in this simulator. They are not a general learning claim.
