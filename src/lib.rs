@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KnowledgeRecord {
@@ -15,6 +15,191 @@ pub struct KnowledgeRecord {
     pub source: String,
     pub created_at: i64,
     pub supersedes_id: Option<String>,
+    pub support_state: ClaimSupport,
+    pub lifecycle_state: MemoryLifecycle,
+    pub legacy_status: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClaimSupport {
+    Candidate,
+    Supported,
+    Corroborated,
+    Contested,
+    Refuted,
+}
+
+impl ClaimSupport {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Candidate => "candidate",
+            Self::Supported => "supported",
+            Self::Corroborated => "corroborated",
+            Self::Contested => "contested",
+            Self::Refuted => "refuted",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemoryLifecycle {
+    Active,
+    Superseded,
+    Archived,
+}
+
+impl MemoryLifecycle {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Superseded => "superseded",
+            Self::Archived => "archived",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EvidenceOrigin {
+    UserInput,
+    Document,
+    Web,
+    ToolOutput,
+    ModelOutput,
+    TaskOutcome,
+    SystemGenerated,
+}
+
+impl EvidenceOrigin {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::UserInput => "user_input",
+            Self::Document => "document",
+            Self::Web => "web",
+            Self::ToolOutput => "tool_output",
+            Self::ModelOutput => "model_output",
+            Self::TaskOutcome => "task_outcome",
+            Self::SystemGenerated => "system_generated",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EvidenceTrustZone {
+    Untrusted,
+    Curated,
+    Quarantined,
+}
+
+impl EvidenceTrustZone {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Untrusted => "untrusted",
+            Self::Curated => "curated",
+            Self::Quarantined => "quarantined",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EvidenceRelation {
+    Supports,
+    Contradicts,
+    Contextualizes,
+}
+
+impl EvidenceRelation {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Supports => "supports",
+            Self::Contradicts => "contradicts",
+            Self::Contextualizes => "contextualizes",
+        }
+    }
+}
+
+macro_rules! impl_text_enum {
+    ($type:ty, {$($value:literal => $variant:ident),+ $(,)?}) => {
+        impl rusqlite::types::FromSql for $type {
+            fn column_result(
+                value: rusqlite::types::ValueRef<'_>,
+            ) -> rusqlite::types::FromSqlResult<Self> {
+                match value.as_str()? {
+                    $($value => Ok(Self::$variant),)+
+                    other => Err(rusqlite::types::FromSqlError::Other(Box::new(
+                        std::io::Error::new(
+                            std::io::ErrorKind::InvalidData,
+                            format!("invalid {} value: {other}", stringify!($type)),
+                        ),
+                    ))),
+                }
+            }
+        }
+    };
+}
+
+impl_text_enum!(ClaimSupport, {
+    "candidate" => Candidate,
+    "supported" => Supported,
+    "corroborated" => Corroborated,
+    "contested" => Contested,
+    "refuted" => Refuted,
+});
+impl_text_enum!(MemoryLifecycle, {
+    "active" => Active,
+    "superseded" => Superseded,
+    "archived" => Archived,
+});
+impl_text_enum!(EvidenceOrigin, {
+    "user_input" => UserInput,
+    "document" => Document,
+    "web" => Web,
+    "tool_output" => ToolOutput,
+    "model_output" => ModelOutput,
+    "task_outcome" => TaskOutcome,
+    "system_generated" => SystemGenerated,
+});
+impl_text_enum!(EvidenceTrustZone, {
+    "untrusted" => Untrusted,
+    "curated" => Curated,
+    "quarantined" => Quarantined,
+});
+impl_text_enum!(EvidenceRelation, {
+    "supports" => Supports,
+    "contradicts" => Contradicts,
+    "contextualizes" => Contextualizes,
+});
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EvidenceInput {
+    pub origin_type: EvidenceOrigin,
+    pub source_family: String,
+    pub locator: Option<String>,
+    pub title: Option<String>,
+    pub content_sha256: Option<String>,
+    pub excerpt: Option<String>,
+    pub observed_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EvidenceRecord {
+    pub id: String,
+    pub origin_type: EvidenceOrigin,
+    pub source_family: String,
+    pub locator: Option<String>,
+    pub title: Option<String>,
+    pub content_sha256: Option<String>,
+    pub excerpt: Option<String>,
+    pub observed_at: Option<i64>,
+    pub captured_at: i64,
+    pub ingested_at: i64,
+    pub trust_zone: EvidenceTrustZone,
+    pub review_note: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkedEvidence {
+    pub evidence: EvidenceRecord,
+    pub relation: EvidenceRelation,
 }
 
 pub fn open_database(path: impl AsRef<Path>) -> Result<Connection> {
@@ -112,11 +297,105 @@ fn migrate(conn: &Connection) -> Result<()> {
         )?;
         tx.commit()?;
     }
+    let current: i64 = conn.query_row(
+        "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+        [],
+        |row| row.get(0),
+    )?;
+    if current < 2 {
+        migrate_v2(conn)?;
+    }
+
     // Fail early if this SQLite build does not include FTS5.
     conn.query_row("SELECT count(*) FROM knowledge_fts", [], |row| {
         row.get::<_, i64>(0)
     })
     .context("SQLite FTS5 is unavailable or its index cannot be queried")?;
+    Ok(())
+}
+
+fn migrate_v2(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(
+        "ALTER TABLE knowledge ADD COLUMN legacy_status TEXT NOT NULL DEFAULT '';
+         ALTER TABLE knowledge ADD COLUMN support_state TEXT NOT NULL DEFAULT 'candidate'
+             CHECK(support_state IN ('candidate','supported','corroborated','contested','refuted'));
+         ALTER TABLE knowledge ADD COLUMN lifecycle_state TEXT NOT NULL DEFAULT 'active'
+             CHECK(lifecycle_state IN ('active','superseded','archived'));
+
+         UPDATE knowledge
+         SET legacy_status = status,
+             support_state = CASE WHEN status = 'disputed' THEN 'contested' ELSE 'candidate' END,
+             lifecycle_state = CASE WHEN status = 'obsolete' THEN 'archived' ELSE 'active' END;
+
+         UPDATE knowledge
+         SET lifecycle_state = 'superseded'
+         WHERE id IN (SELECT supersedes_id FROM knowledge WHERE supersedes_id IS NOT NULL);
+
+         CREATE TABLE evidence (
+             id TEXT PRIMARY KEY,
+             origin_type TEXT NOT NULL CHECK(origin_type IN (
+                 'user_input','document','web','tool_output','model_output','task_outcome','system_generated'
+             )),
+             source_family TEXT NOT NULL CHECK(length(trim(source_family)) > 0),
+             locator TEXT,
+             title TEXT,
+             content_sha256 TEXT CHECK(content_sha256 IS NULL OR length(content_sha256) = 64),
+             excerpt TEXT CHECK(excerpt IS NULL OR length(excerpt) <= 4000),
+             observed_at INTEGER,
+             captured_at INTEGER NOT NULL,
+             ingested_at INTEGER NOT NULL,
+             trust_zone TEXT NOT NULL DEFAULT 'untrusted'
+                 CHECK(trust_zone IN ('untrusted','curated','quarantined')),
+             review_note TEXT
+         );
+
+         CREATE TABLE knowledge_evidence (
+             knowledge_id TEXT NOT NULL REFERENCES knowledge(id),
+             evidence_id TEXT NOT NULL REFERENCES evidence(id),
+             relation TEXT NOT NULL
+                 CHECK(relation IN ('supports','contradicts','contextualizes')),
+             created_at INTEGER NOT NULL,
+             PRIMARY KEY(knowledge_id, evidence_id, relation)
+         );
+
+         CREATE TABLE audit_events (
+             id TEXT PRIMARY KEY,
+             entity_type TEXT NOT NULL,
+             entity_id TEXT NOT NULL,
+             event_type TEXT NOT NULL,
+             actor TEXT NOT NULL,
+             reason TEXT NOT NULL,
+             from_value TEXT,
+             to_value TEXT,
+             created_at INTEGER NOT NULL
+         );
+
+         CREATE INDEX idx_knowledge_lifecycle_support
+             ON knowledge(lifecycle_state, support_state);
+         CREATE INDEX idx_evidence_trust_family
+             ON evidence(trust_zone, source_family);
+         CREATE INDEX idx_knowledge_evidence_evidence
+             ON knowledge_evidence(evidence_id);
+         CREATE INDEX idx_audit_entity_created
+             ON audit_events(entity_type, entity_id, created_at);"
+    )?;
+
+    insert_audit_event(
+        &tx,
+        "schema",
+        "2",
+        "schema_migrated",
+        "migration",
+        "Migrated schema v1 to v2 using conservative epistemic mapping.",
+        Some("1"),
+        Some("2"),
+    )?;
+    tx.execute(
+        "INSERT INTO schema_migrations(version, applied_at) VALUES (?1, ?2)",
+        params![2, now_unix()?],
+    )?;
+    tx.commit()?;
     Ok(())
 }
 
@@ -136,6 +415,8 @@ pub fn add_record(
     if source.trim().is_empty() {
         return Err(anyhow!("knowledge source cannot be empty"));
     }
+
+    let tx = conn.unchecked_transaction()?;
     let created_at = now_unix()?;
     let record = KnowledgeRecord {
         id: Uuid::new_v4().to_string(),
@@ -145,10 +426,16 @@ pub fn add_record(
         source: source.trim().to_owned(),
         created_at,
         supersedes_id: supersedes_id.map(str::to_owned),
+        support_state: ClaimSupport::Candidate,
+        lifecycle_state: MemoryLifecycle::Active,
+        legacy_status: status.to_owned(),
     };
-    conn.execute(
-        "INSERT INTO knowledge(id, kind, text, status, source, created_at, supersedes_id)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+
+    tx.execute(
+        "INSERT INTO knowledge(
+            id, kind, text, status, source, created_at, supersedes_id,
+            legacy_status, support_state, lifecycle_state
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             record.id,
             record.kind,
@@ -156,16 +443,51 @@ pub fn add_record(
             record.status,
             record.source,
             record.created_at,
-            record.supersedes_id
+            record.supersedes_id,
+            record.legacy_status,
+            record.support_state.as_str(),
+            record.lifecycle_state.as_str()
         ],
     )
     .context("inserting knowledge record")?;
+
+    insert_audit_event(
+        &tx,
+        "knowledge",
+        &record.id,
+        "knowledge_created",
+        "user_or_host",
+        "Created a new candidate memory record.",
+        None,
+        Some(ClaimSupport::Candidate.as_str()),
+    )?;
+
+    if let Some(previous_id) = supersedes_id {
+        tx.execute(
+            "UPDATE knowledge SET lifecycle_state = 'superseded' WHERE id = ?1",
+            [previous_id],
+        )
+        .context("marking predecessor as superseded")?;
+        insert_audit_event(
+            &tx,
+            "knowledge",
+            previous_id,
+            "knowledge_superseded",
+            "user_or_host",
+            "A newer record explicitly superseded this record.",
+            Some(MemoryLifecycle::Active.as_str()),
+            Some(MemoryLifecycle::Superseded.as_str()),
+        )?;
+    }
+
+    tx.commit()?;
     Ok(record)
 }
 
 pub fn get_record(conn: &Connection, id: &str) -> Result<Option<KnowledgeRecord>> {
     conn.query_row(
-        "SELECT id, kind, text, status, source, created_at, supersedes_id
+        "SELECT id, kind, text, status, source, created_at, supersedes_id,
+                support_state, lifecycle_state, legacy_status
          FROM knowledge WHERE id = ?1",
         [id],
         row_to_record,
@@ -183,9 +505,12 @@ pub fn search_records(
         return Ok(Vec::new());
     };
     let mut stmt = conn.prepare(
-        "SELECT k.id, k.kind, k.text, k.status, k.source, k.created_at, k.supersedes_id
+        "SELECT k.id, k.kind, k.text, k.status, k.source, k.created_at, k.supersedes_id,
+                k.support_state, k.lifecycle_state, k.legacy_status
          FROM knowledge_fts f JOIN knowledge k ON k.rowid = f.rowid
          WHERE knowledge_fts MATCH ?1
+           AND k.lifecycle_state = 'active'
+           AND k.support_state <> 'refuted'
          ORDER BY bm25(knowledge_fts), k.created_at DESC, k.id ASC
          LIMIT ?2",
     )?;
@@ -210,6 +535,313 @@ fn build_fts_query(query: &str) -> Option<String> {
     }
 }
 
+pub fn add_evidence(conn: &Connection, input: &EvidenceInput) -> Result<EvidenceRecord> {
+    let source_family = input.source_family.trim().to_lowercase();
+    if source_family.is_empty() {
+        return Err(anyhow!("evidence source_family cannot be empty"));
+    }
+    if input
+        .excerpt
+        .as_ref()
+        .is_some_and(|excerpt| excerpt.chars().count() > 4000)
+    {
+        return Err(anyhow!("evidence excerpt exceeds 4000 characters"));
+    }
+    if let Some(hash) = &input.content_sha256 {
+        if hash.len() != 64 || !hash.chars().all(|character| character.is_ascii_hexdigit()) {
+            return Err(anyhow!("content_sha256 must be exactly 64 hexadecimal characters"));
+        }
+    }
+
+    let now = now_unix()?;
+    let record = EvidenceRecord {
+        id: Uuid::new_v4().to_string(),
+        origin_type: input.origin_type,
+        source_family,
+        locator: input.locator.clone(),
+        title: input.title.clone(),
+        content_sha256: input.content_sha256.as_ref().map(|hash| hash.to_lowercase()),
+        excerpt: input.excerpt.clone(),
+        observed_at: input.observed_at,
+        captured_at: now,
+        ingested_at: now,
+        trust_zone: EvidenceTrustZone::Untrusted,
+        review_note: None,
+    };
+
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "INSERT INTO evidence(
+            id, origin_type, source_family, locator, title, content_sha256, excerpt,
+            observed_at, captured_at, ingested_at, trust_zone, review_note
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+        params![
+            record.id,
+            record.origin_type.as_str(),
+            record.source_family,
+            record.locator,
+            record.title,
+            record.content_sha256,
+            record.excerpt,
+            record.observed_at,
+            record.captured_at,
+            record.ingested_at,
+            record.trust_zone.as_str(),
+            record.review_note
+        ],
+    )
+    .context("inserting evidence record")?;
+    insert_audit_event(
+        &tx,
+        "evidence",
+        &record.id,
+        "evidence_created",
+        "user_or_host",
+        "Evidence is untrusted until explicitly reviewed.",
+        None,
+        Some(EvidenceTrustZone::Untrusted.as_str()),
+    )?;
+    tx.commit()?;
+    Ok(record)
+}
+
+pub fn link_evidence(
+    conn: &Connection,
+    knowledge_id: &str,
+    evidence_id: &str,
+    relation: EvidenceRelation,
+) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "INSERT INTO knowledge_evidence(knowledge_id, evidence_id, relation, created_at)
+         VALUES (?1, ?2, ?3, ?4)",
+        params![knowledge_id, evidence_id, relation.as_str(), now_unix()?],
+    )
+    .context("linking evidence to knowledge")?;
+    insert_audit_event(
+        &tx,
+        "knowledge",
+        knowledge_id,
+        "evidence_linked",
+        "user_or_host",
+        "Linked a provenance record; untrusted evidence does not promote claim support.",
+        None,
+        Some(relation.as_str()),
+    )?;
+    recompute_claim_support(&tx, knowledge_id)?;
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn review_evidence(
+    conn: &Connection,
+    evidence_id: &str,
+    trust_zone: EvidenceTrustZone,
+    reason: &str,
+) -> Result<()> {
+    if reason.trim().is_empty() {
+        return Err(anyhow!("evidence review reason cannot be empty"));
+    }
+
+    let tx = conn.unchecked_transaction()?;
+    let previous: EvidenceTrustZone = tx
+        .query_row(
+            "SELECT trust_zone FROM evidence WHERE id = ?1",
+            [evidence_id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or_else(|| anyhow!("unknown evidence id: {evidence_id}"))?;
+
+    tx.execute(
+        "UPDATE evidence SET trust_zone = ?1, review_note = ?2 WHERE id = ?3",
+        params![trust_zone.as_str(), reason.trim(), evidence_id],
+    )?;
+    insert_audit_event(
+        &tx,
+        "evidence",
+        evidence_id,
+        "evidence_trust_reviewed",
+        "user_review",
+        reason.trim(),
+        Some(previous.as_str()),
+        Some(trust_zone.as_str()),
+    )?;
+
+    let mut statement = tx.prepare(
+        "SELECT DISTINCT knowledge_id FROM knowledge_evidence WHERE evidence_id = ?1",
+    )?;
+    let claims = statement
+        .query_map([evidence_id], |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    drop(statement);
+
+    for claim_id in claims {
+        recompute_claim_support(&tx, &claim_id)?;
+    }
+
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn list_evidence_for_claim(
+    conn: &Connection,
+    knowledge_id: &str,
+) -> Result<Vec<LinkedEvidence>> {
+    let mut statement = conn.prepare(
+        "SELECT e.id, e.origin_type, e.source_family, e.locator, e.title,
+                e.content_sha256, e.excerpt, e.observed_at, e.captured_at,
+                e.ingested_at, e.trust_zone, e.review_note, ke.relation
+         FROM knowledge_evidence ke
+         JOIN evidence e ON e.id = ke.evidence_id
+         WHERE ke.knowledge_id = ?1
+         ORDER BY e.ingested_at ASC, e.id ASC",
+    )?;
+    let rows = statement.query_map([knowledge_id], |row| {
+        Ok(LinkedEvidence {
+            evidence: row_to_evidence(row)?,
+            relation: row.get(12)?,
+        })
+    })?;
+    rows.collect::<rusqlite::Result<Vec<_>>>()
+        .context("listing claim evidence")
+}
+
+pub fn set_claim_refuted(conn: &Connection, knowledge_id: &str, reason: &str) -> Result<()> {
+    if reason.trim().is_empty() {
+        return Err(anyhow!("refutation reason cannot be empty"));
+    }
+
+    let tx = conn.unchecked_transaction()?;
+    let has_curated_counter_evidence: bool = tx.query_row(
+        "SELECT EXISTS(
+            SELECT 1
+            FROM knowledge_evidence ke
+            JOIN evidence e ON e.id = ke.evidence_id
+            WHERE ke.knowledge_id = ?1
+              AND ke.relation = 'contradicts'
+              AND e.trust_zone = 'curated'
+         )",
+        [knowledge_id],
+        |row| row.get(0),
+    )?;
+    if !has_curated_counter_evidence {
+        return Err(anyhow!("refuting a claim requires curated contradictory evidence"));
+    }
+
+    let previous: ClaimSupport = tx
+        .query_row(
+            "SELECT support_state FROM knowledge WHERE id = ?1",
+            [knowledge_id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or_else(|| anyhow!("unknown knowledge id: {knowledge_id}"))?;
+    tx.execute(
+        "UPDATE knowledge SET support_state = 'refuted' WHERE id = ?1",
+        [knowledge_id],
+    )?;
+    insert_audit_event(
+        &tx,
+        "knowledge",
+        knowledge_id,
+        "claim_refuted",
+        "user_review",
+        reason.trim(),
+        Some(previous.as_str()),
+        Some(ClaimSupport::Refuted.as_str()),
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+fn recompute_claim_support(conn: &Connection, knowledge_id: &str) -> Result<()> {
+    let previous: ClaimSupport = conn
+        .query_row(
+            "SELECT support_state FROM knowledge WHERE id = ?1",
+            [knowledge_id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or_else(|| anyhow!("unknown knowledge id: {knowledge_id}"))?;
+
+    // Refutation is an explicit review decision and cannot be silently undone
+    // by attaching more evidence. A reviewer must create a new version instead.
+    if previous == ClaimSupport::Refuted {
+        return Ok(());
+    }
+
+    let (supporting_families, contradicting_families): (i64, i64) = conn.query_row(
+        "SELECT
+             COUNT(DISTINCT CASE WHEN ke.relation = 'supports' THEN e.source_family END),
+             COUNT(DISTINCT CASE WHEN ke.relation = 'contradicts' THEN e.source_family END)
+         FROM knowledge_evidence ke
+         JOIN evidence e ON e.id = ke.evidence_id
+         WHERE ke.knowledge_id = ?1
+           AND e.trust_zone = 'curated'",
+        [knowledge_id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+
+    let next = if contradicting_families > 0 {
+        ClaimSupport::Contested
+    } else if supporting_families >= 2 {
+        ClaimSupport::Corroborated
+    } else if supporting_families == 1 {
+        ClaimSupport::Supported
+    } else {
+        ClaimSupport::Candidate
+    };
+
+    if next != previous {
+        conn.execute(
+            "UPDATE knowledge SET support_state = ?1 WHERE id = ?2",
+            params![next.as_str(), knowledge_id],
+        )?;
+        insert_audit_event(
+            conn,
+            "knowledge",
+            knowledge_id,
+            "claim_support_changed",
+            "deterministic_evidence_policy",
+            "Recomputed claim support from curated evidence and distinct source families.",
+            Some(previous.as_str()),
+            Some(next.as_str()),
+        )?;
+    }
+    Ok(())
+}
+
+fn insert_audit_event(
+    conn: &Connection,
+    entity_type: &str,
+    entity_id: &str,
+    event_type: &str,
+    actor: &str,
+    reason: &str,
+    from_value: Option<&str>,
+    to_value: Option<&str>,
+) -> Result<()> {
+    conn.execute(
+        "INSERT INTO audit_events(
+            id, entity_type, entity_id, event_type, actor, reason,
+            from_value, to_value, created_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        params![
+            Uuid::new_v4().to_string(),
+            entity_type,
+            entity_id,
+            event_type,
+            actor,
+            reason,
+            from_value,
+            to_value,
+            now_unix()?
+        ],
+    )?;
+    Ok(())
+}
+
 pub fn schema_version(conn: &Connection) -> Result<i64> {
     Ok(conn.query_row(
         "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
@@ -231,6 +863,26 @@ fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<KnowledgeRecord> {
         source: row.get(4)?,
         created_at: row.get(5)?,
         supersedes_id: row.get(6)?,
+        support_state: row.get(7)?,
+        lifecycle_state: row.get(8)?,
+        legacy_status: row.get(9)?,
+    })
+}
+
+fn row_to_evidence(row: &rusqlite::Row<'_>) -> rusqlite::Result<EvidenceRecord> {
+    Ok(EvidenceRecord {
+        id: row.get(0)?,
+        origin_type: row.get(1)?,
+        source_family: row.get(2)?,
+        locator: row.get(3)?,
+        title: row.get(4)?,
+        content_sha256: row.get(5)?,
+        excerpt: row.get(6)?,
+        observed_at: row.get(7)?,
+        captured_at: row.get(8)?,
+        ingested_at: row.get(9)?,
+        trust_zone: row.get(10)?,
+        review_note: row.get(11)?,
     })
 }
 
@@ -275,9 +927,9 @@ mod tests {
     #[test]
     fn migration_is_idempotent_and_fts5_is_available() {
         let (_dir, conn) = db();
-        assert_eq!(schema_version(&conn).unwrap(), 1);
+        assert_eq!(schema_version(&conn).unwrap(), 2);
         migrate(&conn).unwrap();
-        assert_eq!(schema_version(&conn).unwrap(), 1);
+        assert_eq!(schema_version(&conn).unwrap(), 2);
     }
 
     #[test]
@@ -411,6 +1063,313 @@ mod tests {
             "Persist knowledge before closing the process"
         );
         assert_eq!(restored.kind, "procedure");
+    }
+
+    #[test]
+    fn v1_migration_preserves_records_and_maps_legacy_statuses_conservatively() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("legacy-v1.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    applied_at INTEGER NOT NULL
+                );
+                INSERT INTO schema_migrations(version, applied_at) VALUES (1, 100);
+
+                CREATE TABLE knowledge (
+                    rowid INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id TEXT NOT NULL UNIQUE,
+                    kind TEXT NOT NULL CHECK(kind IN ('fact','episode','procedure','question')),
+                    text TEXT NOT NULL CHECK(length(trim(text)) > 0),
+                    status TEXT NOT NULL CHECK(status IN ('verified','corroborated','provisional','hypothesis','disputed','obsolete','unknown')),
+                    source TEXT NOT NULL CHECK(length(trim(source)) > 0),
+                    created_at INTEGER NOT NULL,
+                    supersedes_id TEXT REFERENCES knowledge(id)
+                );
+
+                CREATE VIRTUAL TABLE knowledge_fts USING fts5(
+                    text, source, content='knowledge', content_rowid='rowid',
+                    tokenize='unicode61'
+                );
+
+                CREATE TRIGGER knowledge_ai AFTER INSERT ON knowledge BEGIN
+                    INSERT INTO knowledge_fts(rowid, text, source)
+                    VALUES (new.rowid, new.text, new.source);
+                END;
+                CREATE TRIGGER knowledge_ad AFTER DELETE ON knowledge BEGIN
+                    INSERT INTO knowledge_fts(knowledge_fts, rowid, text, source)
+                    VALUES ('delete', old.rowid, old.text, old.source);
+                END;
+                CREATE TRIGGER knowledge_au AFTER UPDATE ON knowledge BEGIN
+                    INSERT INTO knowledge_fts(knowledge_fts, rowid, text, source)
+                    VALUES ('delete', old.rowid, old.text, old.source);
+                    INSERT INTO knowledge_fts(rowid, text, source)
+                    VALUES (new.rowid, new.text, new.source);
+                END;
+
+                INSERT INTO knowledge(id,kind,text,status,source,created_at)
+                    VALUES ('old','fact','Old memory','provisional','manual:legacy',100);
+                INSERT INTO knowledge(id,kind,text,status,source,created_at,supersedes_id)
+                    VALUES ('new','fact','New memory','verified','manual:legacy',200,'old');
+                INSERT INTO knowledge(id,kind,text,status,source,created_at)
+                    VALUES ('disputed','fact','Disputed memory','disputed','legacy-note',300);
+                INSERT INTO knowledge(id,kind,text,status,source,created_at)
+                    VALUES ('obsolete','fact','Obsolete memory','obsolete','legacy-note',400);"
+            )
+            .unwrap();
+        }
+
+        let conn = open_database(&path).unwrap();
+        assert_eq!(schema_version(&conn).unwrap(), 2);
+
+        let old = get_record(&conn, "old").unwrap().unwrap();
+        assert_eq!(old.text, "Old memory");
+        assert_eq!(old.legacy_status, "provisional");
+        assert_eq!(old.support_state, ClaimSupport::Candidate);
+        assert_eq!(old.lifecycle_state, MemoryLifecycle::Superseded);
+
+        let new = get_record(&conn, "new").unwrap().unwrap();
+        assert_eq!(new.text, "New memory");
+        assert_eq!(new.legacy_status, "verified");
+        assert_eq!(new.support_state, ClaimSupport::Candidate);
+
+        let disputed = get_record(&conn, "disputed").unwrap().unwrap();
+        assert_eq!(disputed.support_state, ClaimSupport::Contested);
+
+        let obsolete = get_record(&conn, "obsolete").unwrap().unwrap();
+        assert_eq!(obsolete.lifecycle_state, MemoryLifecycle::Archived);
+        assert_eq!(integrity_check(&conn).unwrap(), "ok");
+
+        let migration_events: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_events WHERE event_type = 'schema_migrated'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(migration_events, 1);
+    }
+
+    #[test]
+    fn reference_strings_do_not_promote_a_claim_without_evidence() {
+        let (_dir, conn) = db();
+        let record = add_record(
+            &conn,
+            "fact",
+            "A claim with an old verified label",
+            "verified",
+            "publisher:example",
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(record.legacy_status, "verified");
+        assert_eq!(record.support_state, ClaimSupport::Candidate);
+        assert!(list_evidence_for_claim(&conn, &record.id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn independent_curated_evidence_controls_claim_support() {
+        let (_dir, conn) = db();
+        let record = add_record(
+            &conn,
+            "fact",
+            "A testable claim",
+            "provisional",
+            "manual:note",
+            None,
+        )
+        .unwrap();
+
+        let evidence_a = add_evidence(
+            &conn,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Web,
+                source_family: "Publisher-A".to_owned(),
+                locator: Some("https://example.test/a".to_owned()),
+                title: Some("Source A".to_owned()),
+                content_sha256: None,
+                excerpt: Some("Supporting excerpt A".to_owned()),
+                observed_at: Some(1_000),
+            },
+        )
+        .unwrap();
+        link_evidence(&conn, &record.id, &evidence_a.id, EvidenceRelation::Supports).unwrap();
+        assert_eq!(
+            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            ClaimSupport::Candidate
+        );
+
+        review_evidence(
+            &conn,
+            &evidence_a.id,
+            EvidenceTrustZone::Curated,
+            "Reviewed against the original publication.",
+        )
+        .unwrap();
+        assert_eq!(
+            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            ClaimSupport::Supported
+        );
+
+        let copied_source = add_evidence(
+            &conn,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Document,
+                source_family: "publisher-a".to_owned(),
+                locator: Some("local:copied-article".to_owned()),
+                title: Some("Copied Source A".to_owned()),
+                content_sha256: None,
+                excerpt: None,
+                observed_at: None,
+            },
+        )
+        .unwrap();
+        link_evidence(
+            &conn,
+            &record.id,
+            &copied_source.id,
+            EvidenceRelation::Supports,
+        )
+        .unwrap();
+        review_evidence(
+            &conn,
+            &copied_source.id,
+            EvidenceTrustZone::Curated,
+            "Confirmed to reproduce the same publisher source.",
+        )
+        .unwrap();
+        assert_eq!(
+            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            ClaimSupport::Supported,
+            "two records from the same source family are not independent"
+        );
+
+        let evidence_b = add_evidence(
+            &conn,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Web,
+                source_family: "publisher-b".to_owned(),
+                locator: Some("https://example.test/b".to_owned()),
+                title: Some("Independent Source B".to_owned()),
+                content_sha256: None,
+                excerpt: None,
+                observed_at: None,
+            },
+        )
+        .unwrap();
+        link_evidence(&conn, &record.id, &evidence_b.id, EvidenceRelation::Supports).unwrap();
+        review_evidence(
+            &conn,
+            &evidence_b.id,
+            EvidenceTrustZone::Curated,
+            "Independently reviewed source family.",
+        )
+        .unwrap();
+        assert_eq!(
+            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            ClaimSupport::Corroborated
+        );
+
+        let counter_evidence = add_evidence(
+            &conn,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Document,
+                source_family: "publisher-c".to_owned(),
+                locator: Some("https://example.test/c".to_owned()),
+                title: Some("Contradictory Source".to_owned()),
+                content_sha256: None,
+                excerpt: None,
+                observed_at: None,
+            },
+        )
+        .unwrap();
+        link_evidence(
+            &conn,
+            &record.id,
+            &counter_evidence.id,
+            EvidenceRelation::Contradicts,
+        )
+        .unwrap();
+        review_evidence(
+            &conn,
+            &counter_evidence.id,
+            EvidenceTrustZone::Curated,
+            "Contains material contradictory evidence.",
+        )
+        .unwrap();
+        assert_eq!(
+            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            ClaimSupport::Contested
+        );
+        assert_eq!(list_evidence_for_claim(&conn, &record.id).unwrap().len(), 4);
+
+        set_claim_refuted(&conn, &record.id, "Human review accepted the counter-evidence.")
+            .unwrap();
+        assert_eq!(
+            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            ClaimSupport::Refuted
+        );
+        assert!(search_records(&conn, "testable claim", 10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn quarantining_supporting_evidence_removes_its_support() {
+        let (_dir, conn) = db();
+        let record = add_record(
+            &conn,
+            "fact",
+            "A possibly poisoned claim",
+            "provisional",
+            "legacy-note",
+            None,
+        )
+        .unwrap();
+        let evidence = add_evidence(
+            &conn,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Web,
+                source_family: "suspicious-source".to_owned(),
+                locator: None,
+                title: None,
+                content_sha256: None,
+                excerpt: None,
+                observed_at: None,
+            },
+        )
+        .unwrap();
+        link_evidence(&conn, &record.id, &evidence.id, EvidenceRelation::Supports).unwrap();
+        review_evidence(
+            &conn,
+            &evidence.id,
+            EvidenceTrustZone::Curated,
+            "Initially reviewed as admissible.",
+        )
+        .unwrap();
+        assert_eq!(
+            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            ClaimSupport::Supported
+        );
+
+        review_evidence(
+            &conn,
+            &evidence.id,
+            EvidenceTrustZone::Quarantined,
+            "Later flagged for provenance manipulation.",
+        )
+        .unwrap();
+        assert_eq!(
+            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            ClaimSupport::Candidate
+        );
+        assert_eq!(
+            list_evidence_for_claim(&conn, &record.id).unwrap()[0]
+                .evidence
+                .trust_zone,
+            EvidenceTrustZone::Quarantined
+        );
     }
 
     #[test]
