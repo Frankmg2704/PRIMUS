@@ -61,6 +61,34 @@ The first test pass after this correction was 9/9.
 - Corrected the script to assert the CLI's actual output format in commit `12a1d7e`.
 - Re-run `50086114087` uses that corrected script; the latest branch-head run `50086360888` also includes the current documentation and validation script. Their final results must be recorded after Actions completes.
 
+## Run 50086114087 — schema v2 and evidence-gated CLI success
+
+Commit: `12a1d7e6790040885d23ef7336ec1dbdea9fbd21e2cc4b31d9aae37a2a57ae67`
+
+- Strict formatting check passed.
+- Unit tests: **15 passed, 0 failed**.
+- Clippy passed with `-D warnings`.
+- Windows x86-64 release build passed.
+- The end-to-end PowerShell validation script passed:
+  - verified default `LOCALAPPDATA` and explicit database paths;
+  - inserted and retrieved 10 Spanish/English-style benchmark records;
+  - confirmed a new candidate claim causes `answer-search` to abstain;
+  - confirmed merely linking untrusted evidence does not make the claim answerable;
+  - reviewed one source family as curated and confirmed answer retrieval then succeeds;
+  - added curated contradictory evidence and confirmed the claim becomes contested and answer retrieval abstains again;
+  - explicitly refuted the claim and confirmed the record remains inspectable;
+  - `doctor` confirmed schema v2, two evidence records, and `sqlite_integrity=ok`.
+- Validation report artifact: `primus-windows-validation-report`; executable artifact: `primus-windows-x86_64`.
+- Runner environment: Windows Server 2025, AMD EPYC 7763, 15.99 GB visible RAM, Microsoft Hyper-V Video. **This is a GitHub-hosted runner, not the reference PC.**
+- Executable size: **2,651,136 bytes** (about 2.53 MiB).
+- Temporary database: **86,016 bytes** after the 10-record benchmark plus evidence workflow.
+- Script timings on the GitHub runner: default database initialization 90.56 ms; average add 48.44 ms; average search 11.90 ms; SQLite integrity `ok`.
+- Per-process peak working set and CPU utilization are not sampled by this script. These timings are smoke measurements only, not reference-PC performance claims.
+
+### Earlier test-harness correction
+
+Run `50086030143` had already passed format, 15 tests, Clippy, and release compilation. Its final script assertion expected a Rust debug-field name instead of the CLI's public `support=refuted` format. The assertion was corrected, and run `50086114087` passed the complete workflow.
+
 ## What remains unverified
 
 - The executable has not yet been run on the user's physical H81M-CT / i3-4170 PC.
