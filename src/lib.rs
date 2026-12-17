@@ -1751,7 +1751,7 @@ fn read_jsonl_line<R: BufRead>(reader: &mut R, buffer: &mut Vec<u8>) -> Result<b
         if buffer
             .len()
             .checked_add(chunk_len)
-            .map_or(true, |length| length > MAX_JSONL_LINE_BYTES)
+            .is_none_or(|length| length > MAX_JSONL_LINE_BYTES)
         {
             return Err(anyhow!("JSONL line exceeds the 2 MiB limit"));
         }
@@ -2456,8 +2456,7 @@ mod tests {
             digest.update(&encoded);
             digest.update(b"\n");
         }
-        records.last_mut().unwrap()["sha256"] =
-            serde_json::Value::String(digest.finish_hex());
+        records.last_mut().unwrap()["sha256"] = serde_json::Value::String(digest.finish_hex());
 
         let mut rewritten = Vec::new();
         for record in &records {
@@ -3719,7 +3718,13 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(get_record(&source, &supported.id).unwrap().unwrap().support_state, ClaimSupport::Supported);
+        assert_eq!(
+            get_record(&source, &supported.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
+            ClaimSupport::Supported
+        );
         export_jsonl_database(&source, &export_path).unwrap();
         drop(source);
 
@@ -3728,7 +3733,12 @@ mod tests {
             ("knowledge", 1usize, "support_state", "candidate"),
             ("knowledge", 1usize, "support_state", "contested"),
             ("evidence", 0usize, "source_family", "Publisher-A"),
-            ("knowledge_evidence", 0usize, "knowledge_id", "missing-claim-id"),
+            (
+                "knowledge_evidence",
+                0usize,
+                "knowledge_id",
+                "missing-claim-id",
+            ),
         ];
         let exported_records = fs::read_to_string(&export_path)
             .unwrap()
@@ -3747,7 +3757,9 @@ mod tests {
 
         for (index, (record_type, occurrence, field, value)) in cases.iter().enumerate() {
             let tampered_path = tampered_dir.path().join(format!("tampered-{index}.jsonl"));
-            let destination = tampered_dir.path().join(format!("must-not-import-{index}.db"));
+            let destination = tampered_dir
+                .path()
+                .join(format!("must-not-import-{index}.db"));
             rewrite_jsonl_entity_field(
                 &export_path,
                 &tampered_path,
@@ -3766,7 +3778,9 @@ mod tests {
             );
         }
 
-        let duplicate_path = tampered_dir.path().join("tampered-duplicate-evidence.jsonl");
+        let duplicate_path = tampered_dir
+            .path()
+            .join("tampered-duplicate-evidence.jsonl");
         let duplicate_destination = tampered_dir.path().join("must-not-import-duplicate.db");
         rewrite_jsonl_entity_field(
             &export_path,
