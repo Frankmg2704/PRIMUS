@@ -115,7 +115,7 @@ The predecessor is preserved and marked \`superseded\`.
 
 The backup command uses SQLite online backup, so it can take a consistent snapshot while the live database uses WAL. It refuses to overwrite an existing destination and verifies the snapshot schema version, FTS5 index, SQLite integrity, foreign keys, and table counts before reporting success.
 
-Use a different destination path from the live database. Do not manually copy only the main database file while PRIMUS is running. Portable JSONL export/import and automatic replacement of an existing database remain future storage-hardening tasks.
+Use a different destination path from the live database. Do not manually copy only the main database file while PRIMUS is running. Automatic replacement of an existing database remains unsupported; JSONL export/import creates a portable copy at a new path.
 
 ## 7. Restore a backup to a new database file
 
@@ -126,7 +126,27 @@ Use a different destination path from the live database. Do not manually copy on
 
 Restore opens the backup read-only, validates its schema, SQLite integrity, FTS5, and foreign keys, then creates a separately validated database using SQLite online backup. It refuses to overwrite an existing destination and does not modify or replace the current default database. This first restore version deliberately uses a new path; automatic replacement of the active database is not supported.
 
-## 8. Inspect database health
+## 8. Export and import portable JSONL
+
+Export the selected database (the default database, or the database passed through `--db`) to a new UTF-8 JSONL file:
+
+```powershell
+.\primus.exe export-jsonl "D:\PRIMUS-Exports\primus-memory.jsonl"
+.\primus.exe --db "D:\PRIMUS\test.db" export-jsonl "D:\PRIMUS-Exports\test-memory.jsonl"
+```
+
+Import the export into a **new database path**:
+
+```powershell
+.\primus.exe import-jsonl "D:\PRIMUS-Exports\primus-memory.jsonl" "D:\PRIMUS-Imported\primus.db"
+.\primus.exe --db "D:\PRIMUS-Imported\primus.db" doctor
+```
+
+JSONL preserves knowledge IDs and row IDs, legacy labels, evidence provenance and trust, support/lifecycle states, relationships, supersession links, schema migrations, timestamps, and audit history. The header/footer contain record counts and a SHA-256 checksum over the exact entity lines. Import validates the entire file before creating a new staging database, rebuilds FTS5, checks SQLite integrity and foreign keys, then publishes the new database.
+
+Import refuses an existing destination; it never merges into or replaces the default profile. Do not pass `--db` to `import-jsonl`; the destination is the second positional argument. A digest detects file modification relative to its footer, but it does **not** authenticate the exporter or prove the truth of imported sources. JSONL files are not encrypted; protect them like the database itself.
+
+## 9. Inspect database health
 
 \`\`\`powershell
 .\primus.exe show <CLAIM_ID>
@@ -135,7 +155,7 @@ Restore opens the backup read-only, validates its schema, SQLite integrity, FTS5
 
 \`doctor\` reports schema version, SQLite integrity, FTS5 availability, record counts, and the number of evidence-supported records eligible for automatic retrieval.
 
-## 9. Validate the reference PC
+## 10. Validate the reference PC
 
 Run this from a PowerShell window in the repository folder:
 
@@ -143,9 +163,9 @@ Run this from a PowerShell window in the repository folder:
 powershell -ExecutionPolicy Bypass -File .\scripts\validate-windows.ps1 -ExePath "C:\path\to\primus.exe"
 \`\`\`
 
-The script uses temporary databases, leaves your main PRIMUS database untouched, and writes \`primus-local-validation.json\`. It records CPU, RAM, GPU names when available, executable/database sizes, add/search timings, evidence-gated abstention/retrieval/conflict/refutation, and SQLite integrity. It does not yet sample per-process peak RAM or CPU utilization.
+The script uses temporary databases, leaves your main PRIMUS database untouched, and writes \`primus-local-validation.json\`. It records CPU, RAM, GPU names when available, executable/database sizes, add/search timings, evidence-gated abstention/retrieval/conflict/refutation, backup/restore, JSONL round-trip and tamper rejection, and SQLite integrity. It does not yet sample per-process peak RAM or CPU utilization.
 
-## 10. Important limitations
+## 11. Important limitations
 
 - This is a model-free memory foundation, **not the complete PRIMUS learning system**.
 - Qwen3.5-0.8B, llama.cpp, embeddings, curiosity scheduling, reflection, and autonomous action are not included.
