@@ -60,7 +60,7 @@ fn migrate(conn: &Connection) -> Result<()> {
         "CREATE TABLE IF NOT EXISTS schema_migrations (
             version INTEGER PRIMARY KEY,
             applied_at INTEGER NOT NULL
-        );"
+        );",
     )?;
     let current: i64 = conn.query_row(
         "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
@@ -68,7 +68,9 @@ fn migrate(conn: &Connection) -> Result<()> {
         |row| row.get(0),
     )?;
     if current > SCHEMA_VERSION {
-        return Err(anyhow!("database schema {current} is newer than supported {SCHEMA_VERSION}"));
+        return Err(anyhow!(
+            "database schema {current} is newer than supported {SCHEMA_VERSION}"
+        ));
     }
     if current < 1 {
         let tx = conn.unchecked_transaction()?;
@@ -111,8 +113,10 @@ fn migrate(conn: &Connection) -> Result<()> {
         tx.commit()?;
     }
     // Fail early if this SQLite build does not include FTS5.
-    conn.query_row("SELECT count(*) FROM knowledge_fts", [], |row| row.get::<_, i64>(0))
-        .context("SQLite FTS5 is unavailable or its index cannot be queried")?;
+    conn.query_row("SELECT count(*) FROM knowledge_fts", [], |row| {
+        row.get::<_, i64>(0)
+    })
+    .context("SQLite FTS5 is unavailable or its index cannot be queried")?;
     Ok(())
 }
 
@@ -145,9 +149,17 @@ pub fn add_record(
     conn.execute(
         "INSERT INTO knowledge(id, kind, text, status, source, created_at, supersedes_id)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        params![record.id, record.kind, record.text, record.status, record.source,
-                record.created_at, record.supersedes_id],
-    ).context("inserting knowledge record")?;
+        params![
+            record.id,
+            record.kind,
+            record.text,
+            record.status,
+            record.source,
+            record.created_at,
+            record.supersedes_id
+        ],
+    )
+    .context("inserting knowledge record")?;
     Ok(record)
 }
 
@@ -157,10 +169,16 @@ pub fn get_record(conn: &Connection, id: &str) -> Result<Option<KnowledgeRecord>
          FROM knowledge WHERE id = ?1",
         [id],
         row_to_record,
-    ).optional().context("reading knowledge record")
+    )
+    .optional()
+    .context("reading knowledge record")
 }
 
-pub fn search_records(conn: &Connection, query: &str, limit: usize) -> Result<Vec<KnowledgeRecord>> {
+pub fn search_records(
+    conn: &Connection,
+    query: &str,
+    limit: usize,
+) -> Result<Vec<KnowledgeRecord>> {
     let Some(fts_query) = build_fts_query(query) else {
         return Ok(Vec::new());
     };
@@ -169,10 +187,11 @@ pub fn search_records(conn: &Connection, query: &str, limit: usize) -> Result<Ve
          FROM knowledge_fts f JOIN knowledge k ON k.rowid = f.rowid
          WHERE knowledge_fts MATCH ?1
          ORDER BY bm25(knowledge_fts), k.created_at DESC, k.id ASC
-         LIMIT ?2"
+         LIMIT ?2",
     )?;
     let rows = stmt.query_map(params![fts_query, limit.min(100) as i64], row_to_record)?;
-    rows.collect::<rusqlite::Result<Vec<_>>>().context("searching knowledge")
+    rows.collect::<rusqlite::Result<Vec<_>>>()
+        .context("searching knowledge")
 }
 
 fn build_fts_query(query: &str) -> Option<String> {
@@ -192,7 +211,11 @@ fn build_fts_query(query: &str) -> Option<String> {
 }
 
 pub fn schema_version(conn: &Connection) -> Result<i64> {
-    Ok(conn.query_row("SELECT COALESCE(MAX(version), 0) FROM schema_migrations", [], |r| r.get(0))?)
+    Ok(conn.query_row(
+        "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+        [],
+        |r| r.get(0),
+    )?)
 }
 
 pub fn integrity_check(conn: &Connection) -> Result<String> {
@@ -201,19 +224,39 @@ pub fn integrity_check(conn: &Connection) -> Result<String> {
 
 fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<KnowledgeRecord> {
     Ok(KnowledgeRecord {
-        id: row.get(0)?, kind: row.get(1)?, text: row.get(2)?,
-        status: row.get(3)?, source: row.get(4)?, created_at: row.get(5)?,
+        id: row.get(0)?,
+        kind: row.get(1)?,
+        text: row.get(2)?,
+        status: row.get(3)?,
+        source: row.get(4)?,
+        created_at: row.get(5)?,
         supersedes_id: row.get(6)?,
     })
 }
 
 fn validate_kind(value: &str) -> Result<()> {
-    if ["fact", "episode", "procedure", "question"].contains(&value) { Ok(()) }
-    else { Err(anyhow!("invalid knowledge kind: {value}")) }
+    if ["fact", "episode", "procedure", "question"].contains(&value) {
+        Ok(())
+    } else {
+        Err(anyhow!("invalid knowledge kind: {value}"))
+    }
 }
 fn validate_status(value: &str) -> Result<()> {
-    if ["verified", "corroborated", "provisional", "hypothesis", "disputed", "obsolete", "unknown"].contains(&value) { Ok(()) }
-    else { Err(anyhow!("invalid epistemic status: {value}")) }
+    if [
+        "verified",
+        "corroborated",
+        "provisional",
+        "hypothesis",
+        "disputed",
+        "obsolete",
+        "unknown",
+    ]
+    .contains(&value)
+    {
+        Ok(())
+    } else {
+        Err(anyhow!("invalid epistemic status: {value}"))
+    }
 }
 fn now_unix() -> Result<i64> {
     Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs() as i64)
@@ -240,10 +283,12 @@ mod tests {
     #[test]
     fn configures_foreign_keys_and_write_ahead_log() {
         let (_dir, conn) = db();
-        let foreign_keys: i64 =
-            conn.query_row("PRAGMA foreign_keys", [], |row| row.get(0)).unwrap();
-        let journal_mode: String =
-            conn.query_row("PRAGMA journal_mode", [], |row| row.get(0)).unwrap();
+        let foreign_keys: i64 = conn
+            .query_row("PRAGMA foreign_keys", [], |row| row.get(0))
+            .unwrap();
+        let journal_mode: String = conn
+            .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+            .unwrap();
 
         assert_eq!(foreign_keys, 1);
         assert_eq!(journal_mode.to_ascii_lowercase(), "wal");
@@ -252,8 +297,24 @@ mod tests {
     #[test]
     fn stores_and_searches_spanish_and_english() {
         let (_dir, conn) = db();
-        add_record(&conn, "fact", "La memoria persistente conserva conocimientos", "provisional", "test:es", None).unwrap();
-        add_record(&conn, "fact", "Persistent memory stores useful knowledge", "corroborated", "test:en", None).unwrap();
+        add_record(
+            &conn,
+            "fact",
+            "La memoria persistente conserva conocimientos",
+            "provisional",
+            "test:es",
+            None,
+        )
+        .unwrap();
+        add_record(
+            &conn,
+            "fact",
+            "Persistent memory stores useful knowledge",
+            "corroborated",
+            "test:en",
+            None,
+        )
+        .unwrap();
         let es = search_records(&conn, "memoria persistente", 10).unwrap();
         let en = search_records(&conn, "persistent memory", 10).unwrap();
         assert_eq!(es.len(), 1);
@@ -264,10 +325,33 @@ mod tests {
     #[test]
     fn correction_preserves_old_record_and_links_new_one() {
         let (_dir, conn) = db();
-        let old = add_record(&conn, "fact", "La capital es una ciudad antigua", "provisional", "user", None).unwrap();
-        let new = add_record(&conn, "fact", "La capital es la ciudad actual", "corroborated", "user-correction", Some(&old.id)).unwrap();
+        let old = add_record(
+            &conn,
+            "fact",
+            "La capital es una ciudad antigua",
+            "provisional",
+            "user",
+            None,
+        )
+        .unwrap();
+        let new = add_record(
+            &conn,
+            "fact",
+            "La capital es la ciudad actual",
+            "corroborated",
+            "user-correction",
+            Some(&old.id),
+        )
+        .unwrap();
         assert!(get_record(&conn, &old.id).unwrap().is_some());
-        assert_eq!(get_record(&conn, &new.id).unwrap().unwrap().supersedes_id.as_deref(), Some(old.id.as_str()));
+        assert_eq!(
+            get_record(&conn, &new.id)
+                .unwrap()
+                .unwrap()
+                .supersedes_id
+                .as_deref(),
+            Some(old.id.as_str())
+        );
     }
 
     #[test]
@@ -322,7 +406,10 @@ mod tests {
 
         let reopened = open_database(&path).unwrap();
         let restored = get_record(&reopened, &saved_id).unwrap().unwrap();
-        assert_eq!(restored.text, "Persist knowledge before closing the process");
+        assert_eq!(
+            restored.text,
+            "Persist knowledge before closing the process"
+        );
         assert_eq!(restored.kind, "procedure");
     }
 
