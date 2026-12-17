@@ -1,6 +1,6 @@
 # PRIMUS + Qwen3.5-0.8B — Windows CPU test
 
-This bundle runs PRIMUS and starts/stops its pinned llama.cpp CPU runtime automatically. No Ollama, LM Studio, Python, Rust, or manually configured server is required.
+This bundle runs PRIMUS and starts/stops its pinned llama.cpp CPU runtime automatically. No Ollama, LM Studio, Python, Rust, or manually configured server is required. llama.cpp is packaged as a companion executable beside `primus.exe`, not statically linked into the Rust binary; PRIMUS owns its startup, localhost connection, and shutdown.
 
 ## Hardware profile
 
