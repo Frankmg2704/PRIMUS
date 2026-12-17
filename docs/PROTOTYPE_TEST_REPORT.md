@@ -89,6 +89,30 @@ Commit: `12a1d7e6790040885d23ef7336ec1dbdea9fbd21e2cc4b31d9aae37a2a57ae67`
 
 Run `50086030143` had already passed format, 15 tests, Clippy, and release compilation. Its final script assertion expected a Rust debug-field name instead of the CLI's public `support=refuted` format. The assertion was corrected, and run `50086114087` passed the complete workflow.
 
+## Run 50088596675 — WAL-safe backup success
+
+Commit: `9256561d36c5c4e603e14ce7de2da5d85b60483c15f29a3ccdce317ae58830e3`
+
+- Strict formatting check passed.
+- Unit tests: **17 passed, 0 failed**.
+- Clippy passed with `-D warnings`.
+- Windows x86-64 release build passed.
+- Full PowerShell validation passed, including the evidence-gated workflow and the new online backup checks.
+- Backup operation used rusqlite 0.32.1's SQLite online backup API against the live WAL database.
+- Created a verified standalone backup of **86,016 bytes**. The test opened the snapshot, checked schema v2, SQLite integrity, FTS5, and foreign keys, and recovered the refuted claim with its evidence state.
+- Snapshot test wrote another record to the live source after backup and confirmed that the later record was absent from the earlier backup.
+- Existing-destination test confirmed that a refused backup attempt left the pre-existing file unchanged.
+- Validation report: 10 benchmark records; average add **56.27 ms**; average search **8.56 ms**; SQLite integrity `ok`; explicit database size **94,208 bytes**.
+- Windows executable size: **2,704,384 bytes** (about 2.58 MiB).
+- Runner: Windows Server 2025, AMD EPYC 9V74, 15.99 GB visible RAM, Microsoft Hyper-V Video. This is not the reference H81M-CT / i3-4170 PC.
+- Per-process peak working set and CPU utilization are not measured by the current validation script.
+
+### What the backup result proves
+
+The backup file is a consistent, self-contained point-in-time snapshot produced through SQLite, not a direct copy of the main database file. Schema, FTS5 availability, SQLite integrity, foreign keys, claim state, evidence links, and the snapshot boundary were validated.
+
+Restore and portable JSONL export/import are **not implemented yet**; they remain separate gates.
+
 ## What remains unverified
 
 - The executable has not yet been run on the user's physical H81M-CT / i3-4170 PC.
