@@ -1,6 +1,6 @@
 # ADR-0009: Deterministic model-free procedure-transfer evaluation
 
-- **Status:** Implemented as a deterministic CI smoke harness; broader multi-seed pilot and any substantive learning claim remain pending.
+- **Status:** Implemented as a deterministic CI smoke harness with an opt-in three-seed Windows development pilot; substantive transfer conclusions remain pending.
 - **Date:** 2026-12-17
 - **Related:** `docs/EVALUATION_PLAN.md`, `docs/LEARNING_AND_CURIOSITY.md`, ADR-0006.
 
@@ -47,7 +47,7 @@ Use isolated database files per condition. Restart each condition between traini
 ### Pilot protocol
 
 - Begin with a small smoke set to validate simulator transitions and result accounting.
-- Then run the development pilot specified in `docs/EVALUATION_PLAN.md`: 40 training and 40 held-out tasks overall (20 per family), repeated over multiple declared seeds.
+- Then run the development pilot specified in `docs/EVALUATION_PLAN.md`: 40 training and 40 held-out tasks overall (20 per family), repeated over predeclared seeds `4201`, `20261217`, and `8675309`.
 - Surface values and identifiers must differ between train and holdout. Holdout also changes at least one dependency or validation requirement.
 - Persist the exact manifest, task seeds, condition, software commit, memory snapshot/export digest, and resource limits for every run.
 - Keep raw task outcomes, failed actions, abstentions, retrieval decisions, and procedure versions. Do not exclude failures without documenting the reason.
