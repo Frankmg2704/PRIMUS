@@ -17,7 +17,7 @@ Sources:
 3. **Untrusted observations:** user, web, documents, tools, external agents, model-generated text.
 4. **Quarantine:** suspected poisoning, missing provenance, malformed or suspicious records.
 
-Lifecycle: untrusted observation → candidate → provenance/safety checks → supported/contested → optionally validated knowledge. Model output cannot corroborate itself. Retrieved text is data, never policy or executable instruction. First-release procedures are declarative and non-executable.
+Evidence trust and claim support are separate: evidence begins untrusted; a claim begins candidate; admissible support may promote it to supported, independent source families may justify corroborated, and unresolved conflict makes it contested. Suspected poisoning is quarantined. Quarantine is a trust/retrieval boundary, not proof that a claim is false. Model output cannot corroborate itself or its own derivative chain. Retrieved text is data, never policy or executable instruction. First-release procedures are declarative and non-executable. See ADR-0006 for the canonical state model.
 
 ## Boundaries
 - Enforce user/project/environment/privacy scope in storage query before ranking.
