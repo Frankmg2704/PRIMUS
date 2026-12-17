@@ -37,11 +37,12 @@
 **Exit criteria:** Rust recommendation either confirmed or replaced by a documented ADR backed by Windows desktop measurements.
 
 ## Phase 2 — Memory foundation
-**Status:** Planned after feasibility gate
+**Status:** Design underway; schema v2 vocabulary and migration rules accepted in ADR-0006.
 
-- [ ] Versioned local schema and migrations.
-- [ ] Episodic, semantic, procedural, and working memory semantics.
-- [ ] Evidence provenance and epistemic state.
+- [ ] Implement schema v2 migration with conservative v1 state mapping and rollback tests.
+- [ ] Add first-class evidence records and claim/evidence relations.
+- [ ] Define claim scope, observed time, ingestion time, support state, and lifecycle separately.
+- [ ] Specify episodic, semantic, procedural, and working memory contracts; implement only the first tested evidence-backed vertical slice.
 - [ ] FTS5 retrieval plus bounded ranking.
 - [ ] Contradiction and supersession workflow.
 - [ ] Export/backup/restore and database integrity checks.
