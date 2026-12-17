@@ -113,6 +113,27 @@ The backup file is a consistent, self-contained point-in-time snapshot produced 
 
 Restore and portable JSONL export/import are **not implemented yet**; they remain separate gates.
 
+## Run 50093615151 — validated restore-to-new-path success
+
+Commit: `95b8a21bfa88af4d11c71c851e50da6997f2bbb46a1083774b767a12d70f25bb`
+
+- Strict formatting check passed.
+- Unit tests: **19 passed, 0 failed**.
+- Clippy passed with `-D warnings`.
+- Windows x86-64 release build passed.
+- Full PowerShell validation passed, including evidence-gated retrieval, WAL-safe backup, restore to a new database path, restored-database `doctor`, history preservation, snapshot boundary, and refusal to overwrite existing backup/restore destinations.
+- The restore operation opened the backup read-only, validated schema v2, SQLite integrity, FTS5, and foreign keys, then created and verified a new standalone database.
+- The restored database preserved the claim in `refuted` state and its evidence history; a record written to the live database after the backup was absent from both backup and restored database.
+- Verified backup size: **86,016 bytes**. Restored database size: **86,016 bytes**. Live validation database size: **94,208 bytes**. SQLite integrity: `ok`.
+- Validation report: 10 benchmark records; average add **39.03 ms**; average search **7.40 ms** (range 6.68–8.74 ms); doctor duration 8.01 ms; default-path initialization 78.79 ms.
+- Windows executable size: **2,737,664 bytes** (about 2.61 MiB).
+- Runner: Windows Server 2025, AMD EPYC 9V45 (runner exposes 2 cores / 4 logical processors), 15.99 GB visible RAM, Microsoft Hyper-V Video. **This is a GitHub-hosted runner, not the reference H81M-CT / i3-4170 PC.**
+- Per-process peak working set and CPU utilization were not sampled.
+
+### Restore scope
+
+This release restores only to a **new path**. It does not replace the active/default database. That restriction is intentional until PRIMUS can guarantee every connection is closed, WAL/SHM state is handled, and a pre-restore recovery copy is preserved.
+
 ## What remains unverified
 
 - The executable has not yet been run on the user's physical H81M-CT / i3-4170 PC.
