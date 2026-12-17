@@ -1,6 +1,6 @@
 # PRIMUS-LAB-001 runbook
 
-**Status:** Typed simulator, memory integration, and three-seed Windows development pilot completed in run 50114382726 (LAB-001 v0.3). Results show scoped transfer in the simulator only, not proof of general intelligence.
+**Status:** LAB-001 v0.4 conditional-procedure simulator and three-seed Windows development pilot completed in run 50118999695. Results show conditional transfer in this simulator only, not proof of general intelligence.
 
 ## Purpose and safety boundary
 
@@ -92,6 +92,20 @@ The full pilot completed in Windows CI run [50114382726](https://github.com/Fran
 - B4 achieved 100% applicability and abstention precision/recall against the simulator's declared labels, with zero action-budget violations.
 
 The result supports only the narrow conclusion that explicit procedure scope checks helped the synthetic recovery task family. It does not establish autonomous procedure discovery: the simulator, oracle demonstrations, abstraction, and applicability conditions are hand-specified. See [the detailed report](LAB_001_MULTI_SEED_RESULTS.md) for per-seed and per-family values.
+
+## v0.4 conditional-branch result
+
+Windows CI run [50118999695](https://github.com/Frankmg2704/PRIMUS/actions/runs/50118999695) passed 30 Rust tests, 15 Python tests, Clippy, release, CLI validation, smoke, and the three-seed full pilot (20 training/20 held-out per family).
+
+- B0: 60/120 successes (50.0%).
+- B1 and B2: 0/120 each.
+- B3: 40/120 (33.3%) with 60 paired negative-transfer cases.
+- B4: 100/120 (83.3%) with zero paired regressions.
+- B4's improvement was 20 order-flow and 20 recovery tasks. It selected the correct branch on all 100 supported tasks and abstained on all 20 unseen recovery conditions.
+- Learned order-flow key: `audit_required`; ignored `batch_size`.
+- Learned recovery key: `error_class`; ignored `record_count` and `recoverable`.
+
+See [LAB_001_V04_MULTI_SEED_RESULTS.md](LAB_001_V04_MULTI_SEED_RESULTS.md) for exact per-seed results and limitations.
 
 ## Limitations and next evaluation
 
