@@ -17,7 +17,7 @@ Each condition has its own isolated PRIMUS database. B2–B4 store training epis
 1. **Order-sensitive workflow:** a standard order path and a held-out variant that requires an additional audit operation.
 2. **Validation/recovery:** a stale-index recovery path and a held-out missing-source case that is outside the learned procedure's scope.
 
-Task references and values change between training and held-out tasks. The environment exposes only typed observations and operation results; the required action sequence remains internal to the simulator. Invalid operations stop at the first failure.
+Task references and values change between training and held-out tasks. The environment exposes only typed observations and operation results; the required action sequence remains internal to the simulator. Invalid operations stop at the first failure. Held-out structural variants are assigned using seed modulo 3, so predeclared seeds change which task indices carry the harder cases, not only their generated references.
 
 ## Run locally
 
@@ -40,6 +40,6 @@ The runner refuses to overwrite a non-empty output directory.
 
 ## Interpretation limits
 
-The CI smoke run uses 4 training and 6 held-out tasks per family (8 training and 12 held-out tasks overall, seed 4201). The full development pilot uses 20 training and 20 held-out tasks per family and should be repeated over multiple seeds. It validates reproducibility, persistence, retrieval, and expected policy differences. It is not statistically conclusive. The development pilot in `docs/EVALUATION_PLAN.md` requires 40 training and 40 held-out tasks overall (20 per family), repeated over multiple seeds.
+The v0.3 CI smoke run uses 4 training and 6 held-out tasks per family (8 training and 12 held-out tasks overall, seed 4201; scenario offset 1 modulo 3). The full development pilot uses 20 training and 20 held-out tasks per family and should be repeated over multiple seeds. It validates reproducibility, persistence, retrieval, and expected policy differences. It is not statistically conclusive. The development pilot in `docs/EVALUATION_PLAN.md` requires 40 training and 40 held-out tasks overall (20 per family), repeated over multiple seeds.
 
 A successful simulator result is evidence of transfer only within this declared toy environment. It is not proof of generalized learning, autonomous intelligence, or real-world procedure safety. No model is used. The executable PRIMUS memory engine is real; the task world and action vocabulary are synthetic and isolated.
