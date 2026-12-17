@@ -3,8 +3,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$modelName = "qwen3.5-0.8b-Q4_K_M.gguf"
-$modelUrl = "https://huggingface.co/gguf/Qwen3.5-0.8B-GGUF/resolve/main/qwen3.5-0.8b-Q4_K_M.gguf?download=true"
+$modelName = "Qwen3.5-0.8B-Q4_K_M.gguf"
+$modelUrl = "https://huggingface.co/axteam/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf?download=true"
 New-Item -ItemType Directory -Path $Destination -Force | Out-Null
 $target = Join-Path $Destination $modelName
 $partial = "$target.partial"

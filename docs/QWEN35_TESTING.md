@@ -20,17 +20,17 @@ Open PowerShell in the extracted folder and run:
 powershell -ExecutionPolicy Bypass -File .\download-qwen35-model.ps1
 ```
 
-The script downloads `qwen3.5-0.8b-Q4_K_M.gguf` (about 542 MB) into `.`models\ and checks its GGUF header and approximate size. The model is not bundled into the application ZIP, so it can be replaced without replacing PRIMUS.
+The script downloads `Qwen3.5-0.8B-Q4_K_M.gguf` (about 542 MB) into `.`models\ and checks its GGUF header and approximate size. The model is not bundled into the application ZIP, so it can be replaced without replacing PRIMUS.
 
-Model source: https://huggingface.co/gguf/Qwen3.5-0.8B-GGUF
+Model source: https://huggingface.co/axteam/Qwen3.5-0.8B-GGUF
 
 ## 3. Start PRIMUS
 
 ```powershell
-.\primus.exe chat --model ".\models\qwen3.5-0.8b-Q4_K_M.gguf"
+.\primus.exe chat --model ".\models\Qwen3.5-0.8B-Q4_K_M.gguf"
 ```
 
-PRIMUS opens its local SQLite memory at `%LOCALAPPDATA%\PRIMUS\primus.db`, starts `llama-server.exe` bound only to `127.0.0.1`, loads the GGUF model on CPU, and connects through the local chat-completions interface. It shuts down llama.cpp when you type `/salir` or close the session.
+PRIMUS opens its local SQLite memory at `%LOCALAPPDATA%\PRIMUS\primus.db`, starts `llama-server.exe` bound only to `127.0.0.1` with `--jinja` to apply Qwen's embedded chat template, loads the GGUF model on CPU, and connects through the local chat-completions interface. It shuts down llama.cpp when you type `/salir` or close the session.
 
 Commands inside the chat:
 - `/ayuda` — show commands.
@@ -40,13 +40,13 @@ Commands inside the chat:
 To compare four CPU threads:
 
 ```powershell
-.\primus.exe chat --model ".\models\qwen3.5-0.8b-Q4_K_M.gguf" --threads 4
+.\primus.exe chat --model ".\models\Qwen3.5-0.8B-Q4_K_M.gguf" --threads 4
 ```
 
 To lower output length:
 
 ```powershell
-.\primus.exe chat --model ".\models\qwen3.5-0.8b-Q4_K_M.gguf" --context 2048 --max-tokens 96
+.\primus.exe chat --model ".\models\Qwen3.5-0.8B-Q4_K_M.gguf" --context 2048 --max-tokens 96
 ```
 
 The server log is written to `%TEMP%\primus-llama-<port>.log`.

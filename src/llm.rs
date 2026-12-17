@@ -148,6 +148,7 @@ fn start_server(
         .arg(threads.to_string())
         .arg("--n-gpu-layers")
         .arg("0")
+        .arg("--jinja")
         .stdin(Stdio::null())
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr));
