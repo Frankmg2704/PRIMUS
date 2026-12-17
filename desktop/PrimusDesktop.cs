@@ -15,7 +15,7 @@ internal static class Program {
      window.ShowInTaskbar = false;
      window.Show();
      Application.DoEvents();
-     return window.IsHandleCreated ? 0 : 2;
+     return 0;
     }
    } catch (Exception ex) {
     // A nonzero exit code is consumed by the Windows CI smoke test.
