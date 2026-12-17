@@ -1,0 +1,45 @@
+# PRIMUS
+
+**Autonomous Learning Intelligence**
+
+*Persistent memory · Curiosity · Self-improvement*
+
+PRIMUS is an open-source research and development project exploring a lightweight, local-first AI architecture designed to accumulate and use knowledge over time.
+
+## Vision
+
+Build an adaptable intelligence system that can:
+
+- Maintain persistent, structured memory beyond individual conversations.
+- Identify meaningful knowledge gaps and investigate them through controlled curiosity.
+- Learn from evidence, experience, and evaluated outcomes without requiring model fine-tuning.
+- Reflect on previous conclusions, detect contradictions, and revise outdated knowledge.
+- Work with different AI models through replaceable adapters.
+- Operate within explicit resource, safety, and autonomy limits.
+
+## Core principles
+
+- **Local-first:** prioritize privacy, offline operation, and user control.
+- **Model-independent:** do not tie the architecture to a single model or provider.
+- **Evidence-aware:** distinguish verified knowledge, hypotheses, uncertainty, and unknowns.
+- **Measurable learning:** evaluate retention, retrieval, correction, and transfer with reproducible tests.
+- **Resource-conscious:** keep memory, CPU, RAM, storage, and background activity bounded.
+- **Modular:** make components independently testable and replaceable.
+
+## Project status
+
+PRIMUS is in its initial research and architecture phase. The programming language, runtime, storage strategy, and component boundaries will be selected after comparative evaluation and documented design work.
+
+No claim of autonomous learning will be considered validated without reproducible tests showing what was learned, how it was retained, and whether it can be used correctly later.
+
+## Roadmap
+
+1. Research related projects, methods, and scientific foundations.
+2. Compare implementation languages and runtime options.
+3. Define the architecture, data model, safety boundaries, and resource budgets.
+4. Build a measurable prototype with automated tests.
+5. Evaluate persistence, learning, curiosity, reflection, and model portability.
+
+## License
+
+License to be selected before the first public software release.
