@@ -62,7 +62,7 @@ jobs:
           python experiments/primus-lab001/runner.py --exe target/release/primus.exe --output "$env:RUNNER_TEMP/primus-lab001" --train-per-family 4 --holdout-per-family 6 --seed 4201
 
       - name: Run full multi-seed PRIMUS-LAB-001 development pilot
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_full_lab001) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-full-lab001]')) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_lab001 }}
         shell: pwsh
         run: |
           $base = Join-Path $env:RUNNER_TEMP "primus-lab001-full"
@@ -97,7 +97,7 @@ jobs:
           path: ${{ runner.temp }}/primus-lab001
           retention-days: 14
       - name: Upload full multi-seed PRIMUS-LAB-001 results
-        if: ${{ success() && ((github.event_name == 'workflow_dispatch' && inputs.run_full_lab001) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-full-lab001]'))) }}
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && inputs.run_full_lab001 }}
         uses: actions/upload-artifact@v7
         with:
           name: primus-lab001-full-multiseed
