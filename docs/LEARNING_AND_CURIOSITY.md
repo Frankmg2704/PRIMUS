@@ -20,7 +20,7 @@ PRIMUS begins with system-level, non-parametric adaptation: retain, select, test
 - **Working:** short-lived task/job state with expiry, size limits, and crash recovery.
 
 ## Epistemic status
-Initial values: candidate, supported, corroborated, contested, refuted, superseded, quarantined. "Unknown" is a query/response state. A model's own repeated output is not independent corroboration. Record source families and observed time separately from ingestion time.
+Use [ADR-0006](DECISIONS/ADR-0006-epistemic-and-provenance.md) as the canonical definition. Claim support: `candidate`, `supported`, `corroborated`, `contested`, `refuted`. Object lifecycle: `active`, `superseded`, `archived`. Evidence trust zone: `untrusted`, `curated`, `quarantined`. "Unknown" is a query/response abstention, not a stored claim. A model's own repeated output is not independent corroboration. Record source families and observed time separately from ingestion time.
 
 ## Curiosity policy
 Candidates arise from blocking unknowns, weak/stale high-impact claims, contradictions, recurring failures, uncertain procedure applicability, and discriminating experiments.
