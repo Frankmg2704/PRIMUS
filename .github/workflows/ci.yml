@@ -50,6 +50,19 @@ jobs:
         run: |
           ./scripts/validate-windows.ps1 -ExePath "target/release/primus.exe" -ReportPath "$env:RUNNER_TEMP/primus-validation.json" -RecordCount 10
 
+      - name: Set up Python for research evaluation
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Test PRIMUS-LAB-001 simulator
+        run: python -m unittest discover -s experiments/primus-lab001 -p "test_*.py"
+
+      - name: Run PRIMUS-LAB-001 model-free smoke pilot
+        shell: pwsh
+        run: |
+          python experiments/primus-lab001/runner.py --exe target/release/primus.exe --output "$env:RUNNER_TEMP/primus-lab001" --train-per-family 4 --holdout-per-family 6 --seed 4201
+
       - name: Run PRIMUS-LAB-001 model-free transfer smoke experiment
         shell: pwsh
         run: |
@@ -77,4 +90,12 @@ jobs:
         with:
           name: primus-windows-x86_64
           path: target/release/primus.exe
+          retention-days: 14
+
+      - name: Upload PRIMUS-LAB-001 results
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: primus-lab001-results
+          path: ${{ runner.temp }}/primus-lab001
           retention-days: 14
