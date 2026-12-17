@@ -268,8 +268,9 @@ if (($backupSearch.Output -join [Environment]::NewLine) -match "Post backup muta
 # The backup API must never overwrite a pre-existing destination.
 $protectedDestination = Join-Path $tempRoot "protected-existing-destination.db"
 Set-Content -LiteralPath $protectedDestination -Value "preserve-this-file" -NoNewline
+$overwriteArguments = $dbArguments + @("backup", $protectedDestination)
 $overwriteOutput = @(
-    & $script:PrimusExe @($dbArguments + @("backup", $protectedDestination)) 2>&1 |
+    & $script:PrimusExe @overwriteArguments 2>&1 |
         ForEach-Object { [string]$_ }
 )
 $overwriteExitCode = $LASTEXITCODE
