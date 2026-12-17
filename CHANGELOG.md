@@ -20,7 +20,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 - CLI `backup` command that refuses to overwrite an existing destination.
 - Initial safe `restore` command that reads a validated schema-v2 backup read-only, restores into a new destination, revalidates the restored database, and refuses to overwrite existing files.
 - Versioned `export-jsonl` and `import-jsonl` commands that preserve claims, evidence, support/lifecycle/trust states, relationships, supersession, schema migrations, timestamps, and audit history. Import validates SHA-256 and writes only to a new database destination.
-- Initial safe `restore` command that reads a validated schema-v2 backup read-only, restores it into a new destination, revalidates the restored database, and refuses to overwrite existing files.
+- FTS5 external-content integrity verification against canonical knowledge and a `rebuild-fts` command that repairs only the derived search index.
 
 ### Portable interchange
 - The versioned JSONL format and validation contract are specified in [ADR-0008](docs/DECISIONS/ADR-0008-portable-jsonl.md).
@@ -28,7 +28,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 
 ### Storage and recovery
 - Backup strategy and safe restore policy are specified in [ADR-0007](docs/DECISIONS/ADR-0007-backup-recovery.md).
-- Online backup, restore-to-new-path, and portable JSONL export/import are implemented and CI-validated. Automatic active-database replacement remains deferred.
+- Online backup, restore-to-new-path, portable JSONL export/import, and FTS5 integrity/repair are implemented and CI-validated. Automatic active-database replacement remains deferred.
 
 ### Safety and compatibility
 - Legacy v1 status labels are not trusted as proof. They are retained for audit and conservatively mapped during migration.
@@ -45,6 +45,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Windows CI run `50088596675` passed formatting, **17/17 tests**, Clippy, release build, full CLI smoke workflow, and artifact uploads. The backup test verified an 86,016-byte standalone snapshot, retained evidence/refutation history, excluded a record written after the snapshot, and preserved a pre-existing destination file after refusing overwrite.
 - Windows CI run `50093615151` passed formatting, **19/19 tests**, Clippy, release build, full CLI smoke workflow, and artifact uploads. Restore created a verified 86,016-byte database from an 86,016-byte backup, preserved evidence/refutation history, excluded post-snapshot writes, and refused existing destinations.
 - Windows CI run `50096629767` passed formatting, **23/23 tests**, Clippy, release build, and end-to-end CLI smoke. JSONL export produced 13,209 bytes; import recreated a 94,208-byte database, preserved claim/evidence/audit states and abstention, rebuilt FTS5, and rejected a tampered file and existing destination. The runner was an AMD EPYC Windows Server 2025 host, not the reference PC.
+- Windows CI run `50101805796` passed formatting, **30/30 tests**, Clippy, release build, and full Windows validation. FTS5 integrity verification detected a deliberately stale index; `rebuild-fts` repaired it and `doctor` reported `fts5_integrity=ok`. The runner was an AMD EPYC Windows Server 2025 host, not the reference PC.
 - Backup runner measurements: 2,704,384-byte executable; average add 56.27 ms; average search 8.56 ms; SQLite integrity `ok`. These are CI measurements, not reference-PC performance.
 - An earlier smoke-test assertion mismatch was corrected in `12a1d7e`; no application behavior had to be weakened.
 - CI measurements are from GitHub-hosted Windows runners and must not be described as measurements of the reference H81M-CT / i3-4170 PC.
