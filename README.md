@@ -4,7 +4,11 @@
 
 *Persistent memory · Curiosity · Self-improvement*
 
-PRIMUS is an open-source research and development project exploring a lightweight, local-first AI architecture designed to accumulate and use knowledge over time.\n\n**Initial target: desktop PC (Windows/Linux).** The first usable PRIMUS application will run locally on a PC. Android and mobile integration are explicitly out of scope for the initial product; portability may be explored later.
+PRIMUS is an open-source research and development project exploring a lightweight, local-first AI architecture designed to accumulate and use knowledge over time.
+
+**Initial target: desktop PC (Windows first).** The first usable PRIMUS application will run locally on the user's PC. Android and mobile integration are explicitly out of scope for the initial product; portability may be explored later.
+
+**Initial reference hardware:** H81M-CT motherboard, Intel Core i3-4170, 8 GB RAM, AMD Radeon R7 200-series with 2 GB GDDR5, Windows. The first inference path must work on CPU; GPU offload is optional and unverified.
 
 ## Vision
 
@@ -44,6 +48,10 @@ No claim of autonomous learning will be considered validated without reproducibl
 
 License to be selected before the first public software release.
 
+
+## Initial local model candidate
+
+Qwen3.5-0.8B (0.8 billion parameters), GGUF Q4_K_M, through llama.cpp. This is a starting point to benchmark on the reference PC, not a permanent model lock. PRIMUS keeps the model replaceable and must run its core memory functions without an LLM.
 
 ## Research and design records
 - [Persistent project state](PROJECT_STATE.md)

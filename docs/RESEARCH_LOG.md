@@ -247,3 +247,36 @@ All four repositories below had their exact LICENSE files read; each declares MI
 4. Memory poisoning is a first-release architecture threat.
 5. SQLite remains a prototype candidate; verify FTS5 on every target.
 6. Consolidation is bounded, resumable, idempotent, and event-triggered by default.
+
+
+## 2026-12-17 — corrected reference PC and initial local model
+
+The user corrected the target machine. The previous i3-12100/16 GB specification was wrong and must not be used.
+
+**Authoritative reference PC:**
+- H81M-CT motherboard
+- Intel Core i3-4170, 2 cores / 4 threads, 3.70 GHz, AVX2
+- 8 GB RAM
+- AMD Radeon R7 200-series with 2 GB GDDR5
+- Windows
+
+Intel's specification page confirms 2 cores, 4 threads, 3.70 GHz, and AVX2:
+https://www.intel.com/content/www/us/en/products/sku/77490/intel-core-i34170-processor-3m-cache-3-70-ghz/specifications.html
+
+The exact Radeon submodel is not yet known. No GPU inference backend should be treated as supported until the exact board, driver, and llama.cpp backend are tested. CPU is mandatory baseline.
+
+### Qwen3.5-0.8B evaluation
+
+Official model: https://huggingface.co/Qwen/Qwen3.5-0.8B
+
+The official model card identifies Qwen3.5-0.8B as a 0.8B-parameter model and says it defaults to non-thinking mode. It specifically warns that thinking mode can cause loops on this smallest variant. PRIMUS should keep thinking disabled initially and enforce output limits, timeouts, cancellation, and repetition/loop checks.
+
+GGUF quantization source inspected:
+https://huggingface.co/axteam/Qwen3.5-0.8B-GGUF
+
+The inspected Q4_K_M derivative is listed at 542 MB, Q8_0 at 834 MB. The GGUF includes the text model/chat template but not the vision encoder. The quantization card says the MTP layer in these files requires llama.cpp b9180 or newer; use a current compatible build. Its reported quality check used an NVIDIA B200 GPU, so it is not predictive of target-PC speed or quality.
+
+**PRIMUS conclusion:** Qwen3.5-0.8B Q4_K_M is a reasonable first benchmark candidate for the 8 GB PC, not a proven default yet. Start CPU-only, compare 2K/4K context and 2/4 threads, measure peak RSS/latency, test Spanish quality/structured extraction, and keep model weights out of deterministic core responsibilities.
+
+### Desktop profile correction
+The desktop-first ADR and all active technical documents now use the corrected PC profile. Android and mobile remain deferred; the first release is a Windows desktop application.

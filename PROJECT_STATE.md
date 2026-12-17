@@ -24,7 +24,13 @@ PRIMUS must go beyond saving conversations. It should:
 
 PRIMUS must not claim human-like consciousness, feelings, or desires. "Curiosity" means a measurable computational policy for selecting worthwhile information-gathering actions.
 
-## 2. Initial product target — desktop PC only\n\n**This is a binding scope decision (2026-12-17): PRIMUS v0/v1 is a local desktop-PC application.** It is intended to be launched and used from the user's PC, initially on Windows, with Linux compatibility considered where practical. It is not currently an Android app, phone assistant, or mobile-first library. Do not spend implementation effort on Android NDK, Kotlin bindings, mobile packaging, phone RAM limits, or battery optimization during the initial PC release. Keep interfaces portable where that costs little, but do not let hypothetical future platforms complicate the working PC product. Revisit Android/other platforms only after the desktop version is functional and validated.\n\nReference development machine reported by the user: Intel Core i3-12100 (4 cores / 8 threads), 16 GB RAM, Radeon R7 200-series GPU with 2 GB VRAM, Windows. Treat this as a useful initial test profile, not the only supported hardware. The first local inference path must not assume a powerful GPU; CPU inference and no-model core operation must remain possible.\n\n## 3. Non-negotiable principles
+## 2. Initial product target — desktop PC only
+
+**This is a binding scope decision (2026-12-17): PRIMUS v0/v1 is a local desktop-PC application.** It is intended to be launched and used from the user's PC, initially on Windows, with Linux compatibility considered where practical. It is not currently an Android app, phone assistant, or mobile-first library. Do not spend implementation effort on Android NDK, Kotlin bindings, mobile packaging, phone RAM limits, or battery optimization during the initial PC release. Keep interfaces portable where that costs little, but do not let hypothetical future platforms complicate the working PC product. Revisit Android/other platforms only after the desktop version is functional and validated.
+
+Reference development machine reported by the user: H81M-CT motherboard, Intel Core i3-4170 (2 physical cores / 4 threads, 3.70 GHz, AVX2), 8 GB RAM, AMD Radeon R7 200-series GPU with 2 GB GDDR5 VRAM, Windows, Windows. Treat this as a useful initial test profile, not the only supported hardware. The first local inference path must be CPU-capable; do not depend on GPU acceleration. The exact Radeon R7 200 submodel and driver support are not yet verified. Core memory, retrieval, budgets, and evaluation must also work without loading a model.
+
+## 3. Non-negotiable principles
 
 1. **Local-first and private by default.** Offline operation should remain possible for core memory and learning functions.
 2. **Model-independent.** Do not bind core state or logic to a single model, vendor, prompt format, or inference runtime.
@@ -46,7 +52,8 @@ PRIMUS must not claim human-like consciousness, feelings, or desires. "Curiosity
 
 ## 5. Working technical direction (provisional, not a final implementation commitment)
 
-- **Core language candidate:** Rust.
+- **Core language candidate:** Rust, pending desktop feasibility measurements.
+- **Initial local model candidate:** Qwen3.5-0.8B, GGUF Q4_K_M, served locally through llama.cpp; CPU-first, model-independent adapter.
 - **Research/evaluation tooling:** Python may be used for datasets, notebooks, baselines, and analysis, but must not become a mandatory runtime dependency.
 - **Desktop application:** first interface should be a local PC CLI or lightweight desktop host; choose the simplest reliable route after the core spike. Avoid requiring a browser/cloud service. GUI can follow after the core works.
 - **Inference:** model adapters; investigate llama.cpp for GGUF/local LLMs and ONNX Runtime for ONNX tasks. Neither inference engine is the PRIMUS core.
@@ -96,7 +103,8 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 3. Memory must retain provenance, timestamps, version history, and epistemic status; a flat text blob is not enough for contradiction handling or reliable learning.
 4. Sleep-time or idle consolidation is promising, but PRIMUS must implement it as a bounded, resumable job, not an always-running loop.
 5. LongMemEval and LoCoMo can test long-term conversational memory; LongMemEval-V2 adds environment/workflow experience questions. These benchmarks are useful but do not replace PRIMUS-specific tests for skill transfer, curiosity, and safe action.
-6. Rust is the provisional runtime-core choice because it provides native desktop binaries, memory safety without a tracing garbage collector, predictable resource control, and straightforward native integration. This recommendation must be judged against desktop PC needs—not Android. Its key risk remains the steeper development curve and smaller AI research ecosystem compared with Python.
+6. Rust is the provisional runtime-core choice because it provides native desktop binaries, memory safety without a tracing garbage collector, predictable resource control, and straightforward native integration. Its key risk remains the steeper development curve and smaller AI research ecosystem compared with Python.
+7. Qwen3.5-0.8B Q4_K_M is a plausible initial model for the 8 GB PC, but not yet benchmarked on the target machine. Use it as a bounded language component, not as the authority for memory integrity, safety, or deterministic reasoning.
 
 ## 8. Open questions to resolve
 
@@ -107,6 +115,7 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 - How can procedures be tested in a simulator or safe sandbox before they are promoted?
 - What memory/CPU/storage envelope is realistic on the initial desktop PC reference profile?
 - Which small embedding model, if any, provides enough benefit to justify its download and resident memory?
+- What response speed and task quality does Qwen3.5-0.8B deliver on the i3-4170 at 2/4 inference threads and 2K/4K context?
 
 ## 9. Next concrete action
 

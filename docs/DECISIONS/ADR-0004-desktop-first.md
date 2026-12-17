@@ -6,37 +6,33 @@
 
 ## Context
 
-The project owner clarified that PRIMUS is initially an AI application to be launched and used from a PC. It is not currently a phone application, Android assistant, or mobile-first core. Future reuse of the architecture on other platforms is possible but not an initial delivery requirement.
+The project owner clarified that PRIMUS is initially an AI application to be launched and used from a PC. It is not currently a phone application, Android assistant, or mobile-first core. Future reuse of the architecture on other platforms is possible but is not an initial delivery requirement.
 
 ## Decision
 
-PRIMUS v0/v1 targets a **local desktop PC**, initially Windows. Linux compatibility is desirable where it does not materially delay the first working release.
+PRIMUS v0/v1 targets a **local desktop PC running Windows first**. Linux compatibility is desirable where it does not materially delay the first working release.
 
-The first usable product must:
-- run locally on the PC;
-- work without a cloud account or paid hosted service;
-- keep core memory, retrieval, evaluation, and learning functions operational without loading an LLM;
-- support CPU-only local inference, with GPU acceleration optional;
-- be straightforward to launch, stop, inspect, and back up.
+The first usable product must run locally, require no cloud account or paid hosted service, keep core memory/retrieval/evaluation operational without loading an LLM, support CPU-only inference, and be simple to launch, stop, inspect, and back up.
 
-Android/mobile development, NDK cross-compilation, Kotlin/UniFFI bindings, mobile packaging, and phone-specific battery/RAM optimization are explicitly out of scope until the PC version is functional and validated.
+Android/mobile development, NDK cross-compilation, Kotlin/UniFFI bindings, mobile packaging, and phone-specific battery/RAM optimization are out of scope until the PC version is functional and validated.
 
-## Hardware reference
+## Correct reference hardware profile
 
-User-reported development PC:
-- Intel Core i3-12100 (4 cores / 8 threads)
-- 16 GB RAM
-- Radeon R7 200-series GPU, 2 GB VRAM
-- Windows
+The user corrected the initial hardware profile. This is the authoritative reference machine for early development and performance decisions:
 
-This is an initial test profile, not a universal minimum requirement. Do not assume modern GPU features or sufficient VRAM for large local models.
+- Motherboard: H81M-CT
+- CPU: Intel Core i3-4170, 2 physical cores / 4 threads, 3.70 GHz, AVX2
+- RAM: 8 GB
+- GPU: AMD Radeon R7 200-series, 2 GB GDDR5 VRAM
+- OS: Windows
+
+The exact Radeon R7 200 submodel and driver/backend support have not been identified. GPU inference/offload is therefore optional and must not be assumed. CPU inference is the baseline. The initial target profile is modest: avoid large models, huge context windows, heavy always-on services, and simultaneous model/embedding loads.
 
 ## Consequences
 
-- Language and architecture decisions must be justified against desktop operation.
+- Language and architecture decisions must be judged against this desktop profile.
 - Rust remains a provisional core recommendation based on native desktop deployment, memory safety, resource control, and native inference integration—not Android portability.
-- Python remains useful for research and experiments, but its runtime/dependency footprint must be measured if considered for deployment.
-- The first UI/host can be a CLI or lightweight desktop interface; choose based on a working vertical slice, not aesthetics.
+- The first UI/host can be a CLI or lightweight desktop interface; select based on the working vertical slice.
 - Preserve portability at clean interfaces, but do not build abstractions for hypothetical mobile targets.
 
 ## Revisit
