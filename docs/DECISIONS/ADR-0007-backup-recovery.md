@@ -1,6 +1,6 @@
 # ADR-0007: WAL-safe database backup and recovery policy
 
-- **Status:** Online backup validated on Windows CI; restore-to-new-path implemented, final restore acceptance pending Windows CI.
+- **Status:** Online backup and restore-to-new-path validated on Windows CI (run 50093615151); active-database replacement remains deferred.
 - **Date:** 2026-12-17
 - **Related:** ADR-0002, ADR-0006, `docs/PROTOTYPE_TEST_REPORT.md`.
 
@@ -32,7 +32,7 @@ Backups are point-in-time snapshots. Later writes to the live database must not 
 
 ## Restore policy — initial safe mode implemented
 
-The first restore operation is deliberately non-destructive:
+The validated first restore operation is deliberately non-destructive:
 
 - Open the source backup read-only.
 - Validate its schema version, SQLite integrity, FTS5 availability, and foreign keys.
