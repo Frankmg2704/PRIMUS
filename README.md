@@ -32,9 +32,9 @@ Build an adaptable intelligence system that can:
 
 ## Project status
 
-PRIMUS has a working Windows desktop memory prototype on the `prototype/desktop-core` branch. The Rust + SQLite/FTS5 core includes a transactional schema-v2 migration, evidence provenance, claim support states, auditable review, contradiction/refutation, separate answer-safe retrieval, and WAL-safe online backups. Windows CI run `50086114087` passed 15 tests for the evidence foundation; run `50088596675` passed 17 tests, Clippy, release compilation, the full evidence lifecycle, and the online backup/snapshot workflow.
+PRIMUS has a working Windows desktop memory prototype on the `prototype/desktop-core` branch. The Rust + SQLite/FTS5 core includes a transactional schema-v2 migration, evidence provenance, claim support states, answer-safe retrieval, WAL-safe backup, restore-to-new-path, and versioned JSONL export/import. Windows CI run `50096629767` passed 23 tests, Clippy, release compilation, and the end-to-end workflow covering evidence, backup, restore, JSONL round-trip, and tamper rejection.
 
-Rust remains the provisional core language until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**. Backup and restore-to-new-path are implemented and tested; portable JSONL import/export is the next storage task.
+Rust remains the provisional core language until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**. Backup, restore-to-new-path, and portable JSONL export/import are implemented and tested. The prototype has not yet been measured on the reference PC.
 
 This is a model-free persistent-memory foundation, **not yet an autonomous learning AI**. Qwen, llama.cpp, embeddings, episodic/procedural skill acquisition, autonomous curiosity, and reflection remain unimplemented and will be added only through measured, reproducible stages.
 
