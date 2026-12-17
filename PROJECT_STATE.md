@@ -63,7 +63,9 @@ Reference development machine reported by the user: H81M-CT motherboard, Intel C
 - ADR-0006 reconciles the inconsistent v1 status vocabulary and defines the safe v2 evidence/provenance migration.
 - Schema-v2 implementation is now present on the branch: transactional v1→v2 migration; separate claim support/lifecycle and evidence trust enums; evidence records and claim/evidence links; audit events; source-family-based support/corroboration; explicit contest/refute and quarantine recomputation.
 - The CLI now exposes `evidence-add`, `evidence-link`, `evidence-review`, `evidence-list`, `claim-refute`, and `answer-search`. Administrative `search` displays candidate/conflict warnings; `answer-search` only returns active supported/corroborated claims and abstains otherwise.
-- The Rust library now contains 15 unit tests, including conservative migration, source-family independence, contradiction, quarantine, evidence-gated retrieval, and forced migration rollback. Windows run `50086030143` passed format, 15/15 tests, Clippy, and release build. Its final smoke assertion failed because the script expected a Rust debug label instead of the CLI's actual `support=refuted` output. The script was corrected in commit `12a1d7e`; run `50086114087` is verifying that correction, and run `50086360888` covers the current branch head. Do not mark schema v2 complete until the latest full workflow passes.
+- The Rust library now contains 15 unit tests, including conservative migration, source-family independence, contradiction, quarantine, evidence-gated retrieval, and forced migration rollback. Windows CI run `50086114087` completed successfully: formatting, 15/15 tests, Clippy with `-D warnings`, release build, full evidence-gated CLI smoke test, validation report upload, and Windows executable upload all passed.
+- The end-to-end test confirmed the full policy sequence: candidate abstains; untrusted evidence does not promote; reviewed curated support enables retrieval; curated contradiction makes the claim contested and blocks retrieval; explicit refutation remains inspectable. SQLite integrity passed.
+- The validation artifact reports 2,651,136-byte executable, 86,016-byte test database, 48.44 ms average add, and 11.90 ms average search on a GitHub-hosted AMD EPYC 7763 runner with 15.99 GB RAM. These are not measurements of the reference i3-4170 PC. Per-process peak memory and CPU utilization remain unmeasured.
 - The Windows validation script now exercises candidate → abstain → reviewed support → answer → contradiction → abstain → refutation/history, using temporary data.
 - The README on `main` remains the original project overview; implementation work stays on `prototype/desktop-core`.
 
@@ -105,7 +107,7 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 ### Architecture gates before implementation
 - [x] Define initial epistemic support, lifecycle, and evidence trust vocabulary in ADR-0006.
 - [x] Define conservative schema-v1 to v2 migration rules in ADR-0006.
-- [ ] Pass strict Windows CI for the schema-v2 evidence/provenance and answer-safe retrieval implementation (15 tests plus end-to-end CLI workflow).
+- [x] Pass strict Windows CI for the schema-v2 evidence/provenance and answer-safe retrieval implementation (15 tests plus end-to-end CLI workflow).
 - [ ] Define model adapter interface and deterministic fake adapter.
 - [ ] Define tool permission model, budget controls, stop conditions, and audit trail.
 - [x] Define the initial reference hardware profile and CPU-only inference constraint.
@@ -116,8 +118,8 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 - [x] Create a minimal Rust CLI/core for the feasibility spike; keep scope deliberately narrow.
 - [x] Add and pass the automated persistence test across database close/reopen in Windows CI.
 - [ ] Verify persistence on the reference PC using the downloadable Windows CLI.
-- [ ] Pass CI end-to-end tests for source-backed recall and explicit abstention on unsupported claims.
-- [ ] Pass CI tests proving contradictory knowledge becomes contested and is excluded from answer retrieval.
+- [x] Pass CI end-to-end tests for source-backed recall and explicit abstention on unsupported claims.
+- [x] Pass CI tests proving contradictory knowledge becomes contested and is excluded from answer retrieval.
 - [ ] Prove experience can create a candidate procedure and improve a held-out task.
 - [ ] Prove curiosity obeys time/compute/action budgets and terminates.
 - [ ] Measure CPU, resident memory, storage growth, startup, and task latency on reference hardware.
@@ -145,4 +147,4 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 
 ## 9. Next concrete action
 
-Complete strict Windows CI for the current schema-v2 implementation and full evidence-gated CLI workflow. Fix functional failures rather than weakening tests. Once green, audit and document the final test output and build a new Windows executable. Then add backup/export/restore and evidence provenance integrity checks before expanding episodic/procedural memory. The owner can run the reference-PC validation script whenever convenient. Do not integrate Qwen, embeddings, autonomous curiosity, GUI, Android, or GPU inference until the memory contract, safe retrieval behavior, and PC resource baseline are understood.
+The schema-v2 evidence-gated memory slice is green on Windows CI. Next add safe database backup, restore, and portable JSONL export/import with validation and round-trip tests (including WAL-safe backups); then add integrity/rebuild checks and a deterministic model-free learning experiment harness. The owner can run the reference-PC validation script whenever convenient. Keep Qwen, embeddings, autonomous curiosity, GUI, Android, and GPU inference gated until backup/recovery behavior and the reference PC resource baseline are understood.
