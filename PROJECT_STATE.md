@@ -67,6 +67,7 @@ Reference development machine reported by the user: H81M-CT motherboard, Intel C
 - The end-to-end test confirmed the full policy sequence: candidate abstains; untrusted evidence does not promote; reviewed curated support enables retrieval; curated contradiction makes the claim contested and blocks retrieval; explicit refutation remains inspectable. SQLite integrity passed.
 - The validation artifact reports 2,651,136-byte executable, 86,016-byte test database, 48.44 ms average add, and 11.90 ms average search on a GitHub-hosted AMD EPYC 7763 runner with 15.99 GB RAM. These are not measurements of the reference i3-4170 PC. Per-process peak memory and CPU utilization remain unmeasured.
 - The Windows validation script now exercises candidate → abstain → reviewed support → answer → contradiction → abstain → refutation/history, using temporary data.
+- The next storage-hardening slice now uses rusqlite 0.32.1's optional SQLite online-backup API. A `backup` CLI command and tests for snapshot consistency, integrity, schema/FTS/foreign-key validation, and refusal to overwrite existing files are committed. Windows CI for this backup slice is pending; do not call backup validated until the complete test and CLI smoke workflow passes.
 - The README on `main` remains the original project overview; implementation work stays on `prototype/desktop-core`.
 
 ## 5. Working technical direction (provisional, not a final implementation commitment)
@@ -147,4 +148,4 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 
 ## 9. Next concrete action
 
-The schema-v2 evidence-gated memory slice is green on Windows CI. Next add safe database backup, restore, and portable JSONL export/import with validation and round-trip tests (including WAL-safe backups); then add integrity/rebuild checks and a deterministic model-free learning experiment harness. The owner can run the reference-PC validation script whenever convenient. Keep Qwen, embeddings, autonomous curiosity, GUI, Android, and GPU inference gated until backup/recovery behavior and the reference PC resource baseline are understood.
+Complete Windows CI for the online backup API and its CLI smoke assertions. If green, implement restore into a staging path with integrity validation and no silent overwrite, then add versioned JSONL export/import preserving provenance, lifecycle, supersession, and audit history. Follow with FTS rebuild checks and a deterministic model-free learning experiment harness. The owner can run the reference-PC validation script whenever convenient. Keep Qwen, embeddings, autonomous curiosity, GUI, Android, and GPU inference gated until backup/recovery behavior and the reference PC resource baseline are understood.
