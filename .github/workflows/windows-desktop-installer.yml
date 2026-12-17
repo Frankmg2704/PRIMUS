@@ -73,7 +73,7 @@ jobs:
           $install = Start-Process -FilePath $installer -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR=$installDir") -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Silent installation failed with exit code $($install.ExitCode)." }
           $gui = Join-Path $installDir "PRIMUS.exe"
-          $core = Join-Path $installDir "primus.exe"
+          $core = Join-Path $installDir "primus-core.exe"
           $server = Join-Path $installDir "llama-server.exe"
           foreach ($file in @($gui, $core, $server)) {
             if (!(Test-Path $file)) { throw "Installed payload is missing: $file" }
