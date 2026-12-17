@@ -51,6 +51,16 @@ The first test pass after this correction was 9/9.
 - The search query builder treats user input as terms rather than forwarding raw FTS5 syntax.
 - Clippy and release compilation succeed in a clean GitHub-hosted Windows environment.
 
+## Schema v2 validation — run 50086030143
+
+- Rust formatting check passed.
+- Unit tests: **15 passed, 0 failed**. This includes the v1→v2 migration, transaction rollback, evidence source-family independence, contradiction handling, quarantine, and answer-safe retrieval tests.
+- Clippy passed with `-D warnings`.
+- Windows release build passed.
+- The end-to-end PowerShell smoke test reached the final refutation-history assertion and failed because the script expected a Rust debug-field label (`support_state: Refuted`) while the CLI deliberately prints its public normalized state (`support=refuted`). This was a test expectation mismatch, not a failed memory-state transition.
+- Corrected the script to assert the CLI's actual output format in commit `12a1d7e`.
+- Re-run `50086114087` uses that corrected script; the latest branch-head run `50086360888` also includes the current documentation and validation script. Their final results must be recorded after Actions completes.
+
 ## What remains unverified
 
 - The executable has not yet been run on the user's physical H81M-CT / i3-4170 PC.
