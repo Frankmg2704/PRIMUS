@@ -28,6 +28,26 @@ class Lab001SimulatorTests(unittest.TestCase):
         self.assertEqual(sum(task.context["error_class"] == "none" for task in recovery), 2)
         self.assertEqual(sum(task.context["error_class"] == "missing_source" for task in recovery), 2)
 
+    def test_seed_changes_scenario_assignment_not_only_task_references(self):
+        first = generate_tasks("holdout", ("order_flow", "recovery"), 12, 4201)
+        second = generate_tasks("holdout", ("order_flow", "recovery"), 12, 4202)
+
+        first_profiles = [
+            (task.family, task.scenario)
+            for task in first
+        ]
+        second_profiles = [
+            (task.family, task.scenario)
+            for task in second
+        ]
+        self.assertNotEqual(first_profiles, second_profiles)
+
+        for seed_tasks in (first, second):
+            order = [task for task in seed_tasks if task.family == "order_flow"]
+            recovery = [task for task in seed_tasks if task.family == "recovery"]
+            self.assertGreater(sum(task.context["audit_required"] for task in order), 0)
+            self.assertGreater(sum(task.context["error_class"] == "missing_source" for task in recovery), 0)
+
     def test_oracle_plan_succeeds_and_wrong_parameter_stops_execution(self):
         task = make_task("order_flow", "train", 0, 9)
         self.assertTrue(execute_plan(task, task.oracle_actions()).success)
