@@ -36,9 +36,6 @@ jobs:
       - name: Run tests
         run: cargo test --all-targets --locked
 
-      - name: Test model-free lab adapter
-        run: python -m unittest discover -s scripts -p "test_primus_lab_001.py" -v
-
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
 
@@ -50,11 +47,6 @@ jobs:
         run: |
           ./scripts/validate-windows.ps1 -ExePath "target/release/primus.exe" -ReportPath "$env:RUNNER_TEMP/primus-validation.json" -RecordCount 10
 
-      - name: Set up Python for research evaluation
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
       - name: Test PRIMUS-LAB-001 simulator
         run: python -m unittest discover -s experiments/primus-lab001 -p "test_*.py"
 
@@ -63,25 +55,12 @@ jobs:
         run: |
           python experiments/primus-lab001/runner.py --exe target/release/primus.exe --output "$env:RUNNER_TEMP/primus-lab001" --train-per-family 4 --holdout-per-family 6 --seed 4201
 
-      - name: Run PRIMUS-LAB-001 model-free transfer smoke experiment
-        shell: pwsh
-        run: |
-          python ./scripts/primus_lab_001.py --primus-exe "target/release/primus.exe" --output "$env:RUNNER_TEMP/primus-lab-001" --train-per-family 6 --eval-per-family 6 --seed 20261217
-
       - name: Upload Windows validation report
         if: success()
         uses: actions/upload-artifact@v7
         with:
           name: primus-windows-validation-report
           path: ${{ runner.temp }}/primus-validation.json
-          retention-days: 14
-
-      - name: Upload PRIMUS-LAB-001 experiment artifacts
-        if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          name: primus-lab-001-smoke-results
-          path: ${{ runner.temp }}/primus-lab-001/
           retention-days: 14
 
       - name: Upload Windows CLI
