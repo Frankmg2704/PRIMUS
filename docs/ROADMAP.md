@@ -37,7 +37,7 @@
 **Exit criteria:** Rust recommendation either confirmed or replaced by a documented ADR backed by Windows desktop measurements.
 
 ## Phase 2 — Memory foundation
-**Status:** Schema-v2, WAL-safe online backup, restore-to-new-path, and portable JSONL export/import are validated on Windows CI; adversarial hardening and full learning memory remain.
+**Status:** Memory foundation, recovery, portability, FTS5 repair, and the three-seed model-free LAB-001 evaluation are validated in Windows CI; advanced memory auditing and broader learning research remain.
 
 - [x] Implement schema v2 migration with conservative v1 state mapping and rollback tests.
 - [x] Add first-class evidence records and claim/evidence relations.
@@ -50,14 +50,14 @@
 - [x] Implement and validate versioned JSONL export/import from [ADR-0008](DECISIONS/ADR-0008-portable-jsonl.md), preserving provenance, lifecycle, supersession, and audit history.
 - [x] Add FTS5 external-content integrity verification to `doctor`, backup, and JSONL import; add tested `rebuild-fts` repair command.
 - [x] Implement PRIMUS-LAB-001 deterministic, model-free simulator and CI smoke evaluation (see [ADR-0009](DECISIONS/ADR-0009-model-free-procedure-evaluation.md)); verify five baselines, JSONL restart persistence, applicability, abstention, and negative transfer.
-- [ ] Run the opt-in full 20-training/20-held-out tasks per-family pilot over seeds `4201`, `20261217`, and `8675309`; analyze per-family paired transfer and negative transfer before claiming learning.
+- [x] Run the full 20-training/20-held-out tasks per-family pilot over seeds `4201`, `20261217`, and `8675309`; record paired transfer, per-family results and negative transfer in [LAB-001 results](LAB_001_MULTI_SEED_RESULTS.md).
 - [ ] Define audit inspection/export beyond the portable JSONL archive.
 - [ ] Add property-based and adversarial memory-poisoning tests.
 
 **Exit criteria:** v1 data migrates without loss; claim support, lifecycle, and evidence trust remain separate; provenance and state transitions are auditable; default answer retrieval abstains on unsupported or conflicting claims; backup/restore/export/import round trips preserve history; FTS rebuild and integrity checks pass.
 
 ## Phase 3 — First measurable learning loop
-**Status:** Initial model-free simulator and memory-comparison smoke are implemented; full multi-seed validation remains pending.
+**Status:** Three-seed model-free evaluation completed. B4 showed repeatable scoped improvement in recovery with no regression in order flow; autonomous learning is not established.
 
 - [x] Select a small isolated typed task environment with two workflow families.
 - [x] Record training episodes and outcomes through the PRIMUS memory CLI.
@@ -65,10 +65,10 @@
 - [x] Test procedure abstraction, task-reference parameterization, applicability and negative conditions.
 - [x] Compare no-memory, recent-context, raw-episode, unguarded-procedure, and selective-procedure baselines.
 - [x] Pass the reduced held-out smoke comparison and measure paired negative transfer.
-- [ ] Run the predeclared 20-train/20-held-out-per-family evaluation over multiple seeds.
+- [x] Run the predeclared 20-train/20-held-out-per-family evaluation over three seeds and publish per-family paired results.
 - [ ] Reject or revise procedure candidates that fail held-out acceptance criteria.
 
-**Exit criteria:** reproducible evidence that retained experience improves at least one held-out task family without unacceptable regressions.
+**Scoped simulator exit criterion met:** retained experience improved recovery in all three seeds with no paired regression in order flow. This does not establish generalization beyond the declared simulator or autonomous procedure discovery.
 ## Phase 4 — Curiosity and reflection
 **Status:** Planned after first learning loop
 
