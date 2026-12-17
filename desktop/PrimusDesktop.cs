@@ -9,9 +9,13 @@ internal static class Program {
  [STAThread] private static int Main(string[] args) {
   if (Array.Exists(args, a => String.Equals(a, "--smoke-test", StringComparison.OrdinalIgnoreCase))) {
    try {
+    Application.EnableVisualStyles();
+    Application.SetCompatibleTextRenderingDefault(false);
     using (var window = new MainWindow()) {
-     window.CreateControl();
-     return window.Controls.Count == 1 ? 0 : 2;
+     window.ShowInTaskbar = false;
+     window.Show();
+     Application.DoEvents();
+     return window.IsHandleCreated ? 0 : 2;
     }
    } catch (Exception ex) {
     // A nonzero exit code is consumed by the Windows CI smoke test.
