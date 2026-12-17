@@ -280,6 +280,52 @@ if ($overwriteExitCode -eq 0) {
 if ((Get-Content -LiteralPath $protectedDestination -Raw) -ne "preserve-this-file") {
     throw "A refused backup attempt modified the existing destination."
 }
+# Restore the validated snapshot into a new file and verify it independently.
+$restoreDirectory = Join-Path $tempRoot "restored"
+$restorePath = Join-Path $restoreDirectory "primus-restored.db"
+Invoke-PrimusCommand -Label "restore-verified-backup" -Arguments @(
+    "restore", $backupPath, $restorePath
+) | Out-Null
+if (-not (Test-Path -LiteralPath $restorePath)) {
+    throw "Restore did not create its new destination."
+}
+
+$restoreDoctor = Invoke-PrimusCommand -Label "doctor-restored-database" -Arguments (
+    @("--db", $restorePath, "doctor")
+)
+$restoreDoctorText = $restoreDoctor.Output -join [Environment]::NewLine
+if ($restoreDoctorText -notmatch "sqlite_integrity=ok" -or
+    $restoreDoctorText -notmatch "schema_version=2" -or
+    $restoreDoctorText -notmatch "evidence_records=2") {
+    throw "Restored database failed doctor validation. Output: $restoreDoctorText"
+}
+
+$restoredClaim = Invoke-PrimusCommand -Label "show-restored-refuted-claim" -Arguments (
+    @("--db", $restorePath, "show", $claimId)
+)
+if (($restoredClaim.Output -join [Environment]::NewLine) -notmatch "support=refuted") {
+    throw "Restored database did not preserve the refuted claim state."
+}
+
+$restoredLateSearch = Invoke-PrimusCommand -Label "search-restored-for-later-write" -Arguments (
+    @("--db", $restorePath, "search", "post backup mutation marker")
+)
+if (($restoredLateSearch.Output -join [Environment]::NewLine) -match "Post backup mutation marker") {
+    throw "Restored database contains a record created after the original backup."
+}
+
+$restoreOverwriteArguments = @("restore", $backupPath, $protectedDestination)
+$restoreOverwriteOutput = @(
+    & $script:PrimusExe @restoreOverwriteArguments 2>&1 |
+        ForEach-Object { [string]$_ }
+)
+$restoreOverwriteExitCode = $LASTEXITCODE
+if ($restoreOverwriteExitCode -eq 0) {
+    throw "PRIMUS unexpectedly overwrote an existing restore destination."
+}
+if ((Get-Content -LiteralPath $protectedDestination -Raw) -ne "preserve-this-file") {
+    throw "A refused restore attempt modified the existing destination."
+}
 $doctorResult = Invoke-PrimusCommand -Label "doctor" -Arguments ($dbArguments + @("doctor"))
 $doctorText = $doctorResult.Output -join [Environment]::NewLine
 if ($doctorText -notmatch "sqlite_integrity=ok") {
@@ -358,6 +404,10 @@ $report = [ordered]@{
         BackupVerified = $true
         BackupSnapshotExcludesLaterWrites = $true
         ExistingBackupDestinationPreserved = $true
+        RestoreVerified = $true
+        RestorePreservesHistory = $true
+        ExistingRestoreDestinationPreserved = $true
+        RestoredDatabaseSizeBytes = (Get-Item -LiteralPath $restorePath).Length
         SqliteIntegrity = "ok"
     }
     ProcessPeakWorkingSetSampled = $false
