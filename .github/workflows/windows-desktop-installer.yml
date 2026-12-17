@@ -81,7 +81,9 @@ jobs:
           $guiSize = (Get-Item -LiteralPath $gui).Length
           Write-Host "Installed desktop GUI size: $guiSize bytes"
           if ($guiSize -lt 8000) { throw "Installed GUI executable is unexpectedly small." }
-          # The GUI is smoke-tested before packaging; exercise both installed native executables.
+          $guiSmoke = Start-Process -FilePath $gui -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($guiSmoke.ExitCode -ne 0) { throw "Installed GUI initialization failed with exit code $($guiSmoke.ExitCode)." }
+          # Exercise both installed native executables as well.
           & $core --help
           if ($LASTEXITCODE -ne 0) { throw "Installed PRIMUS core validation failed." }
           & $server --version
