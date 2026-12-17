@@ -1,5 +1,5 @@
 # PRIMUS evaluation plan
-**Date:** 2026-12-17 · **Status:** Proposed v0; no PRIMUS measurements exist yet.
+**Date:** 2026-12-17 · **Status:** LAB-001 harness implemented; one reduced Windows smoke run passed. Full multi-seed evaluation and target-PC measurements remain pending.
 
 ## External references
 - **LongMemEval (ACL 2024):** long conversational recall, temporal updates, multi-session reasoning and abstention. Useful memory baseline, not a skill-learning benchmark. https://aclanthology.org/2024.acl-long.747/
@@ -10,6 +10,25 @@
 
 The implementation contract for the first deterministic, model-free procedure-transfer simulator is defined in [ADR-0009](DECISIONS/ADR-0009-model-free-procedure-evaluation.md). This remains a proposed evaluation design; no learning or transfer results exist yet.
 
+## Implementation and first smoke result
+
+The typed simulator, tests, CLI adapter, JSONL restart path, and Windows CI workflow are implemented in experiments/primus-lab001/. Runbook: [LAB-001 runbook](LAB_001_RUNBOOK.md). The canonical contract remains [ADR-0009](DECISIONS/ADR-0009-model-free-procedure-evaluation.md).
+
+Windows CI run [50107914680](https://github.com/Frankmg2704/PRIMUS/actions/runs/50107914680), commit b4fd1f57259b10f3412b0a22486c7853eee6c76f61a1c6a330558cc3bbc3bd5c, passed 30 Rust tests, 14 LAB-001 tests, Clippy, release build, Windows CLI validation, and the LAB-001 smoke pilot. Each condition was exported to JSONL and imported into a new database before evaluation; doctor and post-restart retrieval were checked.
+
+Smoke size: 4 training and 6 held-out tasks per family (8 train, 12 holdout total), one seed. Results:
+
+| Baseline | Success | Paired delta vs B0 | Negative transfer |
+|---|---:|---:|---:|
+| B0 — no memory | 6/12 (50.0%) | reference | 0 |
+| B1 — recent context | 0/12 (0.0%) | -6 tasks | 6 |
+| B2 — raw episode retrieval | 0/12 (0.0%) | -6 tasks | 6 |
+| B3 — unguarded abstract procedure | 6/12 (50.0%) | no aggregate change | 2 |
+| B4 — selective abstract procedure | 8/12 (66.7%) | +2 tasks | 0 |
+
+B4 improved two recovery tasks over B0, had no paired regressions, and achieved 100% applicability and abstention precision/recall in this smoke. It abstained from all six out-of-scope procedure cases and used the declared fixed baseline fallback. No action-budget violations occurred.
+
+These results are a development signal in the declared simulator only. In this fixed executor, B1/B2 retain original task references and therefore demonstrate the limits of raw episode reuse without parameter abstraction. B3 demonstrates why a procedure without applicability checks can cause negative transfer. B4's behavior is driven by an explicit deterministic scope policy; it does not demonstrate autonomous skill discovery.
 ## PRIMUS-LAB-001: controlled workflow transfer
 Create a deterministic isolated workflow world with typed operations, state observations, preconditions and postconditions. Tasks combine operations with varying names, values and constraints; no real files, network, shell, or accounts.
 
