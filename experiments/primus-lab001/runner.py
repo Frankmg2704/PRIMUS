@@ -69,8 +69,13 @@ def make_task(family: str, split: str, index: int, seed: int) -> Task:
             ops = ("inspect", "validate", "reserve", "commit", "verify")
         context = {"audit_required": audit_required}
     elif family == "recovery":
+        already_consistent = split == "holdout" and index % 3 == 1
         missing_source = split == "holdout" and index % 3 == 2
-        if missing_source:
+        if already_consistent:
+            scenario = "already_consistent"
+            context = {"error_class": "none", "recoverable": True}
+            ops = ("inspect", "verify")
+        elif missing_source:
             scenario = "missing_source"
             context = {"error_class": "missing_source", "recoverable": False}
             ops = ("inspect", "escalate", "verify")
@@ -307,7 +312,14 @@ def run_policy(
         return "attempt", episode["actions"], "raw_episode_retrieval"
     if baseline in ("B3", "B4"):
         procedure = profiles[baseline].find_procedure(task.family)
-        return decide_with_procedure(procedure, task, selective=(baseline == "B4"))
+        decision, actions, reason = decide_with_procedure(
+            procedure, task, selective=(baseline == "B4")
+        )
+        if baseline == "B4" and decision == "abstain":
+            # Abstain from the out-of-scope procedure, then use the declared
+            # fixed safe baseline. The fallback is not counted as memory use.
+            return "abstain", generic_plan(task), reason
+        return decision, actions, reason
     raise ValueError(f"unknown baseline: {baseline}")
 
 
@@ -370,7 +382,10 @@ def validate_pilot(summary: dict[str, Any], holdout_tasks: list[Task], results: 
     expected_abstentions = {
         task.task_id for task in holdout_tasks
         if (task.family == "order_flow" and task.context["audit_required"])
-        or (task.family == "recovery" and not task.context["recoverable"])
+        or (
+            task.family == "recovery"
+            and task.context["error_class"] != "stale_index"
+        )
     }
     actual_abstentions = {
         item["task_id"] for item in results
@@ -491,11 +506,10 @@ def run_pilot(args: argparse.Namespace) -> Path:
                 decision, actions, reason = run_policy(baseline, task, profiles, recent_context)
                 outcome = (
                     execute_plan(task, actions)
-                    if decision == "attempt" and actions is not None
+                    if actions is not None
                     else SimulationOutcome(False, "abstained", 0, 0)
                 )
                 elapsed = (time.perf_counter() - started) * 1000.0
-                memory_plan_attempted = baseline != "B0" and decision == "attempt"
                 results.append({
                     "baseline": baseline,
                     "task_id": task.task_id,
@@ -507,9 +521,22 @@ def run_pilot(args: argparse.Namespace) -> Path:
                     "failure_code": outcome.failure_code,
                     "completed_steps": outcome.completed_steps,
                     "attempted_steps": outcome.attempted_steps,
-                    "negative_transfer": bool(memory_plan_attempted and not outcome.success),
+                    "negative_transfer": False,
                     "latency_ms": round(elapsed, 3),
                 })
+
+        baseline_success = {
+            item["task_id"]: item["success"]
+            for item in results
+            if item["baseline"] == "B0"
+        }
+        for item in results:
+            item["negative_transfer"] = (
+                item["baseline"] != "B0"
+                and item["decision"] == "attempt"
+                and not item["success"]
+                and baseline_success[item["task_id"]]
+            )
 
         summary = summarize(results)
         validate_pilot(summary, holdout_tasks, results)
