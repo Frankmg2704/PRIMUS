@@ -2,7 +2,7 @@ use anyhow::{anyhow, Context, Result};
 use clap::{Parser, Subcommand};
 use primus::{
     add_evidence, add_record, backup_database, get_record, integrity_check, link_evidence,
-    list_evidence_for_claim, open_database, review_evidence, schema_version,
+    list_evidence_for_claim, open_database, restore_database, review_evidence, schema_version,
     search_answerable_records, search_records, set_claim_refuted, ClaimSupport, EvidenceInput,
     EvidenceOrigin, EvidenceRelation, EvidenceTrustZone,
 };
@@ -88,6 +88,10 @@ enum Command {
         knowledge_id: String,
     },
     Backup {
+        destination: PathBuf,
+    },
+    Restore {
+        source_backup: PathBuf,
         destination: PathBuf,
     },
     ClaimRefute {
@@ -180,10 +184,21 @@ fn print_record(record: &primus::KnowledgeRecord) {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let db_path = cli.db.unwrap_or_else(default_database_path);
+    let command = match cli.command {
+        Command::Restore {
+            source_backup,
+            destination,
+        } => {
+            let restored_path = restore_database(&source_backup, &destination)?;
+            println!("Verified backup restored to new database: {}", restored_path.display());
+            return Ok(());
+        }
+        other => other,
+    };
     let conn =
         open_database(&db_path).with_context(|| format!("database: {}", db_path.display()))?;
 
-    match cli.command {
+    match command {
         Command::Init => println!(
             "PRIMUS database ready (schema v{}): {}",
             schema_version(&conn)?,
