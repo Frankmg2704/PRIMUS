@@ -115,9 +115,18 @@ The predecessor is preserved and marked \`superseded\`.
 
 The backup command uses SQLite online backup, so it can take a consistent snapshot while the live database uses WAL. It refuses to overwrite an existing destination and verifies the snapshot schema version, FTS5 index, SQLite integrity, foreign keys, and table counts before reporting success.
 
-Use a different destination path from the live database. Do not manually copy only the main database file while PRIMUS is running. Restore tooling and portable JSONL export/import are the next storage-hardening tasks; this prototype currently creates verified backups but does not yet provide a restore command.
+Use a different destination path from the live database. Do not manually copy only the main database file while PRIMUS is running. Portable JSONL export/import and automatic replacement of an existing database remain future storage-hardening tasks.
 
-## 7. Inspect database health
+## 7. Restore a backup to a new database file
+
+```powershell
+.\primus.exe restore "D:\PRIMUS-Backups\primus-before-experiment.db" "D:\PRIMUS-Restored\primus.db"
+.\primus.exe --db "D:\PRIMUS-Restored\primus.db" doctor
+```
+
+Restore opens the backup read-only, validates its schema, SQLite integrity, FTS5, and foreign keys, then creates a separately validated database using SQLite online backup. It refuses to overwrite an existing destination and does not modify or replace the current default database. This first restore version deliberately uses a new path; automatic replacement of the active database is not supported.
+
+## 8. Inspect database health
 
 \`\`\`powershell
 .\primus.exe show <CLAIM_ID>
@@ -126,7 +135,7 @@ Use a different destination path from the live database. Do not manually copy on
 
 \`doctor\` reports schema version, SQLite integrity, FTS5 availability, record counts, and the number of evidence-supported records eligible for automatic retrieval.
 
-## 8. Validate the reference PC
+## 9. Validate the reference PC
 
 Run this from a PowerShell window in the repository folder:
 
@@ -136,7 +145,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\validate-windows.ps1 -ExePath
 
 The script uses temporary databases, leaves your main PRIMUS database untouched, and writes \`primus-local-validation.json\`. It records CPU, RAM, GPU names when available, executable/database sizes, add/search timings, evidence-gated abstention/retrieval/conflict/refutation, and SQLite integrity. It does not yet sample per-process peak RAM or CPU utilization.
 
-## 9. Important limitations
+## 10. Important limitations
 
 - This is a model-free memory foundation, **not the complete PRIMUS learning system**.
 - Qwen3.5-0.8B, llama.cpp, embeddings, curiosity scheduling, reflection, and autonomous action are not included.
