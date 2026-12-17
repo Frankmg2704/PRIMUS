@@ -1,0 +1,29 @@
+name: PRIMUS LAB-001 v0.4 graph validation
+
+on:
+  push:
+    branches: ["feature/lab001-v04-typed-graph"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  graph-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Run LAB-001 v0.4 unit tests
+        run: python -m unittest discover -s experiments/primus-lab001-v04 -p "test_*.py" -v
+
+      - name: Run development pilot
+        run: python experiments/primus-lab001-v04/graph_lab.py
