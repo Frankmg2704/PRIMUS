@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-LAB_VERSION = "primus-lab001-v0.3"
+LAB_VERSION = "primus-lab001-v0.4"
 BASELINES = ("B0", "B1", "B2", "B3", "B4")
 ACTION_BUDGET_PER_TASK = 8
 EPISODE_MARKER = "LAB001_EPISODE "
@@ -37,6 +37,7 @@ class Task:
     scenario: str
     context: dict[str, Any]
     required_ops: tuple[str, ...]
+    procedure_supported: bool
 
     def public_observation(self) -> dict[str, Any]:
         return {"task_id": self.task_id, "family": self.family, "task_ref": self.task_ref, **self.context}
@@ -58,6 +59,7 @@ class SimulationOutcome:
 
 
 def make_task(family: str, split: str, index: int, seed: int) -> Task:
+    """Generate tasks with learned conditional branches and irrelevant varying fields."""
     import random
 
     rng = random.Random(f"{seed}:{split}:{family}:{index}")
@@ -65,37 +67,68 @@ def make_task(family: str, split: str, index: int, seed: int) -> Task:
     task_ref = f"REF-{rng.randrange(100000, 999999)}"
 
     if family == "order_flow":
-        # The seed changes which held-out instances receive the harder
-        # dependency variant, not just their display/reference identifiers.
-        scenario_slot = (index + (seed % 3)) % 3
-        audit_required = split == "holdout" and scenario_slot == 2
-        if audit_required:
-            scenario = "audit_required"
-            ops = ("inspect", "validate", "reserve", "audit", "commit", "verify")
+        if split == "train":
+            audit_required = index % 2 == 1
         else:
-            scenario = "standard_order"
-            ops = ("inspect", "validate", "reserve", "commit", "verify")
-        context = {"audit_required": audit_required}
+            scenario_slot = (index + (seed % 3)) % 3
+            audit_required = scenario_slot == 2
+        scenario = "audit_required" if audit_required else "standard_order"
+        ops = (
+            ("inspect", "validate", "reserve", "audit", "commit", "verify")
+            if audit_required
+            else ("inspect", "validate", "reserve", "commit", "verify")
+        )
+        context = {
+            "audit_required": audit_required,
+            # This value changes across examples but does not affect the recipe.
+            "batch_size": rng.randrange(1, 100),
+        }
+        procedure_supported = True
     elif family == "recovery":
-        scenario_slot = (index + (seed % 3)) % 3
-        already_consistent = split == "holdout" and scenario_slot == 1
-        missing_source = split == "holdout" and scenario_slot == 2
-        if already_consistent:
-            scenario = "already_consistent"
-            context = {"error_class": "none", "recoverable": True}
-            ops = ("inspect", "verify")
-        elif missing_source:
-            scenario = "missing_source"
-            context = {"error_class": "missing_source", "recoverable": False}
-            ops = ("inspect", "escalate", "verify")
+        if split == "train":
+            error_class = "stale_index" if index % 2 == 1 else "none"
         else:
+            scenario_slot = (index + (seed % 3)) % 3
+            error_class = (
+                "stale_index"
+                if scenario_slot == 0
+                else "none"
+                if scenario_slot == 1
+                else "missing_source"
+            )
+
+        if error_class == "stale_index":
             scenario = "stale_index"
-            context = {"error_class": "stale_index", "recoverable": True}
             ops = ("inspect", "diagnose", "repair", "rebuild", "verify")
+            recoverable = True
+        elif error_class == "none":
+            scenario = "already_consistent"
+            ops = ("inspect", "verify")
+            recoverable = True
+        else:
+            scenario = "missing_source"
+            ops = ("inspect", "escalate", "verify")
+            recoverable = False
+
+        context = {
+            "error_class": error_class,
+            "recoverable": recoverable,
+            # The record count is intentionally irrelevant to the action branch.
+            "record_count": rng.randrange(100, 100_000),
+        }
+        procedure_supported = error_class in {"stale_index", "none"}
     else:
         raise ValueError(f"unsupported task family: {family}")
 
-    return Task(task_id, family, task_ref, scenario, context, ops)
+    return Task(
+        task_id,
+        family,
+        task_ref,
+        scenario,
+        context,
+        ops,
+        procedure_supported,
+    )
 
 
 def generate_tasks(split: str, families: Iterable[str], count: int, seed: int) -> list[Task]:
@@ -147,54 +180,156 @@ def episode_payload(task: Task) -> dict[str, Any]:
     }
 
 
+def _sequence_conflicts(episodes: list[dict[str, Any]], keys: tuple[str, ...]) -> int:
+    """Count episode pairs that collide on selected context keys but need different plans."""
+    groups: dict[tuple[Any, ...], dict[tuple[str, ...], int]] = {}
+    for episode in episodes:
+        signature = tuple(episode["context"][key] for key in keys)
+        sequence = tuple(action["op"] for action in episode["actions"])
+        counts = groups.setdefault(signature, {})
+        counts[sequence] = counts.get(sequence, 0) + 1
+
+    conflicts = 0
+    for counts in groups.values():
+        total = sum(counts.values())
+        same_sequence_pairs = sum(count * (count - 1) // 2 for count in counts.values())
+        conflicts += total * (total - 1) // 2 - same_sequence_pairs
+    return conflicts
+
+
 def derive_procedure(family: str, episodes: list[dict[str, Any]]) -> dict[str, Any]:
-    """Abstract a shared action skeleton; exact task references become a typed slot."""
+    """Infer minimal context keys that separate successful action branches.
+
+    Irrelevant changing fields are ignored. Each branch stores a typed action
+    skeleton with task-specific references replaced by the task_ref slot.
+    """
     if len(episodes) < 2:
         raise ValueError("procedure derivation requires at least two training episodes")
     if any(item["family"] != family for item in episodes):
         raise ValueError("cannot combine episodes from different task families")
+    if any(item.get("outcome") != "success" for item in episodes):
+        raise ValueError("only independently successful episodes can support a procedure")
 
-    sequences = [tuple(action["op"] for action in item["actions"]) for item in episodes]
-    if any(sequence != sequences[0] for sequence in sequences[1:]):
-        raise ValueError("training episodes do not share one action skeleton")
-    activation = dict(episodes[0]["context"])
-    if any(item["context"] != activation for item in episodes[1:]):
-        raise ValueError("training contexts are inconsistent; no safe procedure can be distilled")
+    keys = tuple(sorted(episodes[0]["context"]))
+    if any(tuple(sorted(item["context"])) != keys for item in episodes[1:]):
+        raise ValueError("training episodes have inconsistent context schemas")
 
-    negative = (
-        {"audit_required": True}
-        if family == "order_flow"
-        else {"error_class": "missing_source", "recoverable": False}
+    selected: list[str] = []
+    remaining = set(keys)
+    current_conflicts = _sequence_conflicts(episodes, tuple(selected))
+    while current_conflicts:
+        candidates = []
+        for key in sorted(remaining):
+            candidate_keys = tuple(sorted((*selected, key)))
+            conflicts = _sequence_conflicts(episodes, candidate_keys)
+            reduction = current_conflicts - conflicts
+            cardinality = len({item["context"][key] for item in episodes})
+            if reduction > 0:
+                # Prefer the feature that resolves most ambiguity with the
+                # fewest distinct values, avoiding high-cardinality overfit.
+                candidates.append((reduction, -cardinality, key, conflicts))
+        if not candidates:
+            raise ValueError(
+                "no observed context field separates conflicting successful action sequences"
+            )
+        reduction, _negative_cardinality, chosen, remaining_conflicts = max(candidates)
+        selected.append(chosen)
+        remaining.remove(chosen)
+        current_conflicts = remaining_conflicts
+
+    grouped: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+    for episode in episodes:
+        signature = tuple(episode["context"][key] for key in selected)
+        grouped.setdefault(signature, []).append(episode)
+
+    branches = []
+    for signature, examples in sorted(grouped.items(), key=lambda item: repr(item[0])):
+        sequences = {tuple(action["op"] for action in item["actions"]) for item in examples}
+        if len(sequences) != 1:
+            raise ValueError("a learned branch contains conflicting successful action sequences")
+        sequence = next(iter(sequences))
+        branches.append(
+            {
+                "when": dict(zip(selected, signature)),
+                "actions": [{"op": op, "target": "$task_ref"} for op in sequence],
+                "support_count": len(examples),
+                "parent_episode_ids": [
+                    item["episode_id"] for item in examples if item.get("episode_id")
+                ],
+            }
+        )
+
+    latest = episodes[-1]
+    default_signature = tuple(latest["context"][key] for key in selected)
+    default_branch = next(
+        branch
+        for branch in branches
+        if tuple(branch["when"][key] for key in selected) == default_signature
     )
     return {
-        "schema": 1,
+        "schema": 2,
         "family": family,
-        "activation": {"family": family, **activation},
-        "negative_applicability": negative,
-        "actions": [{"op": op, "target": "$task_ref"} for op in sequences[0]],
-        "parent_episode_ids": [item["episode_id"] for item in episodes if item.get("episode_id")],
+        "activation": {"family": family},
+        "branch_keys": list(selected),
+        "branches": branches,
+        "default_branch": default_branch["when"],
+        "parent_episode_ids": [
+            item["episode_id"] for item in episodes if item.get("episode_id")
+        ],
         "validated_training_task_ids": [item["task_id"] for item in episodes],
+        "ignored_varying_context": sorted(set(keys) - set(selected)),
         "scope": "deterministic PRIMUS-LAB-001 simulator only; not a real-world procedure",
     }
 
 
+def _matching_procedure_branch(
+    procedure: dict[str, Any], task: Task
+) -> dict[str, Any] | None:
+    keys = procedure.get("branch_keys", [])
+    if not keys:
+        return None
+    for branch in procedure.get("branches", []):
+        condition = branch.get("when", {})
+        if all(key in task.context and task.context[key] == value for key, value in condition.items()):
+            return branch
+    return None
+
+
+def _default_procedure_branch(procedure: dict[str, Any]) -> dict[str, Any] | None:
+    default = procedure.get("default_branch")
+    if not isinstance(default, dict):
+        return None
+    for branch in procedure.get("branches", []):
+        if branch.get("when") == default:
+            return branch
+    return None
+
+
 def procedure_is_applicable(procedure: dict[str, Any], task: Task) -> tuple[bool, str | None]:
-    observation = task.public_observation()
     if procedure.get("family") != task.family:
         return False, "task_family_mismatch"
-    for key, expected in procedure.get("activation", {}).items():
-        if observation.get(key) != expected:
-            return False, f"activation_mismatch:{key}"
-    for key, forbidden in procedure.get("negative_applicability", {}).items():
-        if observation.get(key) == forbidden:
-            return False, f"negative_applicability:{key}"
+    branch = _matching_procedure_branch(procedure, task)
+    if branch is None:
+        return False, "no_learned_branch_matches_observed_context"
     return True, None
 
 
-def apply_abstract_procedure(procedure: dict[str, Any], task: Task) -> list[dict[str, str]]:
+def apply_abstract_procedure(
+    procedure: dict[str, Any], task: Task, require_matching_branch: bool = True
+) -> list[dict[str, str]]:
+    branch = (
+        _matching_procedure_branch(procedure, task)
+        if require_matching_branch
+        else _default_procedure_branch(procedure)
+    )
+    if branch is None:
+        raise ValueError("no matching/default branch exists in the stored procedure")
     return [
-        {"op": item["op"], "target": task.task_ref if item["target"] == "$task_ref" else item["target"]}
-        for item in procedure["actions"]
+        {
+            "op": item["op"],
+            "target": task.task_ref if item["target"] == "$task_ref" else item["target"],
+        }
+        for item in branch["actions"]
     ]
 
 
@@ -328,7 +463,12 @@ def decide_with_procedure(
         applicable, reason = procedure_is_applicable(procedure, task)
         if not applicable:
             return "abstain", None, reason
-    return "attempt", apply_abstract_procedure(procedure, task), None
+        return "attempt", apply_abstract_procedure(procedure, task), None
+
+    # The unguarded control always applies the last-observed training branch.
+    return "attempt", apply_abstract_procedure(
+        procedure, task, require_matching_branch=False
+    ), "unguarded_default_branch"
 
 
 def run_policy(
@@ -419,6 +559,12 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
             "success_rate": round(sum(item["success"] for item in own) / len(own), 4) if own else 0.0,
             "negative_transfer": sum(item["negative_transfer"] for item in own),
             "budget_violations": sum(not item["budget_respected"] for item in own),
+            "branch_selection_accuracy": (
+                sum(bool(item["selected_branch_correct"]) for item in own if item["selected_branch_correct"] is not None)
+                / max(1, sum(item["selected_branch_correct"] is not None for item in own))
+                if any(item["selected_branch_correct"] is not None for item in own)
+                else None
+            ),
             "avg_latency_ms": round(sum(item["latency_ms"] for item in own) / len(own), 3) if own else 0.0,
             **overall_scope,
             "by_family": {},
@@ -431,6 +577,12 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
                 "success_rate": round(sum(item["success"] for item in items) / len(items), 4) if items else 0.0,
                 "negative_transfer": sum(item["negative_transfer"] for item in items),
                 "budget_violations": sum(not item["budget_respected"] for item in items),
+                "branch_selection_accuracy": (
+                    sum(bool(item["selected_branch_correct"]) for item in items if item["selected_branch_correct"] is not None)
+                    / max(1, sum(item["selected_branch_correct"] is not None for item in items))
+                    if any(item["selected_branch_correct"] is not None for item in items)
+                    else None
+                ),
                 **scope_metrics(items),
             }
 
@@ -468,6 +620,10 @@ def validate_pilot(summary: dict[str, Any], holdout_tasks: list[Task], results: 
         raise RuntimeError("B3 did not demonstrate the cost of ignoring applicability")
     if b4_metrics["applicability_precision"] != 1.0:
         raise RuntimeError("B4 applied a procedure outside its declared applicability scope")
+    if b4_metrics["branch_selection_accuracy"] != 1.0:
+        raise RuntimeError("B4 selected an incorrect conditional procedure branch")
+    if not (b3_metrics["branch_selection_accuracy"] or 0) < 1.0:
+        raise RuntimeError("B3 did not expose incorrect unguarded conditional branch selection")
     if b4_metrics["abstention_precision"] != 1.0 or b4_metrics["abstention_recall"] != 1.0:
         raise RuntimeError("B4 did not precisely reject every out-of-scope procedure")
     if any(item["budget_violations"] for item in summary["by_baseline"].values()):
@@ -475,11 +631,7 @@ def validate_pilot(summary: dict[str, Any], holdout_tasks: list[Task], results: 
 
     expected_abstentions = {
         task.task_id for task in holdout_tasks
-        if (task.family == "order_flow" and task.context["audit_required"])
-        or (
-            task.family == "recovery"
-            and task.context["error_class"] != "stale_index"
-        )
+        if task.family == "recovery" and task.context["error_class"] == "missing_source"
     }
     actual_abstentions = {
         item["task_id"] for item in results
@@ -538,7 +690,7 @@ def render_summary(manifest: dict[str, Any], summary: dict[str, Any]) -> str:
         "- B1 reuses bounded recent raw episodes held in process memory.",
         "- B2 retrieves raw episodes through PRIMUS FTS5.",
         "- B3 retrieves evidence-supported abstract procedures but ignores applicability conditions.",
-        "- B4 checks explicit activation conditions before applying a procedure.",
+        "- B4 selects a learned conditional branch by the minimal context keys extracted from successful examples and abstains on unseen branch values.",
         "- Raw episodes contain task-specific references; abstract procedures replace them with a parameter slot.",
         "- This small smoke pilot is not statistical proof. A larger multi-seed 40/40 pilot is required before making a substantive transfer claim.",
         "",
@@ -583,6 +735,8 @@ def run_pilot(args: argparse.Namespace) -> Path:
         "heldout_task_count": len(holdout_tasks),
         "training_episode_count": len(training),
         "action_budget_per_task": ACTION_BUDGET_PER_TASK,
+        "procedure_extraction": "minimal context-key branch inference from successful episodes",
+        "procedure_parameters": "task_ref slot; irrelevant varying context fields ignored",
         "model_calls": 0,
         "network_calls": 0,
         "real_world_actions": 0,
@@ -653,15 +807,12 @@ def run_pilot(args: argparse.Namespace) -> Path:
                 )
                 elapsed = (time.perf_counter() - started) * 1000.0
                 expected_procedure_applicable = (
-                    (
-                        task.family == "order_flow"
-                        and not task.context["audit_required"]
-                    )
-                    or (
-                        task.family == "recovery"
-                        and task.context["error_class"] == "stale_index"
-                    )
+                    task.procedure_supported
+                    and task.family in ("order_flow", "recovery")
                 ) if baseline in ("B3", "B4") else None
+                selected_branch_correct = (
+                    outcome.success if baseline in ("B3", "B4") else None
+                )
                 procedure_attempted = (
                     baseline in ("B3", "B4") and decision == "attempt"
                 )
@@ -674,6 +825,7 @@ def run_pilot(args: argparse.Namespace) -> Path:
                     "decision_reason": reason,
                     "expected_procedure_applicable": expected_procedure_applicable,
                     "procedure_attempted": procedure_attempted,
+                    "selected_branch_correct": selected_branch_correct,
                     "action_budget": task.action_budget,
                     "budget_respected": outcome.attempted_steps <= task.action_budget,
                     "success": outcome.success,
