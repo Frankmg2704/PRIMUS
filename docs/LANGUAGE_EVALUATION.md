@@ -1,7 +1,7 @@
 # Programming language evaluation
 
 **Review date:** 2026-12-17  
-**Status:** Rust recommended for the core prototype; not yet frozen for production.
+**Status:** Rust recommended for the desktop core prototype; not yet frozen for production. Evaluation target is local desktop PC, initially Windows.
 
 ## 1. What the language must optimize for
 
@@ -11,8 +11,8 @@ The core language therefore needs to balance:
 
 1. Low and predictable runtime overhead on modest hardware.
 2. Strong data integrity and safe concurrency for long-lived memory/state.
-3. Practical compilation for desktop and future Android targets.
-4. Interoperability with C/C++ inference engines and Kotlin/Java mobile hosts.
+3. Practical compilation and packaging for desktop PC, initially Windows and optionally Linux.
+4. Interoperability with local C/C++ inference engines and desktop host/UI options.
 5. Mature storage, testing, serialization, and async/task libraries.
 6. Maintainability by a small team (initially one primary maintainer plus AI assistance).
 7. Ability to run core memory operations without loading a large model or a large ML framework.
@@ -23,10 +23,10 @@ A language that makes research easy but imposes a large runtime on every deploye
 
 | Language | Strengths for PRIMUS | Risks / costs | Best role |
 |---|---|---|---|
-| **Rust** | Native compilation; ownership-based memory safety without a tracing GC; strong control over allocations and lifetimes; Android cross-compilation targets; C FFI; UniFFI can generate Kotlin/Python/Swift bindings. | Steeper learning curve; slower early development; ML/agent experimentation ecosystem is smaller than Python's; native dependencies and Android build chain need careful setup. | **Primary runtime/core candidate.** |
-| **Python** | Fastest research iteration; broad ML, data science, evaluation, and AI ecosystem; straightforward dataset and benchmark tooling; asyncio supports structured asynchronous I/O. | Interpreter/runtime and dependency costs; packaging native AI stacks can grow quickly; Android embedding/distribution is less natural; dynamic interfaces need additional discipline. | Optional research harness, data preparation, benchmark runner, and prototype scripts—not a required deployed runtime. |
-| **Kotlin** | Excellent Android integration; familiar JVM tooling; Kotlin Multiplatform allows sharing selected business logic and targets native binaries where applicable; strong application/service ecosystem. | Android/JVM-first orientation is less neutral for a small native kernel; Kotlin/Native target/dependency matrix must be tested; runtime and deployment characteristics differ by target. | Android app/host layer and potentially shared UI/application logic. |
-| **Go** | Simple compiled deployment, strong standard library and concurrency model, good server/CLI ergonomics. | Standard Go runtime uses a garbage collector; official guidance explains the CPU-versus-memory trade-off. JNI/Android embedding and mobile library integration are less direct than Kotlin/Rust. | Viable alternative for a server/CLI-first product, but not the leading mobile-ready core. |
+| **Rust** | Native compilation; ownership-based memory safety without a tracing GC; strong control over allocations and lifetimes; native desktop binaries; C FFI; strong control over allocations and deployment. | Steeper learning curve; slower early development; ML/agent experimentation ecosystem is smaller than Python's; native dependencies and Android build chain need careful setup. | **Primary desktop runtime/core candidate.** |
+| **Python** | Fastest research iteration; broad ML, data science, evaluation, and AI ecosystem; straightforward dataset and benchmark tooling; asyncio supports structured asynchronous I/O. | Interpreter/runtime and dependency costs; packaging native AI stacks can grow quickly; packaging as a standalone desktop application requires environment/dependency management; dynamic interfaces need additional discipline. | Optional research harness, data preparation, benchmark runner, and prototype scripts—not a required deployed runtime. |
+| **Kotlin** | Excellent Android integration; familiar JVM tooling; Kotlin Multiplatform allows sharing selected business logic and targets native binaries where applicable; strong application/service ecosystem. | JVM runtime and packaging footprint may be larger than a small native core; not the strongest fit for a minimal low-overhead core. | Android app/host layer and potentially shared UI/application logic. |
+| **Go** | Simple compiled deployment, strong standard library and concurrency model, good server/CLI ergonomics. | Standard Go runtime uses a garbage collector; official guidance explains the CPU-versus-memory trade-off. runtime/GC and binary deployment characteristics need benchmarking against Rust for a low-overhead desktop core. | Viable alternative for a server/CLI-first product, but not the leading mobile-ready core. |
 | **C++** | Best-established low-level access to many inference runtimes; Android NDK and JNI are mature; broad native library ecosystem. | Manual lifetime complexity and memory-safety risk are significant for a project with persistent, mutable state; safe abstractions are possible but demand discipline. | External inference/runtime adapter where the underlying engine is already C/C++; avoid making all PRIMUS logic C++. |
 | **TypeScript / Node.js** | Strong agent/tool ecosystem; rapid cross-platform CLI and desktop development; Atomic Agent demonstrates a substantial memory/reflection/evaluation architecture in TypeScript. | Node runtime and ecosystem dependency surface are not ideal assumptions for low-resource Android deployment; package/runtime version requirements can move quickly. | Useful reference implementation language; not selected for the small portable core. |
 
@@ -38,8 +38,8 @@ Use Rust for the PRIMUS runtime core and the first production implementation, su
 
 Why:
 - The core needs explicit control over memory growth, background jobs, and data lifetimes. Rust's ownership model provides memory-safety guarantees without requiring a tracing garbage collector.
-- Rust can cross-compile to Android targets; the NDK is still required for parts of the native toolchain.
-- UniFFI can generate Kotlin and Python bindings from Rust interfaces, but it does not package or ship the native library. Callback/thread lifecycle requires care.
+- Rust produces native desktop executables and libraries, with direct C ABI integration for local inference engines.
+- Rust can expose a stable C ABI or local IPC boundary to a desktop UI/host; keep the first interface small and avoid unnecessary multi-language bindings.
 - C/C++ inference engines can remain adapters behind a narrow FFI boundary.
 - A small Rust binary can own SQLite, lexical retrieval, knowledge versioning, budgets, and scheduling without loading any LLM or embedding model.
 
@@ -61,7 +61,7 @@ PRIMUS can use Python to run experiments without requiring every deployed PRIMUS
 
 If Rust slows research excessively, compare a Python prototype and Rust core using the same tests. The decision must respond to measured development and runtime costs, not language ideology.
 
-## 5. Feasibility gate before freezing the decision
+## 5. Desktop feasibility gate before freezing the decision
 
 Build a tiny spike—not the full application—with the following checks:
 
@@ -86,7 +86,7 @@ The fallback should be selected using the same spike and acceptance tests, not b
 
 ## 6. Decision status
 
-**Recommended:** Rust core + optional Python research tooling + Kotlin Android host + native inference adapters.
+**Recommended:** Rust desktop core + optional Python research tooling + a lightweight PC host/UI + native inference adapters.
 
 **Status:** Provisional, pending feasibility spike.  
 **Related decision record:** [ADR-0001 — Core language](DECISIONS/ADR-0001-core-language.md).

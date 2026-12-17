@@ -24,7 +24,7 @@ PRIMUS must go beyond saving conversations. It should:
 
 PRIMUS must not claim human-like consciousness, feelings, or desires. "Curiosity" means a measurable computational policy for selecting worthwhile information-gathering actions.
 
-## 2. Non-negotiable principles
+## 2. Initial product target — desktop PC only\n\n**This is a binding scope decision (2026-12-17): PRIMUS v0/v1 is a local desktop-PC application.** It is intended to be launched and used from the user's PC, initially on Windows, with Linux compatibility considered where practical. It is not currently an Android app, phone assistant, or mobile-first library. Do not spend implementation effort on Android NDK, Kotlin bindings, mobile packaging, phone RAM limits, or battery optimization during the initial PC release. Keep interfaces portable where that costs little, but do not let hypothetical future platforms complicate the working PC product. Revisit Android/other platforms only after the desktop version is functional and validated.\n\nReference development machine reported by the user: Intel Core i3-12100 (4 cores / 8 threads), 16 GB RAM, Radeon R7 200-series GPU with 2 GB VRAM, Windows. Treat this as a useful initial test profile, not the only supported hardware. The first local inference path must not assume a powerful GPU; CPU inference and no-model core operation must remain possible.\n\n## 3. Non-negotiable principles
 
 1. **Local-first and private by default.** Offline operation should remain possible for core memory and learning functions.
 2. **Model-independent.** Do not bind core state or logic to a single model, vendor, prompt format, or inference runtime.
@@ -35,7 +35,7 @@ PRIMUS must not claim human-like consciousness, feelings, or desires. "Curiosity
 7. **Modular, testable, inspectable.** A component should be replaceable without migrating the entire project.
 8. **No mandatory fine-tuning.** Accumulation through external memory, procedures, retrieval, and policy adaptation is the initial learning path. Weight updates may be researched later as optional work.
 
-## 3. Current verified repository state
+## 4. Current verified repository state
 
 - Public repository: `Frankmg2704/PRIMUS`.
 - `main` contains the initial `README.md`.
@@ -44,11 +44,11 @@ PRIMUS must not claim human-like consciousness, feelings, or desires. "Curiosity
 - This branch is for research, architecture, and decision records. No production code has been started.
 - The README explicitly leaves the language, runtime, and storage decisions open pending comparative evaluation.
 
-## 4. Working technical direction (provisional, not a final implementation commitment)
+## 5. Working technical direction (provisional, not a final implementation commitment)
 
 - **Core language candidate:** Rust.
 - **Research/evaluation tooling:** Python may be used for datasets, notebooks, baselines, and analysis, but must not become a mandatory runtime dependency.
-- **Android integration:** Kotlin host/app layer may call a Rust core through generated bindings (UniFFI is a candidate).
+- **Desktop application:** first interface should be a local PC CLI or lightweight desktop host; choose the simplest reliable route after the core spike. Avoid requiring a browser/cloud service. GUI can follow after the core works.
 - **Inference:** model adapters; investigate llama.cpp for GGUF/local LLMs and ONNX Runtime for ONNX tasks. Neither inference engine is the PRIMUS core.
 - **Persistence candidate:** SQLite as the initial local store; FTS5 for lexical search; relational edge tables for knowledge relations; vector search optional and replaceable.
 - **Knowledge shape:** episodic, semantic/factual, procedural, and short-lived working memory, all with provenance and lifecycle state.
@@ -57,7 +57,7 @@ PRIMUS must not claim human-like consciousness, feelings, or desires. "Curiosity
 
 See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/ADR-0001-core-language.md`.
 
-## 5. Current checklist
+## 6. Current checklist
 
 ### Foundation and research
 - [x] Verify GitHub read/write access by creating and reading back README.
@@ -89,25 +89,25 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 - [ ] Prove curiosity obeys time/compute/action budgets and terminates.
 - [ ] Measure CPU, resident memory, storage growth, startup, and task latency on reference hardware.
 
-## 6. Research conclusions so far
+## 7. Research conclusions so far
 
 1. Several current open-source projects demonstrate useful pieces of persistent memory, but their claims do not by themselves demonstrate general learning.
 2. SQLite with lexical search is a strong simple baseline. Embeddings and graph expansion should be optional additions justified by measured retrieval gains.
 3. Memory must retain provenance, timestamps, version history, and epistemic status; a flat text blob is not enough for contradiction handling or reliable learning.
 4. Sleep-time or idle consolidation is promising, but PRIMUS must implement it as a bounded, resumable job, not an always-running loop.
 5. LongMemEval and LoCoMo can test long-term conversational memory; LongMemEval-V2 adds environment/workflow experience questions. These benchmarks are useful but do not replace PRIMUS-specific tests for skill transfer, curiosity, and safe action.
-6. Rust is the provisional choice for the runtime core because of memory-safety without a tracing garbage collector, Android target availability, and generated Kotlin/Python bindings. The key risk is the steeper development curve and smaller AI research ecosystem compared with Python.
+6. Rust is the provisional runtime-core choice because it provides native desktop binaries, memory safety without a tracing garbage collector, predictable resource control, and straightforward native integration. This recommendation must be judged against desktop PC needs—not Android. Its key risk remains the steeper development curve and smaller AI research ecosystem compared with Python.
 
-## 7. Open questions to resolve
+## 8. Open questions to resolve
 
 - Is PRIMUS primarily a persistent personal learner, a general agent runtime, or a reusable learning layer embedded in other agents? The first prototype should target a narrow use case without blocking broader reuse.
 - Which learning operations can be deterministic and model-free, and where is an LLM genuinely necessary?
 - How should source reliability be represented without pretending to have a universal truth score?
 - What minimal graph relations are needed before a dedicated graph database becomes justified?
 - How can procedures be tested in a simulator or safe sandbox before they are promoted?
-- What memory/CPU/storage envelope is realistic on low-end Android and desktop devices?
+- What memory/CPU/storage envelope is realistic on the initial desktop PC reference profile?
 - Which small embedding model, if any, provides enough benefit to justify its download and resident memory?
 
-## 8. Next concrete action
+## 9. Next concrete action
 
 Implement an isolated feasibility spike: Rust host release CLI + SQLite migration + FTS5 verification + deterministic CRUD/query test. Attempt Android cross-compilation and Kotlin/UniFFI only after host checks pass. Record actual output and measurements before starting the production learning engine.

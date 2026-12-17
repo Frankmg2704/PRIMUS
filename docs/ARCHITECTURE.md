@@ -3,13 +3,13 @@
 **Status:** Research design, not implementation contract.  
 **Last reviewed:** 2026-12-17
 
-## 1. Architectural objective
+## 1. Initial deployment target\n\nPRIMUS v0/v1 is a **local desktop-PC application**, initially targeting Windows. Linux support is desirable where it does not complicate the first release. The application is launched and used on the PC; no phone or Android app is part of the current scope. Do not introduce Android NDK, Kotlin/UniFFI, mobile packaging, or battery-specific engineering into the first implementation. Keep core interfaces portable where inexpensive so future reuse remains possible, but prioritize a complete, reliable PC application.\n\nInitial reference hardware reported by the user: Intel Core i3-12100, 16 GB RAM, Radeon R7 200-series 2 GB VRAM. CPU-only operation must be supported; PRIMUS core functions must work without loading a model.\n\n## 2. Architectural objective
 
 Keep the learning system independent of any one language model, inference engine, user interface, or host agent. PRIMUS owns durable knowledge, evidence, learning policy, curiosity scheduling, evaluation, and safety boundaries. Models are replaceable reasoning/generation services.
 
 The initial architecture should be a modular monolith with explicit interfaces, not microservices. One process and one local database are easier to ship, inspect, test, back up, and run offline.
 
-## 2. High-level layers
+## 3. High-level layers
 
 ```text
  User / Host App / External Agent
@@ -37,7 +37,7 @@ The initial architecture should be a modular monolith with explicit interfaces, 
 
 The diagram is conceptual. The adapter can be called by more than one engine, but no engine may assume that a particular model exists.
 
-## 3. Proposed modules
+## 4. Proposed modules
 
 ### 3.1 Core coordinator
 Owns the bounded state machine and dispatches work. It does not contain business rules for every subsystem. Every job receives a deadline, cancellation token, resource budget, and audit context.
@@ -124,7 +124,7 @@ Candidate adapters to investigate:
 ### 3.8 Safety and tool gateway
 All tool or environment access passes a common policy gate. Separate permission classes for read, propose, write, execute, network, and irreversible actions. Record the request, policy decision, resource use, and outcome. Deny by default when the permission or budget is unclear.
 
-## 4. Main task cycle
+## 5. Main task cycle
 
 ```text
 IDLE
@@ -143,7 +143,7 @@ IDLE
 
 Not every user request needs every stage. A simple factual retrieval should not trigger web research, model inference, reflection, or a background learning cycle unnecessarily.
 
-## 5. Storage direction
+## 6. Storage direction
 
 Initial candidate: one SQLite database, with migrations and explicit schema version. Suggested logical tables (names provisional):
 
@@ -169,7 +169,7 @@ Start with:
 
 The database must remain useful without any embedding model. Indexes should be rebuildable where possible.
 
-## 6. Learning proof and acceptance tests
+## 7. Learning proof and acceptance tests
 
 The first evaluation suite must measure at least:
 
@@ -186,9 +186,9 @@ The first evaluation suite must measure at least:
 
 LongMemEval and LoCoMo can be external conversational-memory baselines. LongMemEval-V2 can inform environment/workflow memory tests. None alone demonstrates general autonomous learning.
 
-## 7. Resource and autonomy policy
+## 8. Resource and autonomy policy
 
-Do not freeze numeric budgets based on guesses. Establish reference profiles, then benchmark them. Initial principle:
+Do not freeze numeric budgets based on guesses. Establish desktop PC reference profiles, then benchmark them. Initial principle:
 - no loaded model for a pure memory read;
 - lazy-load optional embedding/model runtimes;
 - no perpetual polling loop;
@@ -198,18 +198,18 @@ Do not freeze numeric budgets based on guesses. Establish reference profiles, th
 - expose a clear pause/stop control;
 - record resource use and explain why a job ran.
 
-## 8. Open design gates
+## 9. Open design gates
 
 - Choose a narrow first environment/task for genuine skill learning.
 - Finalize epistemic status semantics and how evidence confidence is represented.
 - Decide whether SQLite is canonical source-of-truth or whether a human-readable Markdown layer is canonical.
 - Specify model adapter error, timeout, cancellation, and structured-output contracts.
 - Specify tool permission policy and audit schema.
-- Determine Android packaging/binding shape from a feasibility spike.
+- Determine the simplest reliable Windows desktop host and packaging approach.
 - Select test datasets and create a holdout set that is never used to tune the curiosity score.
 
 
-## 9. Research-driven constraints
+## 10. Research-driven constraints
 - Raw episodes are evidence, not automatically reusable instruction.
 - Candidate procedures include activation conditions, preconditions, scope, failure modes, parent episodes, and validation results.
 - Explicit procedure memory is compared with a same-policy bounded recent-context baseline.

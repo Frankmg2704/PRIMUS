@@ -4,7 +4,7 @@
 
 *Persistent memory · Curiosity · Self-improvement*
 
-PRIMUS is an open-source research and development project exploring a lightweight, local-first AI architecture designed to accumulate and use knowledge over time.
+PRIMUS is an open-source research and development project exploring a lightweight, local-first AI architecture designed to accumulate and use knowledge over time.\n\n**Initial target: desktop PC (Windows/Linux).** The first usable PRIMUS application will run locally on a PC. Android and mobile integration are explicitly out of scope for the initial product; portability may be explored later.
 
 ## Vision
 

@@ -1,6 +1,6 @@
 # PRIMUS roadmap
 
-**Updated:** 2026-12-17  
+**Updated:** 2026-12-17\n\n**Initial product target:** local desktop PC application (Windows first; Linux where practical). Android/mobile is explicitly deferred until after a functional PC release.  
 **Rule:** A phase advances only when its exit criteria have evidence in the repository. Dates are not commitments; quality gates matter more than calendar estimates.
 
 ## Phase 0 — Research and foundations
@@ -22,7 +22,7 @@
 ## Phase 1 — Feasibility spike
 **Status:** Not started
 
-- [ ] Rust host CLI builds in release mode.
+- [ ] Rust desktop CLI builds in release mode on Windows.
 - [ ] SQLite create/open/migrate/query works without loading any model.
 - [ ] FTS5 exact/lexical retrieval works on representative Spanish/English data.
 - [ ] Android target builds with NDK.
@@ -78,7 +78,7 @@
 - [ ] Local inference adapter(s), selected by actual target.
 - [ ] Optional embedding adapter with no mandatory download.
 - [ ] CLI/debug interface.
-- [ ] Kotlin Android integration if device profile and feasibility justify it.
+- [ ] Consider Android or other platform reuse only after desktop release.
 - [ ] Document model, storage, and memory requirements for users.
 
 **Exit criteria:** at least two model backends can be substituted without migrating core memory or changing the learning domain model.
