@@ -443,10 +443,16 @@ $jsonlWithDbExitCode = $LASTEXITCODE
 if ($jsonlWithDbExitCode -eq 0 -or (Test-Path -LiteralPath $jsonlWithDbPath)) {
     throw "PRIMUS unexpectedly accepted --db with import-jsonl."
 }
+Invoke-PrimusCommand -Label "rebuild-fts-index" -Arguments (
+    $dbArguments + @("rebuild-fts")
+) | Out-Null
 $doctorResult = Invoke-PrimusCommand -Label "doctor" -Arguments ($dbArguments + @("doctor"))
 $doctorText = $doctorResult.Output -join [Environment]::NewLine
 if ($doctorText -notmatch "sqlite_integrity=ok") {
     throw "SQLite integrity check did not report ok. Output: $doctorText"
+}
+if ($doctorText -notmatch "fts5_integrity=ok") {
+    throw "FTS5 integrity check did not report ok. Output: $doctorText"
 }
 if ($doctorText -notmatch "schema_version=2") {
     throw "Schema v2 was not active. Output: $doctorText"
@@ -533,6 +539,7 @@ $report = [ordered]@{
         JsonlTamperRejected = $true
         JsonlExistingDestinationPreserved = $true
         JsonlImportRejectsGlobalDbOption = $true
+        Fts5RebuildAndIntegrityVerified = $true
         JsonlExportSizeBytes = (Get-Item -LiteralPath $jsonlExportPath).Length
         JsonlImportedDatabaseSizeBytes = (Get-Item -LiteralPath $jsonlImportPath).Length
         SqliteIntegrity = "ok"
