@@ -1,6 +1,6 @@
 # ADR-0009: Deterministic model-free procedure-transfer evaluation
 
-- **Status:** Proposed evaluation contract; no learning or transfer result has been established.
+- **Status:** Implemented as a deterministic CI smoke harness; broader multi-seed pilot and any substantive learning claim remain pending.
 - **Date:** 2026-12-17
 - **Related:** `docs/EVALUATION_PLAN.md`, `docs/LEARNING_AND_CURIOSITY.md`, ADR-0006.
 
@@ -37,17 +37,17 @@ The initial executor recognizes only the fixed action vocabulary. It never execu
 All conditions use identical task instances, executor, action budget, and resource limits:
 
 - **B0 — no memory:** solve from the current task only.
-- **B1 — bounded recent context:** retain only recent successful/failed episodes.
-- **B2 — raw episode retrieval:** retrieve prior episodes but do not abstract a reusable procedure.
-- **B3 — abstract procedure:** reuse a learned typed action sequence without applicability/negative-condition filtering.
-- **B4 — selective procedure:** reuse only when activation, preconditions, scope, evidence, and negative conditions match; otherwise abstain or use the declared safe baseline.
+- **B1 — bounded recent context:** use the latest family episode from a four-episode interleaved window (two per family), without variant filtering.
+- **B2 — raw episode retrieval:** use the FTS5-retrieved raw episode for the requested family, without exact variant filtering. The episode's task-specific reference remains bound to the original task and should fail the new task's scope validation.
+- **B3 — abstract procedure:** retrieve the family procedure and apply it without checking its variant/applicability conditions.
+- **B4 — selective procedure:** check the family procedure's activation and scope conditions; if they do not match, abstain from that procedure and use the declared generic fallback.
 
 Use isolated database files per condition. Restart each condition between training and evaluation to prove persistence is real and to prevent in-process state leakage. The held-out task set is never used to tune retrieval or applicability rules.
 
 ### Pilot protocol
 
 - Begin with a small smoke set to validate simulator transitions and result accounting.
-- Then run the development pilot specified in `docs/EVALUATION_PLAN.md`: 40 training and 40 held-out tasks across the two families and multiple declared seeds.
+- Then run the development pilot specified in `docs/EVALUATION_PLAN.md`: 40 training and 40 held-out tasks overall (20 per family), repeated over multiple declared seeds.
 - Surface values and identifiers must differ between train and holdout. Holdout also changes at least one dependency or validation requirement.
 - Persist the exact manifest, task seeds, condition, software commit, memory snapshot/export digest, and resource limits for every run.
 - Keep raw task outcomes, failed actions, abstentions, retrieval decisions, and procedure versions. Do not exclude failures without documenting the reason.
@@ -69,6 +69,11 @@ Do not claim procedure learning until:
 6. time, action, memory, and storage budgets are respected.
 
 This is evidence of transfer in the declared simulator only, not proof of general intelligence or broad autonomous learning.
+
+
+## Implementation and smoke validation
+
+The deterministic typed simulator is implemented in `experiments/primus-lab001/runner.py`, with unit tests in `test_runner.py`. Windows CI run `50107914680` passed Rust formatting/tests/Clippy/release, the CLI hardware smoke, 14 Python simulator tests, the PRIMUS-backed five-condition pilot, and artifact uploads. The seed-4201 smoke pilot scored B0 6/12, B1 0/12, B2 0/12, B3 6/12, and B4 8/12; B4 showed zero negative transfer and 100% applicability/abstention precision and recall on this 12-task split. This is a harness validation result only, not a general learning claim. See `docs/LAB_001_RUNBOOK.md` for exact conditions and interpretation boundaries.
 
 ## Consequences
 
