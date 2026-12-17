@@ -9,6 +9,7 @@ use primus::{add_record, search_answerable_records, search_records};
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{self, BufRead, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -151,12 +152,9 @@ fn start_server(
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr));
 
-    let child = command.spawn().with_context(|| {
-        format!(
-            "starting llama.cpp CPU runtime {}",
-            server_path.display()
-        )
-    })?;
+    let child = command
+        .spawn()
+        .with_context(|| format!("starting llama.cpp CPU runtime {}", server_path.display()))?;
     let mut managed = ManagedServer {
         child,
         log_path,
@@ -263,8 +261,7 @@ fn parse_http_response(response: &[u8]) -> Result<(u16, Vec<u8>)> {
     let raw_body = &response[body_start..];
 
     let is_chunked = header_text.lines().any(|line| {
-        line.to_ascii_lowercase()
-            .starts_with("transfer-encoding:")
+        line.to_ascii_lowercase().starts_with("transfer-encoding:")
             && line.to_ascii_lowercase().contains("chunked")
     });
     if is_chunked {
@@ -301,8 +298,7 @@ fn decode_chunked(mut input: &[u8]) -> Result<Vec<u8>> {
             .next()
             .unwrap_or_default()
             .trim();
-        let size = usize::from_str_radix(size_text, 16)
-            .context("invalid HTTP chunk length")?;
+        let size = usize::from_str_radix(size_text, 16).context("invalid HTTP chunk length")?;
         input = &input[line_end + 2..];
         if size == 0 {
             break;
@@ -321,12 +317,7 @@ fn extract_assistant_content(response: &[u8]) -> Result<String> {
         serde_json::from_slice(response).context("parsing llama.cpp chat-completion JSON")?;
     let content = value
         .pointer("/choices/0/message/content")
-        .ok_or_else(|| {
-            anyhow!(
-                "llama.cpp returned no assistant message: {}",
-                value
-            )
-        })?;
+        .ok_or_else(|| anyhow!("llama.cpp returned no assistant message: {}", value))?;
 
     if let Some(text) = content.as_str() {
         return Ok(text.trim().to_owned());
@@ -346,13 +337,22 @@ fn extract_assistant_content(response: &[u8]) -> Result<String> {
     ))
 }
 
-fn retrieval_query(input: &str) -> String {
+fn retrieval_terms(input: &str) -> Vec<String> {
+    const STOP_WORDS: &[&str] = &[
+        "que", "qué", "como", "cómo", "cuando", "cuándo", "donde", "dónde",
+        "debo", "puedo", "quiero", "para", "por", "con", "sin", "una", "uno",
+        "unos", "unas", "los", "las", "del", "desde", "sobre", "entre", "esto",
+        "esta", "este", "eso", "esa", "ese", "mis", "sus", "tus", "nos",
+        "the", "and", "for", "with", "from", "what", "when", "where", "which",
+        "how", "can", "could", "would", "should", "your", "you", "my",
+    ];
     input
         .split(|character: char| !character.is_alphanumeric())
         .filter(|term| term.chars().count() >= 3)
-        .take(6)
-        .collect::<Vec<_>>()
-        .join(" ")
+        .filter(|term| !STOP_WORDS.contains(&term.to_ascii_lowercase().as_str()))
+        .take(5)
+        .map(str::to_owned)
+        .collect()
 }
 
 fn make_system_prompt() -> ChatMessage {
@@ -369,12 +369,30 @@ fn make_system_prompt() -> ChatMessage {
 }
 
 fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMessage>> {
-    let query = retrieval_query(input);
-    if query.is_empty() {
+    let terms = retrieval_terms(input);
+    if terms.is_empty() {
         return Ok(Vec::new());
     }
 
-    let trusted = search_answerable_records(conn, &query, 4)?;
+    // Query one meaningful term at a time and merge by ID. The core FTS query
+    // intentionally uses AND semantics; per-term retrieval avoids losing a
+    // relevant fact just because the user phrased the question differently.
+    let mut trusted = Vec::new();
+    let mut trusted_ids = HashSet::new();
+    for term in &terms {
+        for record in search_answerable_records(conn, term, 4)? {
+            if trusted_ids.insert(record.id.clone()) {
+                trusted.push(record);
+            }
+            if trusted.len() == 4 {
+                break;
+            }
+        }
+        if trusted.len() == 4 {
+            break;
+        }
+    }
+
     let mut messages = Vec::new();
     if !trusted.is_empty() {
         let mut context = String::from(
@@ -392,11 +410,24 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
         messages.push(ChatMessage::new("system", context));
     }
 
-    let episodes = search_records(conn, &query, 8)?
-        .into_iter()
-        .filter(|record| record.kind == "episode" && record.source == CHAT_SOURCE)
-        .take(2)
-        .collect::<Vec<_>>();
+    let mut episodes = Vec::new();
+    let mut episode_ids = HashSet::new();
+    for term in &terms {
+        for record in search_records(conn, term, 8)? {
+            if record.kind == "episode"
+                && record.source == CHAT_SOURCE
+                && episode_ids.insert(record.id.clone())
+            {
+                episodes.push(record);
+            }
+            if episodes.len() == 2 {
+                break;
+            }
+        }
+        if episodes.len() == 2 {
+            break;
+        }
+    }
     if !episodes.is_empty() {
         let mut context = String::from(
             "Episodios anteriores relacionados. Son transcripciones no verificadas; úsalas solo para continuidad conversacional, nunca como prueba de hechos:\n",
@@ -419,14 +450,7 @@ fn persist_chat_turn(conn: &Connection, input: &str, answer: &str) {
         input.trim(),
         answer.trim()
     );
-    if let Err(error) = add_record(
-        conn,
-        "episode",
-        &episode,
-        "provisional",
-        CHAT_SOURCE,
-        None,
-    ) {
+    if let Err(error) = add_record(conn, "episode", &episode, "provisional", CHAT_SOURCE, None) {
         eprintln!("Aviso: no se pudo guardar este episodio en la memoria: {error:#}");
     }
 }
@@ -445,13 +469,7 @@ fn call_chat(
         stream: false,
     };
     let body = serde_json::to_vec(&request)?;
-    let (status, response) = http_request(
-        address,
-        "POST",
-        "/v1/chat/completions",
-        &body,
-        timeout,
-    )?;
+    let (status, response) = http_request(address, "POST", "/v1/chat/completions", &body, timeout)?;
     if !(200..300).contains(&status) {
         let message = String::from_utf8_lossy(&response);
         return Err(anyhow!(
@@ -472,13 +490,17 @@ pub fn run_chat(
     timeout_secs: u64,
 ) -> Result<()> {
     if !(1..=4).contains(&threads) {
-        return Err(anyhow!("--threads must be between 1 and 4 for this test profile"));
+        return Err(anyhow!(
+            "--threads must be between 1 and 4 for this test profile"
+        ));
     }
     if !(512..=8_192).contains(&context) {
         return Err(anyhow!("--context must be between 512 and 8192 tokens"));
     }
     if !(16..=512).contains(&max_tokens) || max_tokens >= context {
-        return Err(anyhow!("--max-tokens must be 16..512 and smaller than --context"));
+        return Err(anyhow!(
+            "--max-tokens must be 16..512 and smaller than --context"
+        ));
     }
     if !(30..=600).contains(&timeout_secs) {
         return Err(anyhow!("--timeout-secs must be between 30 and 600"));
@@ -593,10 +615,10 @@ mod tests {
     }
 
     #[test]
-    fn retrieval_query_uses_a_bounded_set_of_terms() {
+    fn retrieval_terms_drop_question_words_and_keep_searchable_terms() {
         assert_eq!(
-            retrieval_query("¿Qué idioma debo usar para responderme en español?"),
-            "Qué idioma debo usar para responderme"
+            retrieval_terms("¿Qué idioma debo usar para responderme en español?"),
+            vec!["idioma", "usar", "responderme", "español"]
         );
     }
 }
