@@ -16,8 +16,6 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\PRIMUS.exe
-[Dirs]
-Name: "{localappdata}\PRIMUS\models"
 [Files]
 Source: "..\dist\desktop\PRIMUS.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\bundle\primus.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -29,4 +27,4 @@ Name: "{autodesktop}\PRIMUS"; Filename: "{app}\PRIMUS.exe"; Tasks: desktopicon
 [Tasks]
 Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
 [Run]
-Filename: "{app}\PRIMUS.exe"; Description: "Iniciar PRIMUS"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\PRIMUS.exe"; Description: "Iniciar PRIMUS"; Flags: postinstall nowait skipifsilent runasoriginaluser
