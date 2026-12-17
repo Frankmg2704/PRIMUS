@@ -1737,6 +1737,9 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
     let mut audit_ids = HashSet::new();
     let mut link_keys = HashSet::new();
     let mut supersedes = HashMap::<String, Option<String>>::new();
+    let mut lifecycle_by_knowledge = HashMap::<String, String>::new();
+    let mut curated_support_families = HashMap::<String, HashSet<String>>::new();
+    let mut curated_contradictions = HashSet::<String>::new();
 
     loop {
         raw_line.clear();
@@ -1833,6 +1836,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                     return Err(anyhow!("duplicate JSONL knowledge ID"));
                 }
                 supersedes.insert(record.id.clone(), record.supersedes_id.clone());
+                lifecycle_by_knowledge.insert(record.id.clone(), record.lifecycle_state.clone());
                 actual_counts.knowledge += 1;
                 knowledge.push(record);
             }
@@ -1949,6 +1953,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         ));
     }
 
+    let mut superseded_ids = HashSet::new();
     for (knowledge_id, previous_id) in &supersedes {
         if let Some(previous_id) = previous_id {
             if previous_id == knowledge_id || !knowledge_ids.contains(previous_id) {
@@ -1956,6 +1961,19 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                     "JSONL supersession link references an invalid knowledge ID"
                 ));
             }
+            superseded_ids.insert(previous_id.clone());
+            if lifecycle_by_knowledge.get(previous_id).map(String::as_str) != Some("superseded") {
+                return Err(anyhow!(
+                    "JSONL predecessor lifecycle must be superseded when a successor references it"
+                ));
+            }
+        }
+    }
+    for (knowledge_id, lifecycle) in &lifecycle_by_knowledge {
+        if lifecycle == "superseded" && !superseded_ids.contains(knowledge_id) {
+            return Err(anyhow!(
+                "JSONL superseded knowledge must have at least one successor"
+            ));
         }
     }
 
@@ -1972,12 +1990,60 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         }
     }
 
+    let evidence_by_id: HashMap<&str, &JsonlEvidence> = evidence
+        .iter()
+        .map(|item| (item.id.as_str(), item))
+        .collect();
+
     for link in &links {
         if !knowledge_ids.contains(&link.knowledge_id) || !evidence_ids.contains(&link.evidence_id)
         {
             return Err(anyhow!(
                 "JSONL evidence link references a missing claim or evidence record"
             ));
+        }
+        let source = evidence_by_id
+            .get(link.evidence_id.as_str())
+            .ok_or_else(|| anyhow!("JSONL evidence link references missing evidence"))?;
+        if source.trust_zone == "curated" {
+            match link.relation.as_str() {
+                "supports" => {
+                    curated_support_families
+                        .entry(link.knowledge_id.clone())
+                        .or_default()
+                        .insert(source.source_family.clone());
+                }
+                "contradicts" => {
+                    curated_contradictions.insert(link.knowledge_id.clone());
+                }
+                _ => {}
+            }
+        }
+    }
+
+    for record in &knowledge {
+        let support_families = curated_support_families
+            .get(&record.id)
+            .map(HashSet::len)
+            .unwrap_or(0);
+        let has_contradiction = curated_contradictions.contains(&record.id);
+        match record.support_state.as_str() {
+            "supported" if support_families == 0 || has_contradiction => {
+                return Err(anyhow!(
+                    "JSONL supported claim lacks curated support or contains curated contradiction"
+                ));
+            }
+            "corroborated" if support_families < 2 || has_contradiction => {
+                return Err(anyhow!(
+                    "JSONL corroborated claim requires two independent curated supporting families"
+                ));
+            }
+            "refuted" if !has_contradiction => {
+                return Err(anyhow!(
+                    "JSONL refuted claim requires curated contradictory evidence"
+                ));
+            }
+            _ => {}
         }
     }
 
@@ -2093,7 +2159,7 @@ pub fn import_jsonl_database(
                     "INSERT INTO knowledge(
                         rowid, id, kind, text, status, source, created_at,
                         supersedes_id, legacy_status, support_state, lifecycle_state
-                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9, ?10)",
                     params![
                         record.rowid,
                         record.id,
@@ -2102,12 +2168,19 @@ pub fn import_jsonl_database(
                         record.status,
                         record.source,
                         record.created_at,
-                        record.supersedes_id,
                         record.legacy_status,
                         record.support_state,
                         record.lifecycle_state
                     ],
                 )?;
+            }
+            for record in &validated.knowledge {
+                if let Some(previous_id) = &record.supersedes_id {
+                    tx.execute(
+                        "UPDATE knowledge SET supersedes_id = ?1 WHERE id = ?2",
+                        params![previous_id, record.id],
+                    )?;
+                }
             }
 
             for record in &validated.evidence {
