@@ -37,7 +37,7 @@
 **Exit criteria:** Rust recommendation either confirmed or replaced by a documented ADR backed by Windows desktop measurements.
 
 ## Phase 2 — Memory foundation
-**Status:** Schema-v2 and WAL-safe online backup are validated on Windows CI; restore-to-new-path is implemented and awaiting its CI gate; JSONL export/import remain planned.
+**Status:** Schema-v2, WAL-safe online backup, and restore-to-new-path are validated on Windows CI; portable JSONL export/import remain planned.
 
 - [x] Implement schema v2 migration with conservative v1 state mapping and rollback tests.
 - [x] Add first-class evidence records and claim/evidence relations.
@@ -46,8 +46,8 @@
 - [x] FTS5 administrative retrieval and separate evidence-gated answer retrieval with bounded result count.
 - [x] Contradiction, explicit refutation, and supersession workflow.
 - [x] Pass Windows CI for WAL-safe online backup, snapshot consistency, integrity checks, and overwrite refusal.
-- [ ] Pass Windows CI for validated restore into a new staging path, including history preservation and overwrite refusal.
-- [ ] Add versioned JSONL export/import preserving provenance, lifecycle, supersession, and audit history.
+- [x] Pass Windows CI for validated restore into a new staging path, including history preservation and overwrite refusal.
+- [ ] Implement versioned JSONL export/import from [ADR-0008](DECISIONS/ADR-0008-portable-jsonl.md), preserving provenance, lifecycle, supersession, and audit history.
 - [ ] Add full integrity/FTS rebuild checks, audit export, and deterministic model-free learning test adapter.
 - [ ] Add property-based and adversarial memory-poisoning tests.
 
