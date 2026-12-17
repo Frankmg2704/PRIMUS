@@ -78,8 +78,8 @@ jobs:
           foreach ($file in @($gui, $core, $server)) {
             if (!(Test-Path $file)) { throw "Installed payload is missing: $file" }
           }
-          & $gui --smoke-test
-          if ($LASTEXITCODE -ne 0) { throw "Installed GUI smoke test failed with exit code $LASTEXITCODE." }
+          $smoke = Start-Process -FilePath $gui -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($smoke.ExitCode -ne 0) { throw "Installed GUI smoke test failed with exit code $($smoke.ExitCode)." }
           $uninstaller = Get-ChildItem -LiteralPath $installDir -Filter "unins*.exe" -File | Select-Object -First 1
           if ($null -eq $uninstaller) { throw "Uninstaller executable was not created." }
           & $uninstaller.FullName "/VERYSILENT" "/SUPPRESSMSGBOXES" "/NORESTART" "/SP-"
