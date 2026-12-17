@@ -3,7 +3,8 @@ use clap::{Parser, Subcommand};
 use primus::{
     add_evidence, add_record, backup_database, export_jsonl_database, get_record,
     import_jsonl_database, integrity_check, link_evidence, list_evidence_for_claim, open_database,
-    restore_database, review_evidence, schema_version, search_answerable_records, search_records,
+    rebuild_fts_index, restore_database, review_evidence, schema_version, search_answerable_records,
+    search_records, verify_fts_index,
     set_claim_refuted, ClaimSupport, EvidenceInput, EvidenceOrigin, EvidenceRelation,
     EvidenceTrustZone,
 };
@@ -109,6 +110,8 @@ enum Command {
         #[arg(long)]
         reason: String,
     },
+    /// Rebuild the derived FTS5 index without modifying canonical memory.
+    RebuildFts,
     Doctor,
 }
 
@@ -387,7 +390,12 @@ fn main() -> Result<()> {
             set_claim_refuted(&conn, &knowledge_id, &reason)?;
             println!("Claim {knowledge_id} was marked refuted; its history is preserved.");
         }
+        Command::RebuildFts => {
+            rebuild_fts_index(&conn)?;
+            println!("FTS5 index rebuilt and verified; canonical knowledge was not modified.");
+        }
         Command::Doctor => {
+            verify_fts_index(&conn)?;
             let total_records: i64 =
                 conn.query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))?;
             let active_records: i64 = conn.query_row(
@@ -408,6 +416,7 @@ fn main() -> Result<()> {
             println!("schema_version={}", schema_version(&conn)?);
             println!("sqlite_integrity={}", integrity_check(&conn)?);
             println!("fts5=available");
+            println!("fts5_integrity=ok");
             println!("knowledge_records={total_records}");
             println!("active_records={active_records}");
             println!("answerable_records={answerable_records}");
