@@ -1,8 +1,7 @@
 use anyhow::{anyhow, Context, Result};
 use rusqlite::{backup::Backup, params, Connection, OptionalExtension};
 use std::fs;
-use std::path::PathBuf;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 
@@ -948,7 +947,9 @@ pub fn backup_database(conn: &Connection, destination: impl AsRef<Path>) -> Resu
     let same_file = canonical_source == canonical_destination;
 
     if same_file {
-        return Err(anyhow!("backup destination must differ from the source database"));
+        return Err(anyhow!(
+            "backup destination must differ from the source database"
+        ));
     }
 
     let mut destination_connection = Connection::open(&canonical_destination)
@@ -1013,28 +1014,24 @@ pub fn backup_database(conn: &Connection, destination: impl AsRef<Path>) -> Resu
         return Err(error);
     }
 
-    if let Err(error) = fs::File::open(&canonical_destination).and_then(|file| file.sync_all()) {
+    if let Err(error) =
+        fs::File::open(&canonical_destination).and_then(|file| file.sync_all())
+    {
         let _ = fs::remove_file(&canonical_destination);
-        return Err(error).with_context(|| {
-            format!("flushing backup file {}", canonical_destination.display())
-        });
+        return Err(error)
+            .with_context(|| format!("flushing backup file {}", canonical_destination.display()));
     }
 
     Ok(canonical_destination)
 }
 
 fn database_content_counts(conn: &Connection) -> Result<(i64, i64, i64, i64)> {
-    let knowledge: i64 =
-        conn.query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))?;
-    let evidence: i64 =
-        conn.query_row("SELECT COUNT(*) FROM evidence", [], |row| row.get(0))?;
-    let links: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM knowledge_evidence",
-        [],
-        |row| row.get(0),
-    )?;
-    let audit: i64 =
-        conn.query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))?;
+    let knowledge: i64 = conn.query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))?;
+    let evidence: i64 = conn.query_row("SELECT COUNT(*) FROM evidence", [], |row| row.get(0))?;
+    let links: i64 = conn.query_row("SELECT COUNT(*) FROM knowledge_evidence", [], |row| {
+        row.get(0)
+    })?;
+    let audit: i64 = conn.query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))?;
     Ok((knowledge, evidence, links, audit))
 }
 
@@ -1815,13 +1812,7 @@ mod tests {
             },
         )
         .unwrap();
-        link_evidence(
-            &source,
-            &claim.id,
-            &evidence.id,
-            EvidenceRelation::Supports,
-        )
-        .unwrap();
+        link_evidence(&source, &claim.id, &evidence.id, EvidenceRelation::Supports).unwrap();
         review_evidence(
             &source,
             &evidence.id,
@@ -1861,11 +1852,9 @@ mod tests {
         assert_eq!(linked[0].evidence.trust_zone, EvidenceTrustZone::Curated);
 
         let foreign_key_violations: i64 = restored
-            .query_row(
-                "SELECT COUNT(*) FROM pragma_foreign_key_check",
-                [],
-                |row| row.get(0),
-            )
+            .query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |row| {
+                row.get(0)
+            })
             .unwrap();
         assert_eq!(foreign_key_violations, 0);
     }
