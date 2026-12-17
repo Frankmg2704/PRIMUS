@@ -4,7 +4,8 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-17  
-**Current work branch:** `prototype/desktop-core`  
+**Current work branch:** `research/lab001-v04-design` (design only)  
+**Implementation branch:** `prototype/desktop-core` (LAB-001 v0.3 validated in Windows CI)  
 **Main branch:** `main` (keep stable)
 
 > This file is the project's durable working memory. Read it at the start of every new work session. Update it before ending a meaningful task. Conversation history is not the source of truth.
@@ -152,3 +153,14 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 ## 9. Next concrete action
 
 The memory foundation and the first three-seed LAB-001 evaluation are green in Windows CI. The full pilot demonstrates a narrow gain for a hand-specified selective procedure in the synthetic recovery family (40/60 vs 20/60 for B0) and no order-flow gain; raw episodes and unguarded procedures expose negative-transfer risks. The next technical gate is LAB-001 v0.4: broaden task structures, variable parameter slots, multi-branch dependencies, stale/contradictory procedure versions, and applicability tests that are not simple equality checks; require an explicit learned/proposed update path rather than only hand-coded abstraction. Preserve fixed baselines and multi-seed paired scoring. Separately, when the user can run a short local session, collect CPU/RAM/startup/query/storage measurements on H81M-CT / i3-4170 using `scripts/validate-windows.ps1`. Keep Qwen, embeddings, autonomous curiosity, GUI, Android, and GPU inference gated until those resource measurements and broader transfer tests are reviewed.
+
+
+## 10. 2026-12-17 — LAB-001 v0.4 design checkpoint
+
+- Created branch `research/lab001-v04-design` from the validated `prototype/desktop-core` line.
+- Added `docs/LAB_001_V04_DESIGN.md`. This is a proposed design brief only; no v0.4 simulator or runtime behavior is implemented.
+- Code inspection identified the v0.3 limitations: two fixed task families, linear exact action sequences, one hard-coded task-reference slot, exact-equality applicability, direct promotion from oracle examples, and no stale/contradictory procedure-version trial.
+- The v0.4 proposal requires typed dependency graphs, multiple learned parameter slots, a generic conservative applicability learner, separate candidate/validation/promotion stages, and stale/contradiction/supersession tests against the real Rust memory CLI.
+- No code, database schema, or runtime dependency was changed in this research checkpoint. The existing Windows executable remains the v0.3 model-free memory prototype.
+- Reference-PC validation remains open: run `scripts/validate-windows.ps1` on the H81M-CT / i3-4170 and record CPU, memory, startup, query latency, database growth, and integrity output. Do not substitute GitHub-hosted runner measurements.
+- **Next action:** review the open v0.4 design decisions; then implement the simulator-only slice on a dedicated implementation branch. Keep Qwen/llama.cpp gated until reference-PC resource measurements and stronger model-free transfer tests are available.
