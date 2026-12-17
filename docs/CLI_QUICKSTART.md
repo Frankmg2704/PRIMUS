@@ -1,83 +1,138 @@
 # PRIMUS desktop CLI — quickstart
 
 **Build:** Windows x86-64  
-**Branch:** `prototype/desktop-core`  
-**Status:** early feasibility prototype; not yet an autonomous AI assistant.
+**Branch:** \`prototype/desktop-core\`  
+**Status:** model-free desktop memory prototype; not yet an autonomous AI assistant.  
+**Schema:** v2
 
 ## 1. Run PRIMUS
 
-Download the `primus-windows-x86_64` artifact from the [successful Windows CI run](https://github.com/Frankmg2704/PRIMUS/actions/runs/50079376240), extract `primus.exe`, and open PowerShell in that folder.
+Download the \`primus-windows-x86_64\` artifact from the latest successful [Windows CI run](https://github.com/Frankmg2704/PRIMUS/actions/workflows/ci.yml?query=branch%3Aprototype%2Fdesktop-core), extract \`primus.exe\`, and open PowerShell in that folder.
 
 No Rust installation is needed to run the prebuilt executable.
 
 Initialize the default database:
 
-```powershell
+\`\`\`powershell
 .\primus.exe init
-```
+\`\`\`
 
 On Windows, the default database is:
 
-```text
+\`\`\`text
 %LOCALAPPDATA%\PRIMUS\primus.db
-```
+\`\`\`
 
-PRIMUS creates the directory and database automatically. You can choose another database file with the global `--db` option:
+You can choose another database file with the global \`--db\` option:
 
-```powershell
+\`\`\`powershell
 .\primus.exe --db "D:\PRIMUS\test.db" init
-```
+\`\`\`
 
-## 2. Save a knowledge record
+Opening a v1 database runs the v2 migration automatically. The migration preserves record IDs, text, timestamps, source notes, and supersession links. Legacy statuses without recoverable evidence are mapped conservatively to \`candidate\`; the original value is retained for audit.
 
-```powershell
-.\primus.exe add --kind fact --status provisional --source "manual:test" "PRIMUS puede conservar conocimientos entre sesiones."
-```
+## 2. Create a candidate claim
 
-The command prints the record ID. Keep it if you later want to inspect or supersede that record.
+\`\`\`powershell
+.\primus.exe add --kind fact --source "manual:note" "PRIMUS stores knowledge across sessions."
+\`\`\`
 
-Supported kinds: `fact`, `episode`, `procedure`, and `question`.
+The command prints the new claim ID. New records always begin as \`candidate\`. The old \`--status\` option is accepted as a compatibility alias for \`--legacy-status\`; it records an old label only and **never** makes a claim verified or answerable.
 
-**Legacy v1 CLI values:** `verified`, `corroborated`, `provisional`, `hypothesis`, `disputed`, `obsolete`, and `unknown`.
+Supported kinds in this prototype: \`fact\`, \`episode\`, \`procedure\`, and \`question\`.
 
-These are compatibility labels from the feasibility spike, not the final epistemic model. Schema v2 (ADR-0006) separates claim support, object lifecycle, and evidence trust. During migration, legacy labels without recoverable evidence are conservatively mapped to `candidate`; `disputed` maps to `contested`, and `obsolete` maps to `archived`. The original label is retained for audit. A status supplied in the CLI is not independently verified by PRIMUS.
+## 3. Add and link evidence
 
-## 3. Search and inspect
+Each source is stored independently. Use a stable \`source-family\` for the publisher/author lineage; copied pages or multiple outputs from the same model family must not be given different family names merely to simulate independent corroboration.
 
-```powershell
-.\primus.exe search "conservar conocimientos"
-.\primus.exe show <RECORD_ID>
+\`\`\`powershell
+.\primus.exe evidence-add --origin document --source-family "official-manual" --locator "file:manual.pdf" --title "Official manual" --excerpt "The relevant passage."
+\`\`\`
+
+The command prints an evidence ID. Evidence always starts as \`untrusted\`.
+
+Link it to the claim:
+
+\`\`\`powershell
+.\primus.exe evidence-link <CLAIM_ID> <EVIDENCE_ID> --relation supports
+\`\`\`
+
+Allowed origins: \`user_input\`, \`document\`, \`web\`, \`tool_output\`, \`model_output\`, \`task_outcome\`, \`system_generated\`.
+
+Allowed relations: \`supports\`, \`contradicts\`, and \`contextualizes\`.
+
+## 4. Review evidence and retrieve safely
+
+Evidence becomes admissible only after an explicit review:
+
+\`\`\`powershell
+.\primus.exe evidence-review <EVIDENCE_ID> --trust-zone curated --reason "Checked against the original source."
+\`\`\`
+
+Trust zones are \`untrusted\`, \`curated\`, and \`quarantined\`. Reviewing evidence does not automatically corroborate a claim. One curated source family can make a claim \`supported\`; two independent curated source families can make it \`corroborated\`. Curated contradictory evidence changes it to \`contested\`.
+
+There are two deliberately different search commands:
+
+\`\`\`powershell
+.\primus.exe search "official manual"
+.\primus.exe answer-search "official manual"
+\`\`\`
+
+- \`search\` is for inspection. It can show candidates and contested claims with warnings.
+- \`answer-search\` is the only retrieval path intended for future automatic answer context. It returns only active \`supported\` or \`corroborated\` claims. It abstains on candidates, contested claims, refuted claims, archived records, or no match.
+
+Do not feed administrative \`search\` output directly into a language model as trusted knowledge.
+
+List all evidence attached to a claim:
+
+\`\`\`powershell
+.\primus.exe evidence-list <CLAIM_ID>
+\`\`\`
+
+## 5. Contradiction and correction history
+
+A claim with unresolved curated contradictory evidence becomes \`contested\`, and \`answer-search\` stops returning it. After explicit review, it can be marked refuted:
+
+\`\`\`powershell
+.\primus.exe claim-refute <CLAIM_ID> --reason "The curated counter-evidence disproves the claim."
+\`\`\`
+
+Refutation requires curated contradictory evidence. The original claim and its evidence remain inspectable with \`show\` and \`evidence-list\`.
+
+To correct a statement, create a new record and explicitly supersede the old one:
+
+\`\`\`powershell
+.\primus.exe add --kind fact --source "manual:correction" --supersedes <PREVIOUS_CLAIM_ID> "The corrected statement."
+\`\`\`
+
+The predecessor is preserved and marked \`superseded\`.
+
+## 6. Inspect database health
+
+\`\`\`powershell
+.\primus.exe show <CLAIM_ID>
 .\primus.exe doctor
-```
+\`\`\`
 
-Search is local FTS5 lexical retrieval. It works without an LLM or internet connection. `doctor` prints the schema version and SQLite integrity result.
+\`doctor\` reports schema version, SQLite integrity, FTS5 availability, record counts, and the number of evidence-supported records eligible for automatic retrieval.
 
-## 4. Record a correction without deleting history
+## 7. Validate the reference PC
 
-Use the previous record ID in `--supersedes`:
+Run this from a PowerShell window in the repository folder:
 
-```powershell
-.\primus.exe add --kind fact --status verified --source "manual:correction" --supersedes <PREVIOUS_RECORD_ID> "La afirmación corregida y respaldada por evidencia."
-```
-
-This creates a new record and preserves the previous one. The label `verified` is user-supplied in this prototype; it is not automatically validated.
-
-## 5. Validate the reference PC
-
-From a PowerShell window in the repository folder, run:
-
-```powershell
+\`\`\`powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\validate-windows.ps1 -ExePath "C:\path\to\primus.exe"
-```
+\`\`\`
 
-The script uses temporary databases, leaves your main PRIMUS database untouched, and writes `primus-local-validation.json`. It records CPU, RAM, GPU names when available, executable/database sizes, add/search timings, and SQLite integrity. Send that JSON report back for analysis. It does not yet sample per-process peak RAM or CPU utilization.
+The script uses temporary databases, leaves your main PRIMUS database untouched, and writes \`primus-local-validation.json\`. It records CPU, RAM, GPU names when available, executable/database sizes, add/search timings, evidence-gated abstention/retrieval/conflict/refutation, and SQLite integrity. It does not yet sample per-process peak RAM or CPU utilization.
 
-## 6. Important limitations
+## 8. Important limitations
 
-- This is the model-free memory/CLI foundation, **not the complete PRIMUS learning system**.
+- This is a model-free memory foundation, **not the complete PRIMUS learning system**.
 - Qwen3.5-0.8B, llama.cpp, embeddings, curiosity scheduling, reflection, and autonomous action are not included.
-- The executable is built for 64-bit Windows. It has passed GitHub-hosted Windows CI smoke tests but has not yet been measured on the reference H81M-CT / i3-4170 PC.
+- Evidence review is explicit human/host input at this stage; PRIMUS does not independently browse, authenticate sources, or decide whether a source family is truly independent.
 - The database is ordinary SQLite and is **not encrypted**. Do not store passwords, API keys, or other secrets in it.
+- The executable is built for 64-bit Windows. GitHub-hosted CI results are not a substitute for measurements on the H81M-CT / i3-4170 reference PC.
 - Back up the database before experimenting with important information.
 
-See [the test report](PROTOTYPE_TEST_REPORT.md) for verified results and outstanding hardware checks.
+See [ADR-0006](DECISIONS/ADR-0006-epistemic-and-provenance.md) and [the test report](PROTOTYPE_TEST_REPORT.md) for the state model and verified results.
