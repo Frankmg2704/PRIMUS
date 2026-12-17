@@ -346,8 +346,13 @@ def execute(exe: Path, output_dir: Path, seed: int) -> dict[str, Any]:
             raise AssertionError(f"Restored database failed integrity checks:\n{doctor}")
 
         answer = restored.run("answer-search", MARKER)
-        if v2_id not in answer or v1_id in answer:
-            raise AssertionError(f"Only the active v2 procedure should be answerable:\n{answer}")
+        v1_result_prefix = f"{v1_id} [procedure "
+        v2_result_prefix = f"{v2_id} [procedure "
+        if v2_result_prefix not in answer or v1_result_prefix in answer:
+            raise AssertionError(
+                "Only the active v2 record should be returned; the old ID may remain "
+                f"inside the supersedes history field. Output:\n{answer}"
+            )
 
         v1_history = restored.run("show", v1_id)
         v2_history = restored.run("show", v2_id)
