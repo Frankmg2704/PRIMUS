@@ -37,7 +37,7 @@
 **Exit criteria:** Rust recommendation either confirmed or replaced by a documented ADR backed by Windows desktop measurements.
 
 ## Phase 2 — Memory foundation
-**Status:** Schema-v2 claim/evidence slice validated on Windows CI; online backup implementation is awaiting its dedicated CI gate; restore/export/import remain planned.
+**Status:** Schema-v2 claim/evidence slice and WAL-safe online backups are validated on Windows CI; restore/export/import remain planned.
 
 - [x] Implement schema v2 migration with conservative v1 state mapping and rollback tests.
 - [x] Add first-class evidence records and claim/evidence relations.
@@ -45,7 +45,7 @@
 - [x] Specify episodic, semantic, procedural, and working-memory contracts; implement the first tested evidence-backed claim slice.
 - [x] FTS5 administrative retrieval and separate evidence-gated answer retrieval with bounded result count.
 - [x] Contradiction, explicit refutation, and supersession workflow.
-- [ ] Pass Windows CI for WAL-safe online backup, snapshot consistency, integrity checks, and overwrite refusal.
+- [x] Pass Windows CI for WAL-safe online backup, snapshot consistency, integrity checks, and overwrite refusal.
 - [ ] Implement validated restore into a staging path while preserving the pre-restore database.
 - [ ] Add versioned JSONL export/import preserving provenance, lifecycle, supersession, and audit history.
 - [ ] Add full integrity/FTS rebuild checks, audit export, and deterministic model-free learning test adapter.
