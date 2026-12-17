@@ -75,6 +75,15 @@ This is evidence of transfer in the declared simulator only, not proof of genera
 
 The deterministic typed simulator is implemented in `experiments/primus-lab001/runner.py`, with unit tests in `test_runner.py`. Windows CI run `50107914680` passed Rust formatting/tests/Clippy/release, the CLI hardware smoke, 14 Python simulator tests, the PRIMUS-backed five-condition pilot, and artifact uploads. The seed-4201 smoke pilot scored B0 6/12, B1 0/12, B2 0/12, B3 6/12, and B4 8/12; B4 showed zero negative transfer and 100% applicability/abstention precision and recall on this 12-task split. This is a harness validation result only, not a general learning claim. See `docs/LAB_001_RUNBOOK.md` for exact conditions and interpretation boundaries.
 
+## Implementation status
+
+The implementation is in experiments/primus-lab001/ with a runbook at [docs/LAB_001_RUNBOOK.md](../LAB_001_RUNBOOK.md). It includes two deterministic task families, typed action validation, five policy baselines, training-only procedure abstraction, applicability/negative-scope checks, paired negative-transfer calculation, and action-budget enforcement.
+
+Each baseline uses an isolated PRIMUS database. Before evaluation, all profiles are exported to JSONL and imported into fresh database files. The runner executes doctor, verifies SQLite/FTS5 integrity, and checks that stored episodes and supported procedures can be retrieved after restart.
+
+Windows CI run 50107914680 passed 30 Rust tests, 14 LAB-001 tests, Clippy, release build, CLI validation, and the 4-training/6-held-out-per-family smoke. Its 12 held-out tasks produced B0 6/12, B1 0/12, B2 0/12, B3 6/12, and B4 8/12. B3 exposed two paired negative-transfer cases; B4 had none, improved two recovery cases over B0, and achieved 100% applicability/abstention precision and recall in that small test.
+
+This is a simulator-only smoke result, not statistical proof or evidence of general autonomous learning. The full protocol remains 20 training and 20 held-out tasks per family across multiple predeclared seeds.
 ## Consequences
 
 - The first learning claims will be falsifiable and scoped.
