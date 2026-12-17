@@ -70,8 +70,8 @@ fn default_database_path() -> PathBuf {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let db_path = cli.db.unwrap_or_else(default_database_path);
-    let conn = open_database(&db_path)
-        .with_context(|| format!("database: {}", db_path.display()))?;
+    let conn =
+        open_database(&db_path).with_context(|| format!("database: {}", db_path.display()))?;
     match cli.command {
         Command::Init => println!(
             "PRIMUS database ready (schema v{}): {}",
