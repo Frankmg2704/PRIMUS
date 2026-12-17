@@ -1,8 +1,9 @@
 use anyhow::{anyhow, Context, Result};
 use clap::{Parser, Subcommand};
 use primus::{
-    add_evidence, add_record, get_record, integrity_check, link_evidence, list_evidence_for_claim,
-    open_database, review_evidence, schema_version, search_answerable_records, search_records,
+    add_evidence, add_record, backup_database, get_record, integrity_check, link_evidence,
+    list_evidence_for_claim, open_database, review_evidence, schema_version,
+    search_answerable_records, search_records,
     set_claim_refuted, ClaimSupport, EvidenceInput, EvidenceOrigin, EvidenceRelation,
     EvidenceTrustZone,
 };
@@ -86,6 +87,9 @@ enum Command {
     },
     EvidenceList {
         knowledge_id: String,
+    },
+    Backup {
+        destination: PathBuf,
     },
     ClaimRefute {
         knowledge_id: String,
@@ -313,6 +317,10 @@ fn main() -> Result<()> {
                     println!("  review_note: {note}");
                 }
             }
+        }
+        Command::Backup { destination } => {
+            let backup_path = backup_database(&conn, destination)?;
+            println!("Verified SQLite backup created: {}", backup_path.display());
         }
         Command::ClaimRefute {
             knowledge_id,
