@@ -1014,7 +1014,11 @@ pub fn backup_database(conn: &Connection, destination: impl AsRef<Path>) -> Resu
         return Err(error);
     }
 
-    if let Err(error) = fs::OpenOptions::new().write(true).open(&canonical_destination).and_then(|file| file.sync_all()) {
+    if let Err(error) = fs::OpenOptions::new()
+        .write(true)
+        .open(&canonical_destination)
+        .and_then(|file| file.sync_all())
+    {
         let _ = fs::remove_file(&canonical_destination);
         return Err(error)
             .with_context(|| format!("flushing backup file {}", canonical_destination.display()));
