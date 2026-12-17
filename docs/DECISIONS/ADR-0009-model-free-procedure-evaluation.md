@@ -1,6 +1,6 @@
 # ADR-0009: Deterministic model-free procedure-transfer evaluation
 
-- **Status:** Accepted and implemented for the declared simulator; the three-seed development pilot is complete. Results support bounded transfer in the recovery family only; general learning remains unproven.
+- **Status:** Accepted and implemented for the declared simulator; v0.3 and v0.4 three-seed pilots are complete. v0.4 demonstrates conditional-branch transfer in both declared families; general learning remains unproven.
 - **Date:** 2026-12-17
 - **Related:** `docs/EVALUATION_PLAN.md`, `docs/LEARNING_AND_CURIOSITY.md`, ADR-0006.
 
@@ -84,7 +84,19 @@ Each baseline uses an isolated PRIMUS database. Before evaluation, all profiles 
 Windows CI run 50110705731 passed 30 Rust tests, 15 LAB-001 tests, Clippy, release build, CLI validation, and the 4-training/6-held-out-per-family v0.3 smoke. Its 12 held-out tasks produced B0 6/12, B1 0/12, B2 0/12, B3 6/12, and B4 8/12. B3 exposed two paired negative-transfer cases; B4 had none, improved two recovery cases over B0, and achieved 100% applicability/abstention precision and recall in that small test.
 
 This is a simulator-only smoke result, not statistical proof or evidence of general autonomous learning. The v0.3 generator rotates held-out scenario assignment by seed modulo 3. The full protocol completed across all three predeclared seeds. Aggregate results and interpretation are recorded in [LAB-001 multi-seed results](../LAB_001_MULTI_SEED_RESULTS.md).
-## Three-seed result (simulator-scoped)\n\nAcross 120 held-out task instances, B0 succeeded on 60 (50.0%), B3 on 60 (50.0%), and B4 on 80 (66.7%). B4 added 20 successes, all in validation/recovery (20/60 to 40/60); order-flow success was unchanged at 40/60. B4 had no paired regressions across the three seeds, with 100% applicability/abstention precision and recall against the simulator's own scope labels. B3 produced 20 negative-transfer cases, offset by 20 gains. B1 and B2 each had 60 regressions versus B0 because raw episodic references were not parameterized. See [the complete report](../LAB_001_MULTI_SEED_RESULTS.md).\n\nThis does not establish statistical significance, general procedure discovery, or broad intelligence: the action vocabulary, simulator, procedure abstraction and applicability rules are deterministic and hand-specified.\n\n## Consequences
+## Three-seed result (simulator-scoped)\n\nAcross 120 held-out task instances, B0 succeeded on 60 (50.0%), B3 on 60 (50.0%), and B4 on 80 (66.7%). B4 added 20 successes, all in validation/recovery (20/60 to 40/60); order-flow success was unchanged at 40/60. B4 had no paired regressions across the three seeds, with 100% applicability/abstention precision and recall against the simulator's own scope labels. B3 produced 20 negative-transfer cases, offset by 20 gains. B1 and B2 each had 60 regressions versus B0 because raw episodic references were not parameterized. See [the complete report](../LAB_001_MULTI_SEED_RESULTS.md).\n\nThis does not establish statistical significance, general procedure discovery, or broad intelligence: the action vocabulary, simulator, procedure abstraction and applicability rules are deterministic and hand-specified.\n\n## v0.4 decision and validation
+
+v0.4 extends the procedure extractor from one sequence per family to conditional branches. It groups successful training episodes by context, greedily selects low-cardinality context fields that resolve conflicts between required action sequences, and stores a separate typed action skeleton for each observed branch. Task-specific references are abstracted into the `$task_ref` parameter slot. Fields that vary without explaining sequence differences are excluded from the branch key.
+
+In all three seeds, the extractor selected `audit_required` for order flow and `error_class` for recovery. It ignored `batch_size`, `record_count`, and `recoverable`. Each procedure retained two supported branches. The unseen `missing_source` recovery state had no matching branch and was rejected by B4.
+
+Windows CI run [50118999695](https://github.com/Frankmg2704/PRIMUS/actions/runs/50118999695), commit `d36cdad56a3085d1ae2d665739d330de51207bcd3197bebf4efda8aa7f9d340b`, passed 30 Rust tests, 15 LAB-001 tests, formatting, Clippy, release build, CLI validation, smoke, and the full three-seed v0.4 pilot. Across 120 held-out task instances, B0 achieved 60/120 (50.0%) and B4 achieved 100/120 (83.3%). B4 added 20 order-flow and 20 recovery successes, with zero paired regressions. It correctly selected all 100 applicable branches and abstained on all 20 unseen recovery cases. B3, which always applied the latest/default branch, achieved 40/120 and caused 60 paired regressions. B1 and B2 each caused 60 paired regressions due to raw task-specific replay.
+
+See [LAB-001 v0.4 multi-seed results](../LAB_001_V04_MULTI_SEED_RESULTS.md) for per-seed data, limitations, and interpretation.
+
+The extractor is still a deterministic greedy heuristic over a hand-designed context schema. Demonstrations come from a simulator oracle; no LLM or autonomous procedure discovery is involved. The evidence supports conditional transfer only within the current simulator.
+
+## Consequences
 
 - The first learning claims will be falsifiable and scoped.
 - The lab can compare memory policies without an LLM and without spending model RAM on the reference PC.
