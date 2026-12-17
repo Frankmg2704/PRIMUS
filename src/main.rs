@@ -339,6 +339,9 @@ fn main() -> Result<()> {
             let backup_path = backup_database(&conn, destination)?;
             println!("Verified SQLite backup created: {}", backup_path.display());
         }
+        Command::Restore { .. } => {
+            unreachable!("restore is handled before opening the default database")
+        }
         Command::ClaimRefute {
             knowledge_id,
             reason,
