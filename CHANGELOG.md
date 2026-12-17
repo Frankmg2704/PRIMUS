@@ -26,8 +26,10 @@ This file records user-visible and architectural changes. Detailed implementatio
 
 ### Verification
 - The original model-free CLI passed Windows CI with 9 unit tests, Clippy, a release build, and a basic init/add/search/doctor smoke test.
-- Windows CI run `50086030143` passed formatting, all 15 unit tests, Clippy, and release compilation. The end-to-end script reached its final assertion but expected a debug-only field label instead of the CLI's public `support=refuted` output.
-- Corrected the smoke-test assertion in commit `12a1d7e`; Windows CI run `50086114087` verifies the corrected script. Run `50086360888` covers the latest branch head, including documentation. Record their final outcomes after completion.
+- Windows CI run `50086114087` completed successfully: formatting, all 15 unit tests, Clippy, release build, evidence-gated CLI validation, and both artifact uploads passed.
+- The end-to-end sequence demonstrated candidate abstention, rejection of untrusted evidence for answering, support after curation, conflict detection and abstention, explicit refutation, and retained history.
+- GitHub-hosted runner measurements: 2,651,136-byte executable; 86,016-byte temporary database; average add 48.44 ms; average search 11.90 ms; integrity `ok`. The runner was AMD EPYC 7763 with 15.99 GB RAM, not the reference PC.
+- An earlier smoke-test assertion mismatch was corrected in `12a1d7e`; no application behavior had to be weakened.
 - CI measurements are from GitHub-hosted Windows runners and must not be described as measurements of the reference H81M-CT / i3-4170 PC.
 
 ### Not included yet
