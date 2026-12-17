@@ -7,10 +7,10 @@ This experiment compares five model-free memory policies in a deterministic type
 - **B0 — no memory:** fixed safe baseline plans.
 - **B1 — bounded recent context:** reuses the latest episode for the task family from the four most recent interleaved training episodes (two per family), without variant filtering.
 - **B2 — raw episode retrieval:** retrieves an episode for the task family through PRIMUS FTS5 administrative search, without exact variant filtering. Its task-specific reference remains bound to the original episode.
-- **B3 — abstract procedure:** retrieves the curated procedure for the family through evidence-gated answer search but ignores its variant/applicability conditions.
-- **B4 — selective procedure:** checks the procedure's activation/scope conditions before applying it; if out of scope, it abstains from that procedure and uses the declared generic fallback.
+- **B3 — unguarded procedure:** retrieves the curated conditional procedure through evidence-gated answer search but always applies its latest/default branch without checking the current context.
+- **B4 — selective procedure:** selects the procedure branch whose inferred context keys match the current task. If no learned branch matches, it abstains from the procedure and uses the declared generic fallback.
 
-Each condition has its own isolated PRIMUS database. B2–B4 store training episodes. B3–B4 derive an abstract typed action skeleton from repeated training episodes, replace task-specific identifiers with a parameter slot, and store it as a procedure supported by a curated simulator outcome. The final profile for every condition is exported to JSONL.
+Each condition has its own isolated PRIMUS database. B2–B4 store training episodes. B3–B4 derive conditional typed action branches from repeated successful training episodes. The extractor greedily selects low-cardinality context keys that separate conflicting action sequences, ignores changing fields that do not explain a branch, and replaces task-specific identifiers with a `$task_ref` parameter slot. Branch records retain parent episode IDs and curated simulator-outcome evidence. Each profile is exported to JSONL and imported into a fresh database before evaluation.
 
 ## Task families
 
@@ -51,6 +51,22 @@ Windows CI workflow run [50114382726](https://github.com/Frankmg2704/PRIMUS/acti
 | B4 | 80/120 (66.7%) |
 
 B4's 20 additional successes were all in recovery; order-flow success matched B0. B4 showed no paired regression across the three runs. B3 produced 20 negative-transfer cases; B1/B2 each produced 60. Full per-family tables, per-seed values, and interpretation limits are in [docs/LAB_001_MULTI_SEED_RESULTS.md](../../docs/LAB_001_MULTI_SEED_RESULTS.md).
+
+## Completed v0.4 three-seed pilot
+
+Windows CI run [50118999695](https://github.com/Frankmg2704/PRIMUS/actions/runs/50118999695) completed three seeds with 20 training and 20 held-out tasks per family (120 held-out total).
+
+| Baseline | Success |
+|---|---:|
+| B0 | 60/120 (50.0%) |
+| B1 | 0/120 |
+| B2 | 0/120 |
+| B3 | 40/120 (33.3%) |
+| B4 | 100/120 (83.3%) |
+
+B4 improved 20 order-flow and 20 recovery tasks over B0, with zero paired regressions. The extractor inferred `audit_required` and `error_class`, ignored irrelevant changing fields, selected the right branch on all 100 attempts, and abstained on all 20 unseen `missing_source` tasks. B3's unguarded default branch caused 60 paired regressions.
+
+Detailed per-seed and per-family results are in [docs/LAB_001_V04_MULTI_SEED_RESULTS.md](../../docs/LAB_001_V04_MULTI_SEED_RESULTS.md).
 
 ## Interpretation limits
 
