@@ -2420,6 +2420,53 @@ mod tests {
         (dir, conn)
     }
 
+    fn rewrite_jsonl_entity_field(
+        source: &Path,
+        destination: &Path,
+        record_type: &str,
+        occurrence: usize,
+        field: &str,
+        value: &str,
+    ) {
+        let contents = fs::read_to_string(source).unwrap();
+        let mut records = contents
+            .lines()
+            .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+            .collect::<Vec<_>>();
+        assert!(records.len() >= 2, "JSONL must include a header and footer");
+
+        let entity_count = records.len() - 2;
+        let mut remaining = occurrence;
+        let mut changed = false;
+        for record in records.iter_mut().skip(1).take(entity_count) {
+            if record.get("type").and_then(serde_json::Value::as_str) == Some(record_type) {
+                if remaining == 0 {
+                    record[field] = serde_json::Value::String(value.to_owned());
+                    changed = true;
+                    break;
+                }
+                remaining -= 1;
+            }
+        }
+        assert!(changed, "requested JSONL record field was not found");
+
+        let mut digest = Sha256State::new();
+        for record in records.iter().skip(1).take(entity_count) {
+            let encoded = serde_json::to_vec(record).unwrap();
+            digest.update(&encoded);
+            digest.update(b"\n");
+        }
+        records.last_mut().unwrap()["sha256"] =
+            serde_json::Value::String(digest.finish_hex());
+
+        let mut rewritten = Vec::new();
+        for record in &records {
+            rewritten.extend_from_slice(&serde_json::to_vec(record).unwrap());
+            rewritten.push(b'\n');
+        }
+        fs::write(destination, rewritten).unwrap();
+    }
+
     #[test]
     fn migration_is_idempotent_and_fts5_is_available() {
         let (_dir, conn) = db();
@@ -3602,6 +3649,123 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))
             .unwrap();
         assert_eq!(audit_count as u64, before_counts.audit_events);
+    }
+
+    #[test]
+    fn jsonl_import_rejects_semantic_tampering_even_with_recomputed_digest() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let export_dir = tempfile::tempdir().unwrap();
+        let tampered_dir = tempfile::tempdir().unwrap();
+        let source_path = source_dir.path().join("source.db");
+        let export_path = export_dir.path().join("source.jsonl");
+
+        let source = open_database(&source_path).unwrap();
+        let candidate = add_record(
+            &source,
+            "fact",
+            "A candidate without evidence",
+            "provisional",
+            "test:jsonl-candidate",
+            None,
+        )
+        .unwrap();
+        let supported = add_record(
+            &source,
+            "fact",
+            "A supported claim with curated evidence",
+            "provisional",
+            "test:jsonl-supported",
+            None,
+        )
+        .unwrap();
+        let supporting = add_evidence(
+            &source,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Document,
+                source_family: "publisher-a".to_owned(),
+                locator: None,
+                title: None,
+                content_sha256: None,
+                excerpt: None,
+                observed_at: None,
+            },
+        )
+        .unwrap();
+        link_evidence(
+            &source,
+            &supported.id,
+            &supporting.id,
+            EvidenceRelation::Supports,
+        )
+        .unwrap();
+        review_evidence(
+            &source,
+            &supporting.id,
+            EvidenceTrustZone::Curated,
+            "Reviewed original source.",
+        )
+        .unwrap();
+
+        let unused = add_evidence(
+            &source,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Document,
+                source_family: "publisher-b".to_owned(),
+                locator: None,
+                title: None,
+                content_sha256: None,
+                excerpt: None,
+                observed_at: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(get_record(&source, &supported.id).unwrap().unwrap().support_state, ClaimSupport::Supported);
+        export_jsonl_database(&source, &export_path).unwrap();
+        drop(source);
+
+        let cases = [
+            ("knowledge", 0usize, "support_state", "supported"),
+            ("knowledge", 1usize, "support_state", "candidate"),
+            ("knowledge", 1usize, "support_state", "contested"),
+            ("evidence", 0usize, "source_family", "Publisher-A"),
+            ("knowledge_evidence", 0usize, "knowledge_id", "missing-claim-id"),
+            ("evidence", 1usize, "id", &supporting.id),
+        ];
+
+        for (index, (record_type, occurrence, field, value)) in cases.iter().enumerate() {
+            let tampered_path = tampered_dir.path().join(format!("tampered-{index}.jsonl"));
+            let destination = tampered_dir.path().join(format!("must-not-import-{index}.db"));
+            rewrite_jsonl_entity_field(
+                &export_path,
+                &tampered_path,
+                record_type,
+                *occurrence,
+                field,
+                value,
+            );
+            assert!(
+                import_jsonl_database(&tampered_path, &destination).is_err(),
+                "semantic tampering case {index} must be rejected"
+            );
+            assert!(
+                !destination.exists(),
+                "rejected semantic tampering case {index} must not create a database"
+            );
+        }
+
+        assert_ne!(candidate.id, supported.id);
+        assert_ne!(unused.id, supporting.id);
+    }
+
+    #[test]
+    fn jsonl_import_rejects_malformed_json_before_creating_destination() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("malformed.jsonl");
+        let destination = dir.path().join("must-not-exist.db");
+        fs::write(&source, b"{not valid json}\\n").unwrap();
+
+        assert!(import_jsonl_database(&source, &destination).is_err());
+        assert!(!destination.exists());
     }
 
     #[test]
