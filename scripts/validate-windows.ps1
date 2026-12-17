@@ -220,6 +220,65 @@ if (($refutedRecord.Output -join [Environment]::NewLine) -notmatch "support=refu
     throw "The refuted state should remain inspectable in record history."
 }
 
+# Verify an online backup is a standalone point-in-time snapshot.
+$backupDirectory = Join-Path $tempRoot "backups"
+$backupPath = Join-Path $backupDirectory "primus-verified-backup.db"
+Invoke-PrimusCommand -Label "create-verified-backup" -Arguments (
+    $dbArguments + @("backup", $backupPath)
+) | Out-Null
+if (-not (Test-Path -LiteralPath $backupPath)) {
+    throw "The backup command did not create its destination."
+}
+
+# A write made after the backup must not be visible in that snapshot.
+$afterBackupText = "Post backup mutation marker must not enter the saved snapshot."
+Invoke-PrimusCommand -Label "write-after-backup" -Arguments (
+    $dbArguments + @(
+        "add",
+        "--kind", "fact",
+        "--source", "local-validation-after-backup",
+        $afterBackupText
+    )
+) | Out-Null
+
+$backupDoctor = Invoke-PrimusCommand -Label "doctor-verified-backup" -Arguments (
+    @("--db", $backupPath, "doctor")
+)
+$backupDoctorText = $backupDoctor.Output -join [Environment]::NewLine
+if ($backupDoctorText -notmatch "sqlite_integrity=ok" -or
+    $backupDoctorText -notmatch "schema_version=2" -or
+    $backupDoctorText -notmatch "evidence_records=2") {
+    throw "Backup integrity, schema, or evidence counts did not validate. Output: $backupDoctorText"
+}
+
+$backupClaim = Invoke-PrimusCommand -Label "show-claim-in-backup" -Arguments (
+    @("--db", $backupPath, "show", $claimId)
+)
+if (($backupClaim.Output -join [Environment]::NewLine) -notmatch "support=refuted") {
+    throw "Backup did not preserve the refuted claim and its state."
+}
+
+$backupSearch = Invoke-PrimusCommand -Label "search-backup-for-later-write" -Arguments (
+    @("--db", $backupPath, "search", "post backup mutation marker")
+)
+if (($backupSearch.Output -join [Environment]::NewLine) -match "Post backup mutation marker") {
+    throw "The backup contains a record created after the snapshot."
+}
+
+# The backup API must never overwrite a pre-existing destination.
+$protectedDestination = Join-Path $tempRoot "protected-existing-destination.db"
+Set-Content -LiteralPath $protectedDestination -Value "preserve-this-file" -NoNewline
+$overwriteOutput = @(
+    & $script:PrimusExe @($dbArguments + @("backup", $protectedDestination)) 2>&1 |
+        ForEach-Object { [string]$_ }
+)
+$overwriteExitCode = $LASTEXITCODE
+if ($overwriteExitCode -eq 0) {
+    throw "PRIMUS unexpectedly overwrote an existing backup destination."
+}
+if ((Get-Content -LiteralPath $protectedDestination -Raw) -ne "preserve-this-file") {
+    throw "A refused backup attempt modified the existing destination."
+}
 $doctorResult = Invoke-PrimusCommand -Label "doctor" -Arguments ($dbArguments + @("doctor"))
 $doctorText = $doctorResult.Output -join [Environment]::NewLine
 if ($doctorText -notmatch "sqlite_integrity=ok") {
@@ -294,6 +353,10 @@ $report = [ordered]@{
         EvidenceWorkflow = "candidate_abstains_supported_answers_conflict_abstains_refuted_preserved"
         ClaimId = $claimId
         EvidenceRecords = 2
+        VerifiedBackupSizeBytes = (Get-Item -LiteralPath $backupPath).Length
+        BackupVerified = $true
+        BackupSnapshotExcludesLaterWrites = $true
+        ExistingBackupDestinationPreserved = $true
         SqliteIntegrity = "ok"
     }
     ProcessPeakWorkingSetSampled = $false
