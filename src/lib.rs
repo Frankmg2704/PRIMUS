@@ -549,7 +549,9 @@ pub fn add_evidence(conn: &Connection, input: &EvidenceInput) -> Result<Evidence
     }
     if let Some(hash) = &input.content_sha256 {
         if hash.len() != 64 || !hash.chars().all(|character| character.is_ascii_hexdigit()) {
-            return Err(anyhow!("content_sha256 must be exactly 64 hexadecimal characters"));
+            return Err(anyhow!(
+                "content_sha256 must be exactly 64 hexadecimal characters"
+            ));
         }
     }
 
@@ -560,7 +562,10 @@ pub fn add_evidence(conn: &Connection, input: &EvidenceInput) -> Result<Evidence
         source_family,
         locator: input.locator.clone(),
         title: input.title.clone(),
-        content_sha256: input.content_sha256.as_ref().map(|hash| hash.to_lowercase()),
+        content_sha256: input
+            .content_sha256
+            .as_ref()
+            .map(|hash| hash.to_lowercase()),
         excerpt: input.excerpt.clone(),
         observed_at: input.observed_at,
         captured_at: now,
@@ -668,9 +673,8 @@ pub fn review_evidence(
         Some(trust_zone.as_str()),
     )?;
 
-    let mut statement = tx.prepare(
-        "SELECT DISTINCT knowledge_id FROM knowledge_evidence WHERE evidence_id = ?1",
-    )?;
+    let mut statement =
+        tx.prepare("SELECT DISTINCT knowledge_id FROM knowledge_evidence WHERE evidence_id = ?1")?;
     let claims = statement
         .query_map([evidence_id], |row| row.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -726,7 +730,9 @@ pub fn set_claim_refuted(conn: &Connection, knowledge_id: &str, reason: &str) ->
         |row| row.get(0),
     )?;
     if !has_curated_counter_evidence {
-        return Err(anyhow!("refuting a claim requires curated contradictory evidence"));
+        return Err(anyhow!(
+            "refuting a claim requires curated contradictory evidence"
+        ));
     }
 
     let previous: ClaimSupport = tx
@@ -1167,7 +1173,9 @@ mod tests {
 
         assert_eq!(record.legacy_status, "verified");
         assert_eq!(record.support_state, ClaimSupport::Candidate);
-        assert!(list_evidence_for_claim(&conn, &record.id).unwrap().is_empty());
+        assert!(list_evidence_for_claim(&conn, &record.id)
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -1196,9 +1204,18 @@ mod tests {
             },
         )
         .unwrap();
-        link_evidence(&conn, &record.id, &evidence_a.id, EvidenceRelation::Supports).unwrap();
+        link_evidence(
+            &conn,
+            &record.id,
+            &evidence_a.id,
+            EvidenceRelation::Supports,
+        )
+        .unwrap();
         assert_eq!(
-            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            get_record(&conn, &record.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
             ClaimSupport::Candidate
         );
 
@@ -1210,7 +1227,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            get_record(&conn, &record.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
             ClaimSupport::Supported
         );
 
@@ -1242,7 +1262,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            get_record(&conn, &record.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
             ClaimSupport::Supported,
             "two records from the same source family are not independent"
         );
@@ -1260,7 +1283,13 @@ mod tests {
             },
         )
         .unwrap();
-        link_evidence(&conn, &record.id, &evidence_b.id, EvidenceRelation::Supports).unwrap();
+        link_evidence(
+            &conn,
+            &record.id,
+            &evidence_b.id,
+            EvidenceRelation::Supports,
+        )
+        .unwrap();
         review_evidence(
             &conn,
             &evidence_b.id,
@@ -1269,7 +1298,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            get_record(&conn, &record.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
             ClaimSupport::Corroborated
         );
 
@@ -1301,15 +1333,25 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            get_record(&conn, &record.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
             ClaimSupport::Contested
         );
         assert_eq!(list_evidence_for_claim(&conn, &record.id).unwrap().len(), 4);
 
-        set_claim_refuted(&conn, &record.id, "Human review accepted the counter-evidence.")
-            .unwrap();
+        set_claim_refuted(
+            &conn,
+            &record.id,
+            "Human review accepted the counter-evidence.",
+        )
+        .unwrap();
         assert_eq!(
-            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            get_record(&conn, &record.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
             ClaimSupport::Refuted
         );
         assert!(search_records(&conn, "testable claim", 10).unwrap().is_empty());
@@ -1349,7 +1391,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            get_record(&conn, &record.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
             ClaimSupport::Supported
         );
 
@@ -1361,7 +1406,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            get_record(&conn, &record.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
             ClaimSupport::Candidate
         );
         assert_eq!(
