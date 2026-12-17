@@ -82,11 +82,27 @@ def _opaque(prefix: str, rng: random.Random) -> str:
     return f"{prefix}-{rng.randrange(100_000, 999_999)}-{rng.randrange(10_000, 99_999)}"
 
 
-def make_task(split: str, index: int, seed: int, schema_version: int = TASK_SCHEMA_VERSION) -> GraphTask:
-    """Generate a task whose audit branch follows public, observable task features."""
+def make_task(
+    split: str,
+    index: int,
+    seed: int,
+    schema_version: int = TASK_SCHEMA_VERSION,
+    *,
+    risk_score: int | None = None,
+    region: str | None = None,
+) -> GraphTask:
+    """Generate a task whose audit branch follows public, observable task features.
+
+    Optional feature overrides make boundary/adversarial cases explicit in tests;
+    ordinary pilot generation remains seed-deterministic.
+    """
     rng = random.Random(f"{seed}:{split}:{index}:{schema_version}")
-    risk_score = rng.randint(1, 10)
-    region = "restricted" if rng.random() < 0.18 else "standard"
+    risk_score = rng.randint(1, 10) if risk_score is None else risk_score
+    region = ("restricted" if rng.random() < 0.18 else "standard") if region is None else region
+    if not 1 <= risk_score <= 10:
+        raise ValueError("risk_score must be between 1 and 10")
+    if region not in {"standard", "restricted"}:
+        raise ValueError("region must be standard or restricted")
 
     parameters = {
         "order_id": TypedValue(_opaque("ORD", rng), "order_id"),

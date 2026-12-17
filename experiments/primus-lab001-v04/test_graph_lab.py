@@ -35,7 +35,7 @@ class GraphLabV04Tests(unittest.TestCase):
         )
 
     def test_dependency_graph_allows_independent_branches_in_either_order(self):
-        task = make_task("train", 2, 17)
+        task = make_task("train", 2, 17, risk_score=3, region="standard")
         self.assertTrue(is_procedure_in_scope(task))
         nodes = task.node_map()
         self.assertEqual(nodes["validate_customer"].after, ("inspect",))
@@ -60,7 +60,7 @@ class GraphLabV04Tests(unittest.TestCase):
         self.assertTrue(execute_plan(task, plan_b).success)
 
     def test_executor_rejects_unsatisfied_dependency_before_state_progress(self):
-        task = make_task("train", 4, 19)
+        task = make_task("train", 4, 19, risk_score=2, region="standard")
         by_id = {node.node_id: node for node in task.nodes}
         wrong = ["inspect", "allocate", "validate_customer", "check_stock", "reserve", "commit", "verify"]
         plan = [
@@ -77,8 +77,8 @@ class GraphLabV04Tests(unittest.TestCase):
         self.assertEqual(result.completed_steps, 1)
 
     def test_graph_contains_conditional_audit_branch_from_public_features(self):
-        low = make_task("train", 1, 11)
-        high = make_task("train", 2, 17)
+        low = make_task("train", 1, 11, risk_score=2, region="standard")
+        high = make_task("train", 2, 17, risk_score=9, region="standard")
         self.assertTrue(is_procedure_in_scope(low))
         self.assertNotIn("compliance_review", low.node_map())
         audited = [
@@ -121,19 +121,18 @@ class GraphLabV04Tests(unittest.TestCase):
         }
         self.assertTrue(train_identifiers.isdisjoint(pattern_literals))
 
-        fresh = make_task("validation", 8, 20261217)
+        fresh = make_task("validation", 8, 20261217, risk_score=3, region="standard")
         self.assertTrue(is_procedure_in_scope(fresh))
         plan = bind_procedure(candidate, fresh)
         self.assertTrue(execute_plan(fresh, plan).success)
 
     def test_candidate_rejects_inconsistent_graph_or_parameter_types(self):
-        low = make_task("train", 1, 11)
-        high = make_task("train", 2, 17)
+        low = make_task("train", 1, 11, risk_score=2, region="standard")
+        high = make_task("train", 2, 17, risk_score=9, region="standard")
         with self.assertRaises(ValueError):
             derive_candidate([low, high])
 
-        second = make_task("train", 5, 22)
-        first = make_task("train", 1, 11)
+        first = make_task("train", 1, 11, risk_score=2, region="standard")
         first_node = first.nodes[0]
         altered_node = replace(
             first_node,
