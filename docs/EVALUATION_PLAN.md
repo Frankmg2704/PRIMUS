@@ -51,7 +51,7 @@ Pilot: 40 training + 40 held-out tasks overall (20 per family), repeated over pr
 
 
 ### Initial CI smoke result (seed 4201)
-Run `50107914680` completed on Windows. Success rates: B0 6/12, B1 0/12, B2 0/12, B3 6/12, B4 8/12. B1/B2 each produced six regressions versus B0 due to episode-bound task references; B3 produced two negative-transfer cases; B4 had zero negative transfer and 100% precision/recall for applicability and abstention on this split. These results validate the harness and reveal expected policy differences, but are not a substantive learning claim. Repeat the 20/20-per-family pilot across multiple seeds before making transfer claims.
+Run `50110705731` completed on Windows with 30 Rust tests and 15 LAB-001 tests passing. Success rates were B0 6/12, B1 0/12, B2 0/12, B3 6/12, and B4 8/12. B1/B2 each produced six regressions versus B0 because their raw episodes retained old task references; B3 produced two negative-transfer cases; B4 had zero and 100% applicability/abstention precision and recall on this split. The v0.3 task generator also varies held-out scenario assignment by seed modulo 3. This validates the harness and reveals policy differences; it is not a substantive learning claim. The three-seed 20/20-per-family pilot remains pending.
 
 ### Metrics
 Task success; paired held-out transfer gain; negative-transfer rate; procedure applicability precision; retrieval precision/recall@k; evidence coverage; update correctness; abstention quality; DB growth; startup/retrieval/job latency; CPU/RSS/storage/model calls; budget compliance; poisoning containment.
