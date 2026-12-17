@@ -190,7 +190,10 @@ fn main() -> Result<()> {
             destination,
         } => {
             let restored_path = restore_database(&source_backup, &destination)?;
-            println!("Verified backup restored to new database: {}", restored_path.display());
+            println!(
+                "Verified backup restored to new database: {}",
+                restored_path.display()
+            );
             return Ok(());
         }
         other => other,
