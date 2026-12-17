@@ -32,11 +32,11 @@ Build an adaptable intelligence system that can:
 
 ## Project status
 
-PRIMUS has a working Windows desktop memory prototype on the `prototype/desktop-core` branch. The Rust + SQLite/FTS5 core includes schema-v2 migration, evidence provenance, claim support states, answer-safe retrieval, WAL-safe backup, restore-to-new-path, versioned JSONL interchange, and FTS5 integrity/repair. The first deterministic, model-free PRIMUS-LAB-001 simulator is also in place. Windows CI run `50110705731` passed the full Rust pipeline, 15 Python simulator tests, and the five-baseline v0.3 smoke pilot.
+PRIMUS has a working Windows desktop memory prototype on the `prototype/desktop-core` branch. The Rust + SQLite/FTS5 core includes schema-v2 migration, evidence provenance, claim support states, answer-safe retrieval, WAL-safe backup, restore-to-new-path, versioned JSONL interchange, and FTS5 integrity/repair. The deterministic, model-free PRIMUS-LAB-001 simulator is implemented and its three-seed development pilot completed in Windows CI run [50114382726](https://github.com/Frankmg2704/PRIMUS/actions/runs/50114382726).
 
-Rust remains the provisional core language until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**. Backup, restore-to-new-path, and portable JSONL export/import are implemented and tested. The prototype has not yet been measured on the reference PC.
+Across 120 held-out tasks, selective procedure policy B4 achieved 80/120 successes (66.7%) versus 60/120 (50.0%) for no-memory B0. The entire gain came from the synthetic recovery family; order-flow results were unchanged, and B4 had no paired regressions in these runs. This is simulator-scoped evidence, not a claim of general learning or intelligence. See [the full results and limitations](docs/LAB_001_MULTI_SEED_RESULTS.md).
 
-PRIMUS-LAB-001 is an evaluation harness, not a learned agent: its initial 12-task smoke showed B4 at 8/12 versus B0 at 6/12, but one seed and a small simulator do not establish generalized learning. The seed-sensitive three-run development pilot and physical reference-PC measurements remain pending.
+Rust remains provisional until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**. GitHub-hosted Windows CI does not replace that hardware validation.
 
 This is a model-free persistent-memory foundation, **not yet an autonomous learning AI**. Qwen, llama.cpp, embeddings, episodic/procedural skill acquisition, autonomous curiosity, and reflection remain unimplemented and will be added only through measured, reproducible stages.
 
@@ -76,6 +76,8 @@ The `prototype/desktop-core` branch contains the initial Rust CLI and SQLite/FTS
 
 - [CLI quickstart](docs/CLI_QUICKSTART.md)
 - [Windows feasibility and schema-v2 test report](docs/PROTOTYPE_TEST_REPORT.md)
+- [LAB-001 three-seed procedure-transfer results](docs/LAB_001_MULTI_SEED_RESULTS.md)
+- [LAB-001 experiment runbook](docs/LAB_001_RUNBOOK.md)
 - [Epistemic state and evidence provenance decision](docs/DECISIONS/ADR-0006-epistemic-and-provenance.md)
 - [WAL-safe backup and recovery policy](docs/DECISIONS/ADR-0007-backup-recovery.md)
 - [Portable JSONL export/import format](docs/DECISIONS/ADR-0008-portable-jsonl.md)
