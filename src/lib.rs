@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Context, Result};
-use rusqlite::{backup::Backup, params, Connection, OptionalExtension};
+use rusqlite::{backup::Backup, params, Connection, OpenFlags, OptionalExtension};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -1027,6 +1027,65 @@ pub fn backup_database(conn: &Connection, destination: impl AsRef<Path>) -> Resu
     Ok(canonical_destination)
 }
 
+/// Restore a validated v2 backup into a new destination file.
+/// Existing files are never replaced; callers must explicitly choose a new path.
+pub fn restore_database(
+    source_backup: impl AsRef<Path>,
+    destination: impl AsRef<Path>,
+) -> Result<PathBuf> {
+    let source_backup = source_backup.as_ref();
+    if !source_backup.is_file() {
+        return Err(anyhow!(
+            "backup source does not exist or is not a file: {}",
+            source_backup.display()
+        ));
+    }
+    if destination.as_ref().exists() {
+        return Err(anyhow!(
+            "restore destination already exists: {}",
+            destination.as_ref().display()
+        ));
+    }
+
+    let source = Connection::open_with_flags(source_backup, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .with_context(|| format!("opening backup source {}", source_backup.display()))?;
+    source.busy_timeout(std::time::Duration::from_secs(5))?;
+
+    let integrity = integrity_check(&source)?;
+    if integrity != "ok" {
+        return Err(anyhow!(
+            "restore source failed SQLite integrity_check: {integrity}"
+        ));
+    }
+    let version = schema_version(&source)?;
+    if version != SCHEMA_VERSION {
+        return Err(anyhow!(
+            "restore requires schema v{SCHEMA_VERSION}; source backup is schema v{version}"
+        ));
+    }
+
+    source
+        .query_row("SELECT COUNT(*) FROM knowledge_fts", [], |row| {
+            row.get::<_, i64>(0)
+        })
+        .context("checking FTS5 index in restore source")?;
+    let foreign_key_violations: i64 = source.query_row(
+        "SELECT COUNT(*) FROM pragma_foreign_key_check",
+        [],
+        |row| row.get(0),
+    )?;
+    if foreign_key_violations != 0 {
+        return Err(anyhow!(
+            "restore source contains {foreign_key_violations} foreign-key violations"
+        ));
+    }
+
+    // Reuse the verified online backup path. It creates a new file and repeats
+    // schema, FTS5, integrity, foreign-key, and content-table checks.
+    backup_database(&source, destination)
+        .context("restoring validated backup into a new destination")
+}
+
 fn database_content_counts(conn: &Connection) -> Result<(i64, i64, i64, i64)> {
     let knowledge: i64 = conn.query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))?;
     let evidence: i64 = conn.query_row("SELECT COUNT(*) FROM evidence", [], |row| row.get(0))?;
@@ -1859,6 +1918,88 @@ mod tests {
             })
             .unwrap();
         assert_eq!(foreign_key_violations, 0);
+    }
+
+    #[test]
+    fn restore_creates_a_valid_new_database_and_preserves_snapshot_boundary() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let backup_dir = tempfile::tempdir().unwrap();
+        let restore_dir = tempfile::tempdir().unwrap();
+        let source_path = source_dir.path().join("source.db");
+        let backup_path = backup_dir.path().join("backup.db");
+        let restored_path = restore_dir.path().join("restored.db");
+
+        let source = open_database(&source_path).unwrap();
+        let claim = add_record(
+            &source,
+            "fact",
+            "Restoration preserves claim and curated evidence",
+            "provisional",
+            "manual:restore-test",
+            None,
+        )
+        .unwrap();
+        let evidence = add_evidence(
+            &source,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Document,
+                source_family: "restore-test-source".to_owned(),
+                locator: Some("local:restore-test".to_owned()),
+                title: Some("Restore test evidence".to_owned()),
+                content_sha256: None,
+                excerpt: Some("Curated evidence preserved by restore.".to_owned()),
+                observed_at: Some(456),
+            },
+        )
+        .unwrap();
+        link_evidence(
+            &source,
+            &claim.id,
+            &evidence.id,
+            EvidenceRelation::Supports,
+        )
+        .unwrap();
+        review_evidence(
+            &source,
+            &evidence.id,
+            EvidenceTrustZone::Curated,
+            "Reviewed for restore test.",
+        )
+        .unwrap();
+        backup_database(&source, &backup_path).unwrap();
+        drop(source);
+
+        restore_database(&backup_path, &restored_path).unwrap();
+
+        let restored = open_database(&restored_path).unwrap();
+        assert_eq!(schema_version(&restored).unwrap(), 2);
+        assert_eq!(integrity_check(&restored).unwrap(), "ok");
+        let restored_claim = get_record(&restored, &claim.id).unwrap().unwrap();
+        assert_eq!(restored_claim.support_state, ClaimSupport::Supported);
+        assert_eq!(
+            list_evidence_for_claim(&restored, &claim.id).unwrap().len(),
+            1
+        );
+    }
+
+    #[test]
+    fn restore_refuses_existing_destination_without_modifying_it() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let backup_dir = tempfile::tempdir().unwrap();
+        let source_path = source_dir.path().join("source.db");
+        let backup_path = backup_dir.path().join("backup.db");
+        let existing_path = backup_dir.path().join("existing.db");
+
+        let source = open_database(&source_path).unwrap();
+        backup_database(&source, &backup_path).unwrap();
+        drop(source);
+
+        fs::write(&existing_path, b"preserve-existing-destination").unwrap();
+        assert!(restore_database(&backup_path, &existing_path).is_err());
+        assert_eq!(
+            fs::read(existing_path).unwrap(),
+            b"preserve-existing-destination"
+        );
     }
 
     #[test]
