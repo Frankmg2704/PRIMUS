@@ -1,6 +1,6 @@
 # PRIMUS-LAB-001 runbook
 
-**Status:** Typed simulator and memory integration implemented; reduced Windows CI smoke passed in run 50107914680. The result is a development signal inside the simulator, not statistical proof or evidence of general intelligence.
+**Status:** Typed simulator and memory integration implemented; reduced Windows CI smoke passed in run 50110705731 (LAB-001 v0.3). The result is a development signal inside the simulator, not statistical proof or evidence of general intelligence.
 
 ## Purpose and safety boundary
 
@@ -28,7 +28,7 @@ foreach ($seed in $seeds) {
 }
 ```
 
-The runner refuses to overwrite a non-empty output directory.
+The runner refuses to overwrite a non-empty output directory. In v0.3, held-out scenario assignment rotates with seed modulo 3; this varies which task indices receive harder structures, not merely their generated task references.
 
 ## Task families
 
@@ -64,7 +64,7 @@ The output directory contains:
 
 ## First validated smoke result
 
-Windows CI run 50107914680, commit b4fd1f57259b10f3412b0a22486c7853eee6c76f61a1c6a330558cc3bbc3bd5c, passed 30 Rust tests, 14 simulator tests, Clippy, release build, Windows CLI validation, and the LAB-001 smoke pilot.
+Windows CI run 50110705731, commit 1c7f064f89b67a1cbaa98d055327486ee074b6205fb9e6adae4b1df5bb962304, passed 30 Rust tests, 15 simulator tests, Clippy, release build, Windows CLI validation, and the LAB-001 v0.3 smoke pilot.
 
 The smoke used 4 training and 6 held-out tasks per family (8 training and 12 held-out total):
 
