@@ -58,6 +58,15 @@ The first test pass after this correction was 9/9.
 - The strict Windows CI smoke test verifies the default `LOCALAPPDATA` path and common commands. This has not yet been repeated on the user's physical PC.
 - Qwen3.5-0.8B, llama.cpp, embeddings, curiosity scheduling, and autonomous learning are not part of this spike and have not been benchmarked.
 
-A repeatable local validation script is now available at `scripts/validate-windows.ps1`. It records system identifiers, executable/database sizes, add/search latency, and SQLite integrity while keeping test data in a temporary directory. It does not sample per-process peak RAM or CPU utilization yet.
+### Run 50081361807 — validation-script CI success
+Commit: `bf460fd606254d4ddb019a9c0dcd785d6a12a176923a3bccd35d5d249f6270d2`
+
+- Strict formatting, 9 unit tests, Clippy, release build, and the reusable PowerShell validation script all passed.
+- The report artifact identified the runner as GitHub-hosted Windows Server 2025 with AMD EPYC 9V74, 15.99 GB visible RAM, and a Hyper-V display adapter. **This is not the reference PC.**
+- The script inserted 10 records; average add time was 26.76 ms, average search time 8.08 ms, database size 36,864 bytes, and SQLite integrity was `ok`.
+- Release executable size was 2,433,536 bytes (about 2.32 MiB).
+- Artifacts: `primus-windows-validation-report` and `primus-windows-x86_64`.
+
+The reusable local validation script is available at `scripts/validate-windows.ps1`. It captures system identifiers, executable/database sizes, add/search latency, and SQLite integrity while keeping test data in a temporary directory. It does **not** sample per-process peak working set or CPU utilization yet.
 
 A green GitHub-hosted build is a necessary gate, not a substitute for testing on the reference PC.
