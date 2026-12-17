@@ -22,7 +22,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 
 ### Storage and recovery
 - Backup strategy and safe restore policy are specified in [ADR-0007](docs/DECISIONS/ADR-0007-backup-recovery.md).
-- Online backup is implemented and CI-validated. Restore and JSONL export/import remain planned.
+- Online backup and restore-to-new-path are implemented and CI-validated. Automatic active-database replacement and JSONL export/import remain planned.
 
 ### Safety and compatibility
 - Legacy v1 status labels are not trusted as proof. They are retained for audit and conservatively mapped during migration.
@@ -37,6 +37,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 - The end-to-end sequence demonstrated candidate abstention, rejection of untrusted evidence for answering, support after curation, conflict detection and abstention, explicit refutation, and retained history.
 - GitHub-hosted runner measurements for the evidence slice: 2,651,136-byte executable; 86,016-byte temporary database; average add 48.44 ms; average search 11.90 ms; integrity `ok`. The runner was AMD EPYC 7763 with 15.99 GB RAM, not the reference PC.
 - Windows CI run `50088596675` passed formatting, **17/17 tests**, Clippy, release build, full CLI smoke workflow, and artifact uploads. The backup test verified an 86,016-byte standalone snapshot, retained evidence/refutation history, excluded a record written after the snapshot, and preserved a pre-existing destination file after refusing overwrite.
+- Windows CI run `50093615151` passed formatting, **19/19 tests**, Clippy, release build, full CLI smoke workflow, and artifact uploads. Restore created a verified 86,016-byte database from an 86,016-byte backup, preserved evidence/refutation history, excluded post-snapshot writes, and refused existing destinations.
 - Backup runner measurements: 2,704,384-byte executable; average add 56.27 ms; average search 8.56 ms; SQLite integrity `ok`. These are CI measurements, not reference-PC performance.
 - An earlier smoke-test assertion mismatch was corrected in `12a1d7e`; no application behavior had to be weakened.
 - CI measurements are from GitHub-hosted Windows runners and must not be described as measurements of the reference H81M-CT / i3-4170 PC.
