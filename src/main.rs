@@ -1,8 +1,9 @@
 use anyhow::{anyhow, Context, Result};
 use clap::{Parser, Subcommand};
 use primus::{
-    add_evidence, add_record, backup_database, get_record, integrity_check, link_evidence,
-    list_evidence_for_claim, open_database, restore_database, review_evidence, schema_version,
+    add_evidence, add_record, backup_database, export_jsonl_database, get_record,
+    import_jsonl_database, integrity_check, link_evidence, list_evidence_for_claim, open_database,
+    restore_database, review_evidence, schema_version,
     search_answerable_records, search_records, set_claim_refuted, ClaimSupport, EvidenceInput,
     EvidenceOrigin, EvidenceRelation, EvidenceTrustZone,
 };
@@ -92,6 +93,15 @@ enum Command {
     },
     Restore {
         source_backup: PathBuf,
+        destination: PathBuf,
+    },
+    /// Export all memory, evidence, relationships, and audit history to versioned JSONL.
+    ExportJsonl {
+        destination: PathBuf,
+    },
+    /// Validate and import a JSONL export into a new database file.
+    ImportJsonl {
+        source: PathBuf,
         destination: PathBuf,
     },
     ClaimRefute {
@@ -198,6 +208,22 @@ fn main() -> Result<()> {
             println!(
                 "Verified backup restored to new database: {}",
                 restored_path.display()
+            );
+            return Ok(());
+        }
+        Command::ImportJsonl {
+            source,
+            destination,
+        } => {
+            if cli.db.is_some() {
+                return Err(anyhow!(
+                    "--db is not used with import-jsonl; provide the destination as the second positional argument"
+                ));
+            }
+            let imported_path = import_jsonl_database(&source, &destination)?;
+            println!(
+                "Validated JSONL export imported into new database: {}",
+                imported_path.display()
             );
             return Ok(());
         }
@@ -344,8 +370,12 @@ fn main() -> Result<()> {
             let backup_path = backup_database(&conn, destination)?;
             println!("Verified SQLite backup created: {}", backup_path.display());
         }
-        Command::Restore { .. } => {
-            unreachable!("restore is handled before opening the default database")
+        Command::Restore { .. } | Command::ImportJsonl { .. } => {
+            unreachable!("restore and import are handled before opening the default database")
+        }
+        Command::ExportJsonl { destination } => {
+            let export_path = export_jsonl_database(&conn, destination)?;
+            println!("Validated PRIMUS JSONL export created: {}", export_path.display());
         }
         Command::ClaimRefute {
             knowledge_id,
