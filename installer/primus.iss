@@ -18,7 +18,7 @@ WizardStyle=modern
 UninstallDisplayIcon={app}\PRIMUS.exe
 [Files]
 Source: "..\dist\desktop\PRIMUS.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\dist\bundle\primus.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\bundle\primus.exe"; DestDir: "{app}"; DestName: "primus-core.exe"; Flags: ignoreversion
 Source: "..\dist\bundle\llama-server.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\bundle\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
