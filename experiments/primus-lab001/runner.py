@@ -386,11 +386,11 @@ class PrimusProfile:
 
     def add_procedure(self, procedure: dict[str, Any]) -> str:
         text = PROCEDURE_MARKER + json.dumps(procedure, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        record_id = self.add_record("procedure", f"lab001:procedure:{procedure['family']}:v1", text)
+        record_id = self.add_record("procedure", f"lab001:procedure:{procedure['family']}:v2", text)
         evidence_output = self.run(
             "evidence-add",
             "--origin", "task_outcome",
-            "--source-family", f"primus-lab001-simulator-v1:{procedure['family']}",
+            "--source-family", f"primus-lab001-simulator-v0.4:{procedure['family']}",
             "--title", f"LAB-001 validated procedure: {procedure['family']}",
             "--excerpt", (
                 f"Deterministic simulator review of {len(procedure['validated_training_task_ids'])} "
