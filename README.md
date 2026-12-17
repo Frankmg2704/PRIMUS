@@ -34,7 +34,7 @@ Build an adaptable intelligence system that can:
 
 PRIMUS has a working Windows desktop memory prototype on the `prototype/desktop-core` branch. The Rust + SQLite/FTS5 core includes a transactional schema-v2 migration, evidence provenance, claim support states, auditable review, contradiction/refutation, separate answer-safe retrieval, and WAL-safe online backups. Windows CI run `50086114087` passed 15 tests for the evidence foundation; run `50088596675` passed 17 tests, Clippy, release compilation, the full evidence lifecycle, and the online backup/snapshot workflow.
 
-Rust remains the provisional core language until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**. Backup is implemented and tested; restore and portable JSONL import/export remain the next storage tasks.
+Rust remains the provisional core language until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**. Backup and restore-to-new-path are implemented and tested; portable JSONL import/export is the next storage task.
 
 This is a model-free persistent-memory foundation, **not yet an autonomous learning AI**. Qwen, llama.cpp, embeddings, episodic/procedural skill acquisition, autonomous curiosity, and reflection remain unimplemented and will be added only through measured, reproducible stages.
 
@@ -76,5 +76,6 @@ The `prototype/desktop-core` branch contains the initial Rust CLI and SQLite/FTS
 - [Windows feasibility and schema-v2 test report](docs/PROTOTYPE_TEST_REPORT.md)
 - [Epistemic state and evidence provenance decision](docs/DECISIONS/ADR-0006-epistemic-and-provenance.md)
 - [WAL-safe backup and recovery policy](docs/DECISIONS/ADR-0007-backup-recovery.md)
+- [Portable JSONL export/import format](docs/DECISIONS/ADR-0008-portable-jsonl.md)
 - [Feasibility spike specification](docs/FEASIBILITY_SPIKE.md)
 - [Rust CI workflow](.github/workflows/ci.yml)
