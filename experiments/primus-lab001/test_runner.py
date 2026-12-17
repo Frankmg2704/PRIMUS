@@ -10,6 +10,7 @@ from runner import (
     generic_plan,
     make_task,
     procedure_is_applicable,
+    summarize,
 )
 
 
@@ -127,6 +128,75 @@ class Lab001SimulatorTests(unittest.TestCase):
         # baseline, which succeeds for an already-consistent artifact.
         fallback = generic_plan(easy_holdout)
         self.assertTrue(execute_plan(easy_holdout, fallback).success)
+
+    def test_executor_enforces_shared_action_budget(self):
+        task = make_task("order_flow", "train", 0, 99)
+        too_many = [
+            {"op": "inspect", "target": task.task_ref}
+            for _ in range(task.action_budget + 1)
+        ]
+        outcome = execute_plan(task, too_many)
+        self.assertFalse(outcome.success)
+        self.assertEqual(outcome.failure_code, "action_budget_exceeded")
+        self.assertEqual(outcome.completed_steps, 0)
+        self.assertEqual(outcome.attempted_steps, task.action_budget + 1)
+
+    def test_summary_measures_applicability_and_abstention_precision_recall(self):
+        results = [
+            {
+                "baseline": "B0",
+                "task_id": f"task-{index}",
+                "family": "recovery",
+                "success": index in (0, 2),
+                "negative_transfer": False,
+                "latency_ms": 0.1,
+                "expected_procedure_applicable": None,
+                "procedure_attempted": False,
+                "decision": "attempt",
+                "budget_respected": True,
+            }
+            for index in range(4)
+        ]
+        for index in range(4):
+            expected = index < 2
+            results.append({
+                "baseline": "B3",
+                "task_id": f"task-{index}",
+                "family": "recovery",
+                "success": expected,
+                "negative_transfer": index == 2,
+                "latency_ms": 0.2,
+                "expected_procedure_applicable": expected,
+                "procedure_attempted": True,
+                "decision": "attempt",
+                "budget_respected": True,
+            })
+            results.append({
+                "baseline": "B4",
+                "task_id": f"task-{index}",
+                "family": "recovery",
+                "success": True,
+                "negative_transfer": False,
+                "latency_ms": 0.3,
+                "expected_procedure_applicable": expected,
+                "procedure_attempted": expected,
+                "decision": "attempt" if expected else "abstain",
+                "budget_respected": True,
+            })
+
+        summary = summarize(results)
+        b3 = summary["by_baseline"]["B3"]
+        b4 = summary["by_baseline"]["B4"]
+
+        self.assertEqual(b3["applicability_precision"], 0.5)
+        self.assertEqual(b3["applicability_recall"], 1.0)
+        self.assertIsNone(b3["abstention_precision"])
+        self.assertEqual(b3["abstention_recall"], 0.0)
+        self.assertEqual(b4["applicability_precision"], 1.0)
+        self.assertEqual(b4["applicability_recall"], 1.0)
+        self.assertEqual(b4["abstention_precision"], 1.0)
+        self.assertEqual(b4["abstention_recall"], 1.0)
+        self.assertEqual(b4["budget_violations"], 0)
 
     def test_parent_episode_ids_are_not_fabricated(self):
         tasks = [make_task("order_flow", "train", index, 17) for index in range(2)]
