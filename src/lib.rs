@@ -1069,11 +1069,10 @@ pub fn restore_database(
             row.get::<_, i64>(0)
         })
         .context("checking FTS5 index in restore source")?;
-    let foreign_key_violations: i64 = source.query_row(
-        "SELECT COUNT(*) FROM pragma_foreign_key_check",
-        [],
-        |row| row.get(0),
-    )?;
+    let foreign_key_violations: i64 =
+        source.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |row| {
+            row.get(0)
+        })?;
     if foreign_key_violations != 0 {
         return Err(anyhow!(
             "restore source contains {foreign_key_violations} foreign-key violations"
@@ -1952,13 +1951,7 @@ mod tests {
             },
         )
         .unwrap();
-        link_evidence(
-            &source,
-            &claim.id,
-            &evidence.id,
-            EvidenceRelation::Supports,
-        )
-        .unwrap();
+        link_evidence(&source, &claim.id, &evidence.id, EvidenceRelation::Supports).unwrap();
         review_evidence(
             &source,
             &evidence.id,
