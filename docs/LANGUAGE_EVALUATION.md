@@ -39,7 +39,7 @@ Use Rust for the PRIMUS runtime core and the first production implementation, su
 Why:
 - The core needs explicit control over memory growth, background jobs, and data lifetimes. Rust's ownership model provides memory-safety guarantees without requiring a tracing garbage collector.
 - Rust can cross-compile to Android targets; the NDK is still required for parts of the native toolchain.
-- UniFFI can expose a Rust component to Kotlin and Python, leaving a path to Android integration without moving core logic into the app layer.
+- UniFFI can generate Kotlin and Python bindings from Rust interfaces, but it does not package or ship the native library. Callback/thread lifecycle requires care.
 - C/C++ inference engines can remain adapters behind a narrow FFI boundary.
 - A small Rust binary can own SQLite, lexical retrieval, knowledge versioning, budgets, and scheduling without loading any LLM or embedding model.
 

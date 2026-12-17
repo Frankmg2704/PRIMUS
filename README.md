@@ -43,3 +43,15 @@ No claim of autonomous learning will be considered validated without reproducibl
 ## License
 
 License to be selected before the first public software release.
+
+
+## Research and design records
+- [Persistent project state](PROJECT_STATE.md)
+- [AI contributor instructions](AGENTS.md)
+- [Research log](docs/RESEARCH_LOG.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Language evaluation](docs/LANGUAGE_EVALUATION.md)
+- [Learning and curiosity](docs/LEARNING_AND_CURIOSITY.md)
+- [Security model](docs/SECURITY_MODEL.md)
+- [Evaluation plan](docs/EVALUATION_PLAN.md)
+- [Roadmap](docs/ROADMAP.md)

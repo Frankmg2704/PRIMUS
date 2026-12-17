@@ -206,3 +206,44 @@ Rust is a credible cross-platform runtime candidate; Kotlin integration is techn
 ## Source review policy
 
 Repository metrics, stars, README benchmark claims, and package-size claims are snapshots, not proof. Recheck source files, commit history, license, dependencies, and tests before basing architecture on an external project.
+
+
+## 2026-12-17 — deeper research and source-code inspection
+
+### Continual learning and experience transfer
+- **When Continual Learning Moves to Memory** (Hu, Long, Wang, 2026): https://arxiv.org/abs/2604.27003. The paper separates experience representation from memory organization/retrieval. It reports abstract procedures transferring better than detailed trajectories in tested sequential ALFWorld/BabyAI settings, while negative transfer harms difficult cases. Implication: keep episodes as evidence, selectively distill procedures, encode scope, test harmful reuse.
+- **ContinualSkillBench** (Guan et al., 2026): https://arxiv.org/abs/2608.03874. Five domains with 100 interconnected subtasks each. In-context adaptation is comparable to explicit skills on average; explicit skills help selectively. Implication: compare skills with a same-policy bounded recent-context baseline.
+- **AFTER** (Belikova et al., 2026): https://arxiv.org/abs/2606.23127. 382 tasks, six roles, 22 procedural skills, with local/cross-task/cross-role/cross-model evaluation. Implication: procedures need scope and transfer validation.
+- **Reflexion** (NeurIPS 2023): https://proceedings.neurips.cc/paper/2023/hash/1b44b878bb782e6954cd888628510e90-Abstract-Conference.html — feedback-derived reflections; treat as candidate knowledge.
+- **ExpeL** (2023): https://arxiv.org/abs/2308.10144 — extracts and selectively recalls experience insights.
+- **Voyager** (TMLR 2024): https://arxiv.org/abs/2305.16291 — curriculum and iterative skill library; executable skills deferred due risk.
+
+### Curiosity
+Poli et al. (2024), *Curiosity and the dynamics of optimal exploration*: https://doi.org/10.1016/j.tics.2024.02.001. Supports studying uncertainty reduction and learning progress rather than novelty count alone. PRIMUS will compare its bounded curiosity heuristic against FIFO, random, uncertainty-only, and user-priority baselines.
+
+### Memory security
+OWASP 2026 identifies Memory & Context Poisoning: https://genai.owasp.org/agentic-applications-2026/asi06-memory-context-poisoning/
+Research: MPBench https://arxiv.org/abs/2606.04329; MemPoison https://arxiv.org/abs/2607.14651; MemSecBench https://arxiv.org/abs/2607.27080.
+Implication: security is a core memory-write/retrieval design concern. Add trust zones, provenance, quarantine, namespace isolation, no self-corroboration, and a permission gate independent of model/memory.
+
+### Source code, tests, and licenses inspected
+All four repositories below had their exact LICENSE files read; each declares MIT. Code/tree and selected tests were inspected on 2026-12-17.
+
+- **oxgeneral/agentmem** — https://github.com/oxgeneral/agentmem. Inspected its ~130KB core.py and tests/test_core.py. Tests include FTS-only store with no embedder and deterministic HashEmbedding; coverage includes CRUD, namespaces, versioning, consolidation, procedures, migrations, import/export. Useful feature reference; central monolithic module is a maintainability caution.
+- **OpenAgentHQ/localmem-mcp** — https://github.com/OpenAgentHQ/localmem-mcp. Inspected store/search/tests. Hybrid retrieval blends FTS5 and cosine; query terms are quoted to avoid accidental FTS operators. update() mutates row in place; delete() removes it, so no temporal assertion history. Embedding model download is not acceptable as mandatory baseline.
+- **tigerless-labs/agent-memory** — https://github.com/tigerless-labs/agent-memory. Inspected Store, Manage.sleep(), dreaming.py, and tests. Markdown is canonical; SQLite derived index. Single write path; bounded proposal menu; decision ledger; reports; resumable/event-driven claims and locks. Strong auditability patterns, but substantial Python 3.12+ and host integration.
+- **AtomicBot-ai/atomic-agent** — https://github.com/AtomicBot-ai/atomic-agent. Inspected MemoryStore, lesson store, formation/retrieval docs, consolidator, lesson-application e2e test, bounded-growth note. FTS5 baseline, optional embeddings with fallback/scan ceiling; immutable lessons with activation and parent episodes; bounded candidate pages, leases, backoff and separate reflection path. The inspected e2e verifies lesson creation and later mention, not broad held-out transfer. Its E15 bounded-growth note is explicitly a scaffold without runner; not measured evidence.
+
+### Rust/Android and SQLite caveats
+- Rust Android targets support std but are Tier 2 and require NDK cross-compilation: https://doc.rust-lang.org/rustc/platform-support/android.html
+- UniFFI generates Kotlin bindings but does not package the native library; lifecycle/threading must be tested: https://mozilla.github.io/uniffi-rs/ and https://mozilla.github.io/application-services/book/android-faqs.html
+- FTS5 must be enabled in the exact SQLite build: https://www.sqlite.org/fts5.html and https://www.sqlite.org/compile.html
+- rusqlite bundled SQLite option: https://github.com/rusqlite/rusqlite
+
+### Decisions updated
+1. Separate episodes, semantic claims, and procedural memory.
+2. Candidate procedures carry activation/preconditions/scope/failure modes/parent evidence/validation.
+3. Record negative transfer and compare explicit skills with recent-context baseline.
+4. Memory poisoning is a first-release architecture threat.
+5. SQLite remains a prototype candidate; verify FTS5 on every target.
+6. Consolidation is bounded, resumable, idempotent, and event-triggered by default.

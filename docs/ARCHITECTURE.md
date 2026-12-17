@@ -207,3 +207,15 @@ Do not freeze numeric budgets based on guesses. Establish reference profiles, th
 - Specify tool permission policy and audit schema.
 - Determine Android packaging/binding shape from a feasibility spike.
 - Select test datasets and create a holdout set that is never used to tune the curiosity score.
+
+
+## 9. Research-driven constraints
+- Raw episodes are evidence, not automatically reusable instruction.
+- Candidate procedures include activation conditions, preconditions, scope, failure modes, parent episodes, and validation results.
+- Explicit procedure memory is compared with a same-policy bounded recent-context baseline.
+- Record negative transfer: memory can harm tasks even when retrieved content is semantically similar.
+- Memory formation is a trust boundary: model-generated text and external content remain untrusted until provenance/safety checks.
+- Memory poisoning tests span write, persistence, later retrieval, downstream decision, and selective repair.
+- Consolidation is manual/event-triggered by default; bounded, resumable, idempotent, and auditable.
+- SQLite is provisional canonical storage; FTS5 must be verified on each target.
+- See docs/LEARNING_AND_CURIOSITY.md, docs/SECURITY_MODEL.md, docs/EVALUATION_PLAN.md, and ADR-0002/0003.

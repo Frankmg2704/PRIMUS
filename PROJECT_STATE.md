@@ -110,4 +110,4 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 
 ## 8. Next concrete action
 
-Complete the next research pass on continual learning, curiosity/learning progress, knowledge provenance, agent memory and evaluation. Then run a minimal Rust feasibility spike (host build + SQLite + Android target + Kotlin binding), measure it, and update the language ADR before starting the production workspace.
+Implement an isolated feasibility spike: Rust host release CLI + SQLite migration + FTS5 verification + deterministic CRUD/query test. Attempt Android cross-compilation and Kotlin/UniFFI only after host checks pass. Record actual output and measurements before starting the production learning engine.

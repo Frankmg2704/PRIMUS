@@ -13,9 +13,9 @@
 - [x] Compare Rust, Python, Kotlin, Go, C++, and TypeScript.
 - [x] Record provisional core-language recommendation.
 - [x] Draft modular architecture and evaluation principles.
-- [ ] Inspect selected source implementations and tests in depth.
-- [ ] Expand study to continual learning, active learning, provenance, and skill acquisition.
-- [ ] Define first concrete PRIMUS learning task and holdout test set.
+- [x] Inspect selected source implementations, tests, and exact licenses in depth.
+- [x] Expand study to continual learning, active learning, provenance, skill acquisition, and memory security.
+- [x] Define first controlled PRIMUS learning task, baselines, metrics, and pilot holdout protocol.
 
 **Exit criteria:** research log contains comparable evidence, limitations, license notes, and explicit choices; core domain model and safety requirements are reviewable.
 
