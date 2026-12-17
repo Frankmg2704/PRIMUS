@@ -1,6 +1,6 @@
 # ADR-0009: Deterministic model-free procedure-transfer evaluation
 
-- **Status:** Implemented as a deterministic CI smoke harness with an opt-in three-seed Windows development pilot; substantive transfer conclusions remain pending.
+- **Status:** Accepted and implemented for the declared simulator; the three-seed development pilot is complete. Results support bounded transfer in the recovery family only; general learning remains unproven.
 - **Date:** 2026-12-17
 - **Related:** `docs/EVALUATION_PLAN.md`, `docs/LEARNING_AND_CURIOSITY.md`, ADR-0006.
 
@@ -47,7 +47,7 @@ Use isolated database files per condition. Restart each condition between traini
 ### Pilot protocol
 
 - Begin with a small smoke set to validate simulator transitions and result accounting.
-- Then run the development pilot specified in `docs/EVALUATION_PLAN.md`: 40 training and 40 held-out tasks overall (20 per family), repeated over predeclared seeds `4201`, `20261217`, and `8675309`.
+- The development pilot specified in `docs/EVALUATION_PLAN.md` uses 40 training and 40 held-out tasks overall (20 per family), repeated over predeclared seeds `4201`, `20261217`, and `8675309`. The pilot completed in Windows CI run `50114382726`.
 - Surface values and identifiers must differ between train and holdout. Holdout also changes at least one dependency or validation requirement.
 - Persist the exact manifest, task seeds, condition, software commit, memory snapshot/export digest, and resource limits for every run.
 - Keep raw task outcomes, failed actions, abstentions, retrieval decisions, and procedure versions. Do not exclude failures without documenting the reason.
@@ -83,8 +83,8 @@ Each baseline uses an isolated PRIMUS database. Before evaluation, all profiles 
 
 Windows CI run 50110705731 passed 30 Rust tests, 15 LAB-001 tests, Clippy, release build, CLI validation, and the 4-training/6-held-out-per-family v0.3 smoke. Its 12 held-out tasks produced B0 6/12, B1 0/12, B2 0/12, B3 6/12, and B4 8/12. B3 exposed two paired negative-transfer cases; B4 had none, improved two recovery cases over B0, and achieved 100% applicability/abstention precision and recall in that small test.
 
-This is a simulator-only smoke result, not statistical proof or evidence of general autonomous learning. The v0.3 generator rotates held-out scenario assignment by seed modulo 3. The full protocol remains 20 training and 20 held-out tasks per family across the three predeclared seeds `4201`, `20261217`, and `8675309`.
-## Consequences
+This is a simulator-only smoke result, not statistical proof or evidence of general autonomous learning. The v0.3 generator rotates held-out scenario assignment by seed modulo 3. The full protocol completed across all three predeclared seeds. Aggregate results and interpretation are recorded in [LAB-001 multi-seed results](../LAB_001_MULTI_SEED_RESULTS.md).
+## Three-seed result (simulator-scoped)\n\nAcross 120 held-out task instances, B0 succeeded on 60 (50.0%), B3 on 60 (50.0%), and B4 on 80 (66.7%). B4 added 20 successes, all in validation/recovery (20/60 to 40/60); order-flow success was unchanged at 40/60. B4 had no paired regressions across the three seeds, with 100% applicability/abstention precision and recall against the simulator's own scope labels. B3 produced 20 negative-transfer cases, offset by 20 gains. B1 and B2 each had 60 regressions versus B0 because raw episodic references were not parameterized. See [the complete report](../LAB_001_MULTI_SEED_RESULTS.md).\n\nThis does not establish statistical significance, general procedure discovery, or broad intelligence: the action vocabulary, simulator, procedure abstraction and applicability rules are deterministic and hand-specified.\n\n## Consequences
 
 - The first learning claims will be falsifiable and scoped.
 - The lab can compare memory policies without an LLM and without spending model RAM on the reference PC.
