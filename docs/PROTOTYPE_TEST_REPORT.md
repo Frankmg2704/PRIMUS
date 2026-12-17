@@ -226,6 +226,28 @@ Commit: `676a419d0d0419cb0acb21b0ef935dbfa721135422a65d1d7f59105e2e7fb08a`
 
 Full seed-level summaries, paired changes, profile hashes, and interpretation boundaries are documented in `docs/LAB_001_MULTI_SEED_RESULTS.md`.
 
+## Run 50118999695 — LAB-001 v0.4 conditional-branch multi-seed pilot
+
+Commit: `d36cdad56a3085d1ae2d665739d330de51207bcd3197bebf4efda8aa7f9d340b`
+
+- Strict Rust formatting passed.
+- Rust unit tests: **30 passed, 0 failed**.
+- LAB-001 Python tests: **15 passed, 0 failed**.
+- Clippy passed with `-D warnings`; Windows x86-64 release build passed.
+- Full Windows CLI validation, v0.4 smoke pilot, and the three-seed full development pilot all passed.
+- Seeds: `4201`, `20261217`, `8675309`; each used 20 training and 20 held-out tasks per family.
+- Totals: 120 training, 120 held-out, and 600 baseline/task evaluations.
+- Every isolated profile was exported to JSONL, imported into a fresh database, checked with `doctor`, and queried after restart.
+- Aggregate held-out success: B0 **60/120 (50.0%)**; B1 **0/120**; B2 **0/120**; B3 **40/120 (33.3%)**; B4 **100/120 (83.3%)**.
+- Per-family: B0 order flow **40/60**, recovery **20/60**; B4 order flow **60/60**, recovery **40/60**. B4 added 20 successes in each family.
+- B4 improved 13, 13, and 14 paired tasks over B0 across the three seeds, with **zero paired regressions**. All 100 supported procedure attempts selected a sequence that completed the simulator task; B4 abstained on all 20 unseen `missing_source` cases. Action-budget violations: zero.
+- B3's latest/default branch succeeded on only 40/120 and created **60 paired negative-transfer cases**. B1/B2 each created 60 regressions because raw episodes retained old task references.
+- Extracted branch keys were stable across all seeds: order flow `audit_required` (two branches; ignored `batch_size`); recovery `error_class` (two branches; ignored `record_count` and `recoverable`).
+- Branch selection and applicability are evaluated against simulator-defined state/required actions. The extractor is a deterministic greedy heuristic; training uses oracle-generated successful demonstrations. This is not evidence of autonomous discovery or general real-world intelligence.
+- Runner was GitHub-hosted Windows; it did not measure the H81M-CT / i3-4170 PC.
+
+Complete seed-level tables, resource exports, profile digests, and interpretation limits are in `docs/LAB_001_V04_MULTI_SEED_RESULTS.md`.
+
 ## What remains unverified
 
 - The executable has not yet been run on the user's physical H81M-CT / i3-4170 PC.
