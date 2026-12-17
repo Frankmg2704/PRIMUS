@@ -206,6 +206,26 @@ Commit: `1c7f064f89b67a1cbaa98d055327486ee074b6205fb9e6adae4b1df5bb962304`
 - The run used a GitHub-hosted Windows runner, not the H81M-CT / i3-4170 reference PC.
 
 The workflow has an opt-in full pilot: 20 training and 20 held-out tasks per family across seeds `4201`, `20261217`, and `8675309`. It is triggered through the `workflow_dispatch` input `run_full_lab001=true`; this full experiment has not yet been executed.
+## Run 50114382726 — LAB-001 three-seed full pilot
+
+Commit: `676a419d0d0419cb0acb21b0ef935dbfa721135422a65d1d7f59105e2e7fb08a`
+
+- Strict Rust formatting passed.
+- Rust unit tests: **30 passed, 0 failed**.
+- LAB-001 Python simulator tests: **15 passed, 0 failed**.
+- Clippy, Windows x86-64 release build, and the full three-seed pilot passed.
+- Seeds: `4201`, `20261217`, and `8675309`; each used 20 training and 20 held-out tasks per family.
+- Totals: 120 training tasks, 120 held-out tasks, 600 baseline/task evaluations (five baselines for each held-out task).
+- All five isolated profiles for each seed were exported, imported into new databases, checked with `doctor`, and queried after restart.
+- Aggregate success: B0 **60/120 (50.0%)**; B1 **0/120**; B2 **0/120**; B3 **60/120 (50.0%)**; B4 **80/120 (66.7%)**.
+- Per-family: B0 order flow **40/60**, recovery **20/60**; B4 order flow **40/60**, recovery **40/60**. All 20 additional B4 successes were recovery tasks.
+- B4 improved 7, 6, and 7 tasks over B0 in the three seeds, with **zero paired regressions**. Its applicability and abstention precision/recall were each **100%** against the simulator's hand-coded scope labels; action-budget violations were zero.
+- B3 produced 20 paired negative-transfer cases, balanced by 20 gains; B1 and B2 each produced 60 paired regressions because raw task references were not parameterized to new tasks.
+- The runner used deterministic oracle demonstrations and hand-specified procedure abstraction/applicability rules. This is not proof of autonomous procedure discovery or generalized learning. The scenario generator varies held-out placement by seed; the three seeds are not independent real-world datasets.
+- GitHub-hosted Windows runner only. This does not measure the H81M-CT / i3-4170 reference PC.
+
+Full seed-level summaries, paired changes, profile hashes, and interpretation boundaries are documented in `docs/LAB_001_MULTI_SEED_RESULTS.md`.
+
 ## What remains unverified
 
 - The executable has not yet been run on the user's physical H81M-CT / i3-4170 PC.
