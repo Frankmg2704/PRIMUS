@@ -1283,11 +1283,8 @@ pub fn backup_database(conn: &Connection, destination: impl AsRef<Path>) -> Resu
                 "backup schema version {version} does not match expected {SCHEMA_VERSION}"
             ));
         }
-        destination_connection
-            .query_row("SELECT COUNT(*) FROM knowledge_fts", [], |row| {
-                row.get::<_, i64>(0)
-            })
-            .context("checking FTS5 index in backup")?;
+        verify_fts_index(&destination_connection)
+            .context("verifying FTS5 index in backup")?;
         let foreign_key_violations: i64 = destination_connection.query_row(
             "SELECT COUNT(*) FROM pragma_foreign_key_check",
             [],
@@ -2180,14 +2177,13 @@ fn validate_imported_database(conn: &Connection, expected: &JsonlCounts) -> Resu
         return Err(anyhow!("imported database failed SQLite integrity_check"));
     }
 
-    let fts_rows: i64 =
-        conn.query_row("SELECT COUNT(*) FROM knowledge_fts", [], |row| row.get(0))?;
     let actual_counts = jsonl_counts(conn)?;
-    if actual_counts != *expected || fts_rows as u64 != actual_counts.knowledge {
+    if actual_counts != *expected {
         return Err(anyhow!(
-            "imported database counts or FTS index do not match the JSONL manifest"
+            "imported database counts do not match the JSONL manifest"
         ));
     }
+    verify_fts_index(conn).context("verifying rebuilt FTS5 index after JSONL import")?;
 
     let foreign_key_violations: i64 =
         conn.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |row| {
@@ -2362,6 +2358,46 @@ pub fn import_jsonl_database(
     }
 
     Ok(destination.to_path_buf())
+}
+
+fn verify_fts_index_in_transaction(conn: &Connection) -> Result<()> {
+    conn.execute(
+        "INSERT INTO knowledge_fts(knowledge_fts, rank) VALUES ('integrity-check', 1)",
+        [],
+    )
+    .context("checking FTS5 index against canonical knowledge content")?;
+
+    let knowledge_count: i64 =
+        conn.query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))?;
+    let fts_count: i64 =
+        conn.query_row("SELECT COUNT(*) FROM knowledge_fts", [], |row| row.get(0))?;
+    if fts_count != knowledge_count {
+        return Err(anyhow!(
+            "FTS5 row count mismatch: index={fts_count}, knowledge={knowledge_count}"
+        ));
+    }
+    Ok(())
+}
+
+/// Verify that the FTS5 index matches the canonical knowledge table.
+pub fn verify_fts_index(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    verify_fts_index_in_transaction(&tx)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Rebuild only the derived FTS5 index; canonical claims and evidence are untouched.
+pub fn rebuild_fts_index(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "INSERT INTO knowledge_fts(knowledge_fts) VALUES ('rebuild')",
+        [],
+    )
+    .context("rebuilding FTS5 index from canonical knowledge content")?;
+    verify_fts_index_in_transaction(&tx)?;
+    tx.commit()?;
+    Ok(())
 }
 
 pub fn integrity_check(conn: &Connection) -> Result<String> {
