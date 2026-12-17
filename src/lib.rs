@@ -1,6 +1,9 @@
 use anyhow::{anyhow, Context, Result};
 use rusqlite::{backup::Backup, params, Connection, OpenFlags, OptionalExtension};
-use std::fs;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::fs::{self, File, OpenOptions};
+use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
@@ -202,6 +205,123 @@ pub struct LinkedEvidence {
     pub evidence: EvidenceRecord,
     pub relation: EvidenceRelation,
 }
+
+const JSONL_FORMAT_VERSION: u32 = 1;
+const MAX_JSONL_FILE_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_JSONL_LINE_BYTES: usize = 2 * 1024 * 1024;
+const MAX_JSONL_RECORDS: usize = 200_000;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlCounts {
+    schema_migrations: u64,
+    knowledge: u64,
+    evidence: u64,
+    knowledge_evidence: u64,
+    audit_events: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlHeader {
+    format: String,
+    format_version: u32,
+    schema_version: i64,
+    exported_at: i64,
+    counts: JsonlCounts,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlSchemaMigration {
+    version: i64,
+    applied_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlKnowledge {
+    rowid: i64,
+    id: String,
+    kind: String,
+    text: String,
+    status: String,
+    source: String,
+    created_at: i64,
+    supersedes_id: Option<String>,
+    legacy_status: String,
+    support_state: String,
+    lifecycle_state: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlEvidence {
+    id: String,
+    origin_type: String,
+    source_family: String,
+    locator: Option<String>,
+    title: Option<String>,
+    content_sha256: Option<String>,
+    excerpt: Option<String>,
+    observed_at: Option<i64>,
+    captured_at: i64,
+    ingested_at: i64,
+    trust_zone: String,
+    review_note: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlKnowledgeEvidence {
+    knowledge_id: String,
+    evidence_id: String,
+    relation: String,
+    created_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlAuditEvent {
+    id: String,
+    entity_type: String,
+    entity_id: String,
+    event_type: String,
+    actor: String,
+    reason: String,
+    from_value: Option<String>,
+    to_value: Option<String>,
+    created_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlFooter {
+    counts: JsonlCounts,
+    sha256: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum JsonlLine {
+    Header(JsonlHeader),
+    SchemaMigration(JsonlSchemaMigration),
+    Knowledge(JsonlKnowledge),
+    Evidence(JsonlEvidence),
+    KnowledgeEvidence(JsonlKnowledgeEvidence),
+    AuditEvent(JsonlAuditEvent),
+    Footer(JsonlFooter),
+}
+
+struct ValidatedJsonl {
+    header: JsonlHeader,
+    schema_migrations: Vec<JsonlSchemaMigration>,
+    knowledge: Vec<JsonlKnowledge>,
+    evidence: Vec<JsonlEvidence>,
+    links: Vec<JsonlKnowledgeEvidence>,
+    audit_events: Vec<JsonlAuditEvent>,
+}
+
 
 pub fn open_database(path: impl AsRef<Path>) -> Result<Connection> {
     let path = path.as_ref();
