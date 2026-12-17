@@ -193,6 +193,19 @@ Commit: `b4fd1f57259b10f3412b0a22486c7853eee6c76f61a1c6a330558cc3bbc3bd5c`
 - CI ran on a GitHub-hosted Windows runner, not the H81M-CT / i3-4170 reference PC.
 
 The full 20-training/20-held-out-per-family pilot across multiple seeds remains pending. See `docs/LAB_001_RUNBOOK.md` and `docs/EVALUATION_PLAN.md` for protocol and interpretation limits.
+## Run 50110705731 — PRIMUS-LAB-001 v0.3 seed-sensitive smoke
+
+Commit: `1c7f064f89b67a1cbaa98d055327486ee074b6205fb9e6adae4b1df5bb962304`
+
+- Strict Rust formatting passed; Rust unit tests: **30 passed, 0 failed**.
+- LAB-001 Python simulator tests: **15 passed, 0 failed**.
+- Clippy, Windows x86-64 release build, full PowerShell validation, and the model-free five-policy smoke all passed.
+- Seed 4201 generated an explicit scenario offset of 1 modulo 3. The generator now varies the held-out scenario assignment by seed, not only task-reference values.
+- The smoke result remained B0 **6/12**, B1 **0/12**, B2 **0/12**, B3 **6/12**, and B4 **8/12**. B3 had two paired negative-transfer cases; B4 had none, and retained 100% applicability/abstention precision and recall in this 12-task split.
+- Every profile was exported to JSONL, imported into a fresh database, checked with `doctor`, and queried after restart.
+- The run used a GitHub-hosted Windows runner, not the H81M-CT / i3-4170 reference PC.
+
+The workflow has an opt-in full pilot: 20 training and 20 held-out tasks per family across seeds `4201`, `20261217`, and `8675309`. It is triggered through the `workflow_dispatch` input `run_full_lab001=true`; this full experiment has not yet been executed.
 ## What remains unverified
 
 - The executable has not yet been run on the user's physical H81M-CT / i3-4170 PC.
