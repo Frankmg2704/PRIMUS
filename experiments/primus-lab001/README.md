@@ -5,10 +5,10 @@ This experiment compares five model-free memory policies in a deterministic type
 ## Compared baselines
 
 - **B0 — no memory:** fixed safe baseline plans.
-- **B1 — bounded recent context:** reuses one of the latest raw training episodes held in process memory.
-- **B2 — raw episode retrieval:** retrieves a stored episode through PRIMUS FTS5 administrative search.
-- **B3 — abstract procedure:** retrieves a curated procedure through evidence-gated answer search but ignores its applicability conditions.
-- **B4 — selective procedure:** retrieves the same type of procedure and checks activation conditions before applying it; otherwise it abstains.
+- **B1 — bounded recent context:** reuses the latest episode for the task family from the four most recent interleaved training episodes (two per family), without variant filtering.
+- **B2 — raw episode retrieval:** retrieves an episode for the task family through PRIMUS FTS5 administrative search, without exact variant filtering. Its task-specific reference remains bound to the original episode.
+- **B3 — abstract procedure:** retrieves the curated procedure for the family through evidence-gated answer search but ignores its variant/applicability conditions.
+- **B4 — selective procedure:** checks the procedure's activation/scope conditions before applying it; if out of scope, it abstains from that procedure and uses the declared generic fallback.
 
 Each condition has its own isolated PRIMUS database. B2–B4 store training episodes. B3–B4 derive an abstract typed action skeleton from repeated training episodes, replace task-specific identifiers with a parameter slot, and store it as a procedure supported by a curated simulator outcome. The final profile for every condition is exported to JSONL.
 
@@ -40,6 +40,6 @@ The runner refuses to overwrite a non-empty output directory.
 
 ## Interpretation limits
 
-The default CI run is a small smoke pilot (4 training and 6 held-out tasks per family, one declared seed). It validates reproducibility, persistence, retrieval, and expected policy differences. It is not statistically conclusive. The development pilot in `docs/EVALUATION_PLAN.md` requires more tasks and multiple seeds (40 training and 40 held-out tasks per family).
+The CI smoke run uses 4 training and 6 held-out tasks per family (8 training and 12 held-out tasks overall, seed 4201). The full development pilot uses 20 training and 20 held-out tasks per family and should be repeated over multiple seeds. It validates reproducibility, persistence, retrieval, and expected policy differences. It is not statistically conclusive. The development pilot in `docs/EVALUATION_PLAN.md` requires 40 training and 40 held-out tasks overall (20 per family), repeated over multiple seeds.
 
 A successful simulator result is evidence of transfer only within this declared toy environment. It is not proof of generalized learning, autonomous intelligence, or real-world procedure safety. No model is used. The executable PRIMUS memory engine is real; the task world and action vocabulary are synthetic and isolated.
