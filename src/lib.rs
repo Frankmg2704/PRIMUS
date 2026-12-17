@@ -1216,9 +1216,11 @@ mod tests {
         )
         .unwrap();
 
-        assert!(search_answerable_records(&conn, "controlled answerable", 10)
-            .unwrap()
-            .is_empty());
+        assert!(
+            search_answerable_records(&conn, "controlled answerable", 10)
+                .unwrap()
+                .is_empty()
+        );
 
         let supporting = add_evidence(
             &conn,
@@ -1248,8 +1250,7 @@ mod tests {
         )
         .unwrap();
 
-        let answerable =
-            search_answerable_records(&conn, "controlled answerable", 10).unwrap();
+        let answerable = search_answerable_records(&conn, "controlled answerable", 10).unwrap();
         assert_eq!(answerable.len(), 1);
         assert_eq!(answerable[0].support_state, ClaimSupport::Supported);
 
@@ -1282,7 +1283,10 @@ mod tests {
         .unwrap();
 
         assert_eq!(
-            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            get_record(&conn, &record.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
             ClaimSupport::Contested
         );
         assert!(
@@ -1354,11 +1358,9 @@ mod tests {
 
         let conn = Connection::open(&path).unwrap();
         let version: i64 = conn
-            .query_row(
-                "SELECT MAX(version) FROM schema_migrations",
-                [],
-                |row| row.get(0),
-            )
+            .query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
+                row.get(0)
+            })
             .unwrap();
         assert_eq!(version, 1);
 
@@ -1373,9 +1375,11 @@ mod tests {
         assert_eq!(columns, 0, "partial ALTER TABLE changes must roll back");
 
         let text: String = conn
-            .query_row("SELECT text FROM knowledge WHERE id = 'preserved'", [], |row| {
-                row.get(0)
-            })
+            .query_row(
+                "SELECT text FROM knowledge WHERE id = 'preserved'",
+                [],
+                |row| row.get(0),
+            )
             .unwrap();
         assert_eq!(text, "Must survive rollback");
     }
