@@ -3385,6 +3385,37 @@ mod tests {
     }
 
     #[test]
+    fn fts5_integrity_detects_stale_index_and_rebuild_repairs_it() {
+        let (_dir, conn) = db();
+        let record = add_record(
+            &conn,
+            "fact",
+            "A canonical memory entry for FTS repair testing",
+            "provisional",
+            "test:fts-rebuild",
+            None,
+        )
+        .unwrap();
+
+        verify_fts_index(&conn).unwrap();
+        conn.execute(
+            "INSERT INTO knowledge_fts(knowledge_fts) VALUES ('delete-all')",
+            [],
+        )
+        .unwrap();
+        assert!(
+            verify_fts_index(&conn).is_err(),
+            "FTS5 verification must compare the index to canonical content"
+        );
+
+        rebuild_fts_index(&conn).unwrap();
+        verify_fts_index(&conn).unwrap();
+        let matches = search_records(&conn, "canonical memory FTS repair", 10).unwrap();
+        assert_eq!(matches.len(), 1);
+        assert_eq!(matches[0].id, record.id);
+    }
+
+    #[test]
     fn jsonl_line_reader_enforces_limit_before_extending_buffer() {
         let oversized = vec![b'x'; MAX_JSONL_LINE_BYTES + 1];
         let mut reader = std::io::Cursor::new(oversized);
