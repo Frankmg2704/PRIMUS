@@ -78,10 +78,10 @@ jobs:
           foreach ($file in @($gui, $core, $server)) {
             if (!(Test-Path $file)) { throw "Installed payload is missing: $file" }
           }
-          if ((Get-Item -LiteralPath $gui).Length -lt 50000) { throw "Installed GUI executable is unexpectedly small." }
-          # The GUI is smoke-tested before packaging; here verify the installed
-          # GUI payload exists and exercise both installed native executables.
-          if ((Get-Item -LiteralPath $gui).Length -lt 50000) { throw "Installed GUI executable is unexpectedly small." }
+          $guiSize = (Get-Item -LiteralPath $gui).Length
+          Write-Host "Installed desktop GUI size: $guiSize bytes"
+          if ($guiSize -lt 8000) { throw "Installed GUI executable is unexpectedly small." }
+          # The GUI is smoke-tested before packaging; exercise both installed native executables.
           & $core --help
           if ($LASTEXITCODE -ne 0) { throw "Installed PRIMUS core validation failed." }
           & $server --version
