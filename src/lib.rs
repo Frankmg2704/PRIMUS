@@ -383,13 +383,15 @@ fn migrate_v2(conn: &Connection) -> Result<()> {
 
     insert_audit_event(
         &tx,
-        "schema",
-        "2",
-        "schema_migrated",
-        "migration",
-        "Migrated schema v1 to v2 using conservative epistemic mapping.",
-        Some("1"),
-        Some("2"),
+        AuditEvent {
+            entity_type: "schema",
+            entity_id: "2",
+            event_type: "schema_migrated",
+            actor: "migration",
+            reason: "Migrated schema v1 to v2 using conservative epistemic mapping.",
+            from_value: Some("1"),
+            to_value: Some("2"),
+        },
     )?;
     tx.execute(
         "INSERT INTO schema_migrations(version, applied_at) VALUES (?1, ?2)",
@@ -453,13 +455,15 @@ pub fn add_record(
 
     insert_audit_event(
         &tx,
-        "knowledge",
-        &record.id,
-        "knowledge_created",
-        "user_or_host",
-        "Created a new candidate memory record.",
-        None,
-        Some(ClaimSupport::Candidate.as_str()),
+        AuditEvent {
+            entity_type: "knowledge",
+            entity_id: &record.id,
+            event_type: "knowledge_created",
+            actor: "user_or_host",
+            reason: "Created a new candidate memory record.",
+            from_value: None,
+            to_value: Some(ClaimSupport::Candidate.as_str()),
+        },
     )?;
 
     if let Some(previous_id) = supersedes_id {
@@ -470,13 +474,15 @@ pub fn add_record(
         .context("marking predecessor as superseded")?;
         insert_audit_event(
             &tx,
-            "knowledge",
-            previous_id,
-            "knowledge_superseded",
-            "user_or_host",
-            "A newer record explicitly superseded this record.",
-            Some(MemoryLifecycle::Active.as_str()),
-            Some(MemoryLifecycle::Superseded.as_str()),
+            AuditEvent {
+                entity_type: "knowledge",
+                entity_id: previous_id,
+                event_type: "knowledge_superseded",
+                actor: "user_or_host",
+                reason: "A newer record explicitly superseded this record.",
+                from_value: Some(MemoryLifecycle::Active.as_str()),
+                to_value: Some(MemoryLifecycle::Superseded.as_str()),
+            },
         )?;
     }
 
@@ -598,13 +604,15 @@ pub fn add_evidence(conn: &Connection, input: &EvidenceInput) -> Result<Evidence
     .context("inserting evidence record")?;
     insert_audit_event(
         &tx,
-        "evidence",
-        &record.id,
-        "evidence_created",
-        "user_or_host",
-        "Evidence is untrusted until explicitly reviewed.",
-        None,
-        Some(EvidenceTrustZone::Untrusted.as_str()),
+        AuditEvent {
+            entity_type: "evidence",
+            entity_id: &record.id,
+            event_type: "evidence_created",
+            actor: "user_or_host",
+            reason: "Evidence is untrusted until explicitly reviewed.",
+            from_value: None,
+            to_value: Some(EvidenceTrustZone::Untrusted.as_str()),
+        },
     )?;
     tx.commit()?;
     Ok(record)
@@ -625,13 +633,15 @@ pub fn link_evidence(
     .context("linking evidence to knowledge")?;
     insert_audit_event(
         &tx,
-        "knowledge",
-        knowledge_id,
-        "evidence_linked",
-        "user_or_host",
-        "Linked a provenance record; untrusted evidence does not promote claim support.",
-        None,
-        Some(relation.as_str()),
+        AuditEvent {
+            entity_type: "knowledge",
+            entity_id: knowledge_id,
+            event_type: "evidence_linked",
+            actor: "user_or_host",
+            reason: "Linked a provenance record; untrusted evidence does not promote claim support.",
+            from_value: None,
+            to_value: Some(relation.as_str()),
+        },
     )?;
     recompute_claim_support(&tx, knowledge_id)?;
     tx.commit()?;
@@ -664,13 +674,15 @@ pub fn review_evidence(
     )?;
     insert_audit_event(
         &tx,
-        "evidence",
-        evidence_id,
-        "evidence_trust_reviewed",
-        "user_review",
-        reason.trim(),
-        Some(previous.as_str()),
-        Some(trust_zone.as_str()),
+        AuditEvent {
+            entity_type: "evidence",
+            entity_id: evidence_id,
+            event_type: "evidence_trust_reviewed",
+            actor: "user_review",
+            reason: reason.trim(),
+            from_value: Some(previous.as_str()),
+            to_value: Some(trust_zone.as_str()),
+        },
     )?;
 
     let mut statement =
@@ -749,13 +761,15 @@ pub fn set_claim_refuted(conn: &Connection, knowledge_id: &str, reason: &str) ->
     )?;
     insert_audit_event(
         &tx,
-        "knowledge",
-        knowledge_id,
-        "claim_refuted",
-        "user_review",
-        reason.trim(),
-        Some(previous.as_str()),
-        Some(ClaimSupport::Refuted.as_str()),
+        AuditEvent {
+            entity_type: "knowledge",
+            entity_id: knowledge_id,
+            event_type: "claim_refuted",
+            actor: "user_review",
+            reason: reason.trim(),
+            from_value: Some(previous.as_str()),
+            to_value: Some(ClaimSupport::Refuted.as_str()),
+        },
     )?;
     tx.commit()?;
     Ok(())
@@ -806,28 +820,31 @@ fn recompute_claim_support(conn: &Connection, knowledge_id: &str) -> Result<()> 
         )?;
         insert_audit_event(
             conn,
-            "knowledge",
-            knowledge_id,
-            "claim_support_changed",
-            "deterministic_evidence_policy",
-            "Recomputed claim support from curated evidence and distinct source families.",
-            Some(previous.as_str()),
-            Some(next.as_str()),
+            AuditEvent {
+                entity_type: "knowledge",
+                entity_id: knowledge_id,
+                event_type: "claim_support_changed",
+                actor: "deterministic_evidence_policy",
+                reason: "Recomputed claim support from curated evidence and distinct source families.",
+                from_value: Some(previous.as_str()),
+                to_value: Some(next.as_str()),
+            },
         )?;
     }
     Ok(())
 }
 
-fn insert_audit_event(
-    conn: &Connection,
-    entity_type: &str,
-    entity_id: &str,
-    event_type: &str,
-    actor: &str,
-    reason: &str,
-    from_value: Option<&str>,
-    to_value: Option<&str>,
-) -> Result<()> {
+struct AuditEvent<'a> {
+    entity_type: &'a str,
+    entity_id: &'a str,
+    event_type: &'a str,
+    actor: &'a str,
+    reason: &'a str,
+    from_value: Option<&'a str>,
+    to_value: Option<&'a str>,
+}
+
+fn insert_audit_event(conn: &Connection, event: AuditEvent<'_>) -> Result<()> {
     conn.execute(
         "INSERT INTO audit_events(
             id, entity_type, entity_id, event_type, actor, reason,
@@ -835,13 +852,13 @@ fn insert_audit_event(
          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             Uuid::new_v4().to_string(),
-            entity_type,
-            entity_id,
-            event_type,
-            actor,
-            reason,
-            from_value,
-            to_value,
+            event.entity_type,
+            event.entity_id,
+            event.event_type,
+            event.actor,
+            event.reason,
+            event.from_value,
+            event.to_value,
             now_unix()?
         ],
     )?;
