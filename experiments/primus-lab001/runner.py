@@ -437,11 +437,16 @@ def run_pilot(args: argparse.Namespace) -> Path:
     (output / "profiles").mkdir()
 
     families = ("order_flow", "recovery")
-    train_tasks = generate_tasks("train", families, args.train_per_family, args.seed)
+    # Interleave families so the bounded recent-context baseline has both types
+    # in its four-item window instead of inheriting a family-order artifact.
+    train_tasks = [
+        make_task(family, "train", index, args.seed)
+        for index in range(args.train_per_family)
+        for family in families
+    ]
     holdout_tasks = generate_tasks("holdout", families, args.holdout_per_family, args.seed)
     training = [episode_payload(task) for task in train_tasks]
     by_family = {family: [item for item in training if item["family"] == family] for family in families}
-    procedures = {family: derive_procedure(family, items) for family, items in by_family.items()}
 
     manifest = {
         "lab_version": LAB_VERSION,
@@ -471,11 +476,14 @@ def run_pilot(args: argparse.Namespace) -> Path:
 
         for baseline in ("B2", "B3", "B4"):
             for family in families:
+                stored_episodes = []
                 for episode in by_family[family]:
-                    profiles[baseline].add_episode(dict(episode))
-        for baseline in ("B3", "B4"):
-            for family in families:
-                profiles[baseline].add_procedure(dict(procedures[family]))
+                    payload = dict(episode)
+                    profiles[baseline].add_episode(payload)
+                    stored_episodes.append(payload)
+                if baseline in ("B3", "B4"):
+                    procedure = derive_procedure(family, stored_episodes)
+                    profiles[baseline].add_procedure(procedure)
 
         for baseline in BASELINES:
             for task in holdout_tasks:
