@@ -39,7 +39,8 @@ internal sealed class MainWindow : Form {
   root.Controls.Add(new Label{Text="IA local · CPU · Tus conversaciones permanecen en este equipo.",AutoSize=true,ForeColor=Color.DimGray,Padding=new Padding(2,8,2,0)},0,3);SetChatEnabled(false);
  }
  void LoadSettings(){threads.Value=2;context.Value=2048;string f=Path.Combine(dataDir,"desktop.conf");if(!File.Exists(f))return;foreach(string l in File.ReadAllLines(f)){string[]p=l.Split(new[]{'='},2);decimal n;if(p.Length==2&&decimal.TryParse(p[1],out n)){if(p[0]=="threads")threads.Value=Math.Max(1,Math.Min(4,n));if(p[0]=="context")context.Value=Math.Max(512,Math.Min(8192,n));}}}
- static string QuoteArg(string value){return "\\"" + value.Replace("\\"", "\\\\\\"") + "\\"";}\n void SaveSettings(){File.WriteAllLines(Path.Combine(dataDir,"desktop.conf"),new[]{"threads="+threads.Value,"context="+context.Value});}
+ static string QuoteArg(string value) { return "\"" + value.Replace("\"", "\\\"") + "\""; }
+ void SaveSettings()(){File.WriteAllLines(Path.Combine(dataDir,"desktop.conf"),new[]{"threads="+threads.Value,"context="+context.Value});}
  void RefreshModels(){string selected=models.SelectedItem as string;models.Items.Clear();foreach(string f in Directory.GetFiles(modelDir,"*.gguf"))models.Items.Add(f);if(models.Items.Count>0)models.SelectedIndex=0;if(selected!=null&&models.Items.Contains(selected))models.SelectedItem=selected;if(models.Items.Count==0)Append("Copia el modelo .gguf en: "+modelDir+Environment.NewLine+"Luego pulsa Iniciar modelo."+Environment.NewLine);}
  async Task StartChat(){
   if(chat!=null&&!chat.HasExited)return;RefreshModels();if(models.SelectedItem==null){MessageBox.Show("No hay un modelo GGUF. Pulsa Abrir modelos y copia allí el archivo.","PRIMUS");return;}
