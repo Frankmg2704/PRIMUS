@@ -867,6 +867,32 @@ fn insert_audit_event(conn: &Connection, event: AuditEvent<'_>) -> Result<()> {
     Ok(())
 }
 
+/// Return only active claims that have admissible evidence support.
+/// Candidate, contested, refuted, superseded, and archived claims are never
+/// eligible for automatic answer generation.
+pub fn search_answerable_records(
+    conn: &Connection,
+    query: &str,
+    limit: usize,
+) -> Result<Vec<KnowledgeRecord>> {
+    let Some(fts_query) = build_fts_query(query) else {
+        return Ok(Vec::new());
+    };
+    let mut stmt = conn.prepare(
+        "SELECT k.id, k.kind, k.text, k.status, k.source, k.created_at, k.supersedes_id,
+                k.support_state, k.lifecycle_state, k.legacy_status
+         FROM knowledge_fts f JOIN knowledge k ON k.rowid = f.rowid
+         WHERE knowledge_fts MATCH ?1
+           AND k.lifecycle_state = 'active'
+           AND k.support_state IN ('supported','corroborated')
+         ORDER BY bm25(knowledge_fts), k.created_at DESC, k.id ASC
+         LIMIT ?2",
+    )?;
+    let rows = stmt.query_map(params![fts_query, limit.min(100) as i64], row_to_record)?;
+    rows.collect::<rusqlite::Result<Vec<_>>>()
+        .context("searching answerable knowledge")
+}
+
 pub fn schema_version(conn: &Connection) -> Result<i64> {
     Ok(conn.query_row(
         "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
@@ -1175,6 +1201,183 @@ mod tests {
             )
             .unwrap();
         assert_eq!(migration_events, 1);
+    }
+
+    #[test]
+    fn answerable_search_requires_curated_support_and_excludes_conflicts() {
+        let (_dir, conn) = db();
+        let record = add_record(
+            &conn,
+            "fact",
+            "The controlled answerable retrieval test",
+            "verified",
+            "legacy:manual",
+            None,
+        )
+        .unwrap();
+
+        assert!(search_answerable_records(&conn, "controlled answerable", 10)
+            .unwrap()
+            .is_empty());
+
+        let supporting = add_evidence(
+            &conn,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Document,
+                source_family: "primary-source".to_owned(),
+                locator: None,
+                title: None,
+                content_sha256: None,
+                excerpt: None,
+                observed_at: None,
+            },
+        )
+        .unwrap();
+        link_evidence(
+            &conn,
+            &record.id,
+            &supporting.id,
+            EvidenceRelation::Supports,
+        )
+        .unwrap();
+        review_evidence(
+            &conn,
+            &supporting.id,
+            EvidenceTrustZone::Curated,
+            "Reviewed source content.",
+        )
+        .unwrap();
+
+        let answerable =
+            search_answerable_records(&conn, "controlled answerable", 10).unwrap();
+        assert_eq!(answerable.len(), 1);
+        assert_eq!(answerable[0].support_state, ClaimSupport::Supported);
+
+        let conflicting = add_evidence(
+            &conn,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Document,
+                source_family: "independent-counter-source".to_owned(),
+                locator: None,
+                title: None,
+                content_sha256: None,
+                excerpt: None,
+                observed_at: None,
+            },
+        )
+        .unwrap();
+        link_evidence(
+            &conn,
+            &record.id,
+            &conflicting.id,
+            EvidenceRelation::Contradicts,
+        )
+        .unwrap();
+        review_evidence(
+            &conn,
+            &conflicting.id,
+            EvidenceTrustZone::Curated,
+            "Reviewed contradictory source.",
+        )
+        .unwrap();
+
+        assert_eq!(
+            get_record(&conn, &record.id).unwrap().unwrap().support_state,
+            ClaimSupport::Contested
+        );
+        assert!(
+            search_answerable_records(&conn, "controlled answerable", 10)
+                .unwrap()
+                .is_empty(),
+            "contested claims must not enter automatic answer context"
+        );
+        assert_eq!(
+            search_records(&conn, "controlled answerable", 10)
+                .unwrap()
+                .len(),
+            1,
+            "administrative search should still expose the contested record for review"
+        );
+    }
+
+    #[test]
+    fn failed_v2_migration_rolls_back_all_schema_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("migration-rollback.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    applied_at INTEGER NOT NULL
+                );
+                INSERT INTO schema_migrations(version, applied_at) VALUES (1, 100);
+
+                CREATE TABLE knowledge (
+                    rowid INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id TEXT NOT NULL UNIQUE,
+                    kind TEXT NOT NULL CHECK(kind IN ('fact','episode','procedure','question')),
+                    text TEXT NOT NULL CHECK(length(trim(text)) > 0),
+                    status TEXT NOT NULL CHECK(status IN ('verified','corroborated','provisional','hypothesis','disputed','obsolete','unknown')),
+                    source TEXT NOT NULL CHECK(length(trim(source)) > 0),
+                    created_at INTEGER NOT NULL,
+                    supersedes_id TEXT REFERENCES knowledge(id)
+                );
+                CREATE VIRTUAL TABLE knowledge_fts USING fts5(
+                    text, source, content='knowledge', content_rowid='rowid',
+                    tokenize='unicode61'
+                );
+                CREATE TRIGGER knowledge_ai AFTER INSERT ON knowledge BEGIN
+                    INSERT INTO knowledge_fts(rowid, text, source)
+                    VALUES (new.rowid, new.text, new.source);
+                END;
+                CREATE TRIGGER knowledge_ad AFTER DELETE ON knowledge BEGIN
+                    INSERT INTO knowledge_fts(knowledge_fts, rowid, text, source)
+                    VALUES ('delete', old.rowid, old.text, old.source);
+                END;
+                CREATE TRIGGER knowledge_au AFTER UPDATE ON knowledge BEGIN
+                    INSERT INTO knowledge_fts(knowledge_fts, rowid, text, source)
+                    VALUES ('delete', old.rowid, old.text, old.source);
+                    INSERT INTO knowledge_fts(rowid, text, source)
+                    VALUES (new.rowid, new.text, new.source);
+                END;
+                INSERT INTO knowledge(id,kind,text,status,source,created_at)
+                    VALUES ('preserved','fact','Must survive rollback','provisional','legacy',100);
+
+                -- Force a deterministic migration failure after the ALTER TABLE steps.
+                CREATE TABLE evidence (conflicting_column TEXT);"
+            )
+            .unwrap();
+        }
+
+        assert!(open_database(&path).is_err());
+
+        let conn = Connection::open(&path).unwrap();
+        let version: i64 = conn
+            .query_row(
+                "SELECT MAX(version) FROM schema_migrations",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(version, 1);
+
+        let columns: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('knowledge')
+                 WHERE name IN ('legacy_status','support_state','lifecycle_state')",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(columns, 0, "partial ALTER TABLE changes must roll back");
+
+        let text: String = conn
+            .query_row("SELECT text FROM knowledge WHERE id = 'preserved'", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(text, "Must survive rollback");
     }
 
     #[test]
