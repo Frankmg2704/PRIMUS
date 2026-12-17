@@ -1,5 +1,7 @@
 use anyhow::{anyhow, Context, Result};
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{backup::Backup, params, Connection, OptionalExtension};
+use std::fs;
+use std::path::PathBuf;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
@@ -901,6 +903,141 @@ pub fn schema_version(conn: &Connection) -> Result<i64> {
     )?)
 }
 
+/// Create a self-contained, integrity-checked snapshot using SQLite's online
+/// backup API. This is safe for a live WAL database. Do not copy only the
+/// database file with a filesystem copy while SQLite is running.
+pub fn backup_database(conn: &Connection, destination: impl AsRef<Path>) -> Result<PathBuf> {
+    let destination = destination.as_ref();
+    if destination.exists() {
+        return Err(anyhow!(
+            "backup destination already exists: {}",
+            destination.display()
+        ));
+    }
+    ensure_database_parent(destination)?;
+
+    let source_path: String = conn
+        .query_row(
+            "SELECT file FROM pragma_database_list WHERE name = 'main'",
+            [],
+            |row| row.get(0),
+        )
+        .context("reading source database path for backup")?;
+    if source_path.is_empty() {
+        return Err(anyhow!("backups of in-memory databases are not supported"));
+    }
+
+    let canonical_source = fs::canonicalize(&source_path)
+        .with_context(|| format!("resolving source database {}", source_path))?;
+    let parent = destination
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let canonical_parent = fs::canonicalize(parent)
+        .with_context(|| format!("resolving backup directory {}", parent.display()))?;
+    let file_name = destination
+        .file_name()
+        .ok_or_else(|| anyhow!("backup destination must name a file"))?;
+    let canonical_destination = canonical_parent.join(file_name);
+
+    #[cfg(windows)]
+    let same_file = canonical_source
+        .to_string_lossy()
+        .eq_ignore_ascii_case(&canonical_destination.to_string_lossy());
+    #[cfg(not(windows))]
+    let same_file = canonical_source == canonical_destination;
+
+    if same_file {
+        return Err(anyhow!("backup destination must differ from the source database"));
+    }
+
+    let mut destination_connection = Connection::open(&canonical_destination)
+        .with_context(|| format!("creating backup {}", canonical_destination.display()))?;
+    destination_connection.busy_timeout(std::time::Duration::from_secs(5))?;
+
+    let backup_result = {
+        let backup = Backup::new(conn, &mut destination_connection)
+            .context("starting SQLite online backup")?;
+        backup
+            .run_to_completion(64, std::time::Duration::from_millis(5), None)
+            .context("copying SQLite database snapshot")
+    };
+
+    if let Err(error) = backup_result {
+        drop(destination_connection);
+        let _ = fs::remove_file(&canonical_destination);
+        return Err(error);
+    }
+
+    let verification = (|| -> Result<()> {
+        let integrity = integrity_check(&destination_connection)?;
+        if integrity != "ok" {
+            return Err(anyhow!("backup failed SQLite integrity_check: {integrity}"));
+        }
+        let version = schema_version(&destination_connection)?;
+        if version != SCHEMA_VERSION {
+            return Err(anyhow!(
+                "backup schema version {version} does not match expected {SCHEMA_VERSION}"
+            ));
+        }
+        destination_connection
+            .query_row("SELECT COUNT(*) FROM knowledge_fts", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .context("checking FTS5 index in backup")?;
+        let foreign_key_violations: i64 = destination_connection.query_row(
+            "SELECT COUNT(*) FROM pragma_foreign_key_check",
+            [],
+            |row| row.get(0),
+        )?;
+        if foreign_key_violations != 0 {
+            return Err(anyhow!(
+                "backup contains {foreign_key_violations} foreign-key violations"
+            ));
+        }
+
+        let source_counts = database_content_counts(conn)?;
+        let backup_counts = database_content_counts(&destination_connection)?;
+        if source_counts != backup_counts {
+            return Err(anyhow!(
+                "backup count mismatch: source={source_counts:?}, backup={backup_counts:?}"
+            ));
+        }
+        Ok(())
+    })();
+
+    drop(destination_connection);
+
+    if let Err(error) = verification {
+        let _ = fs::remove_file(&canonical_destination);
+        return Err(error);
+    }
+
+    if let Err(error) = fs::File::open(&canonical_destination).and_then(|file| file.sync_all()) {
+        let _ = fs::remove_file(&canonical_destination);
+        return Err(error).with_context(|| {
+            format!("flushing backup file {}", canonical_destination.display())
+        });
+    }
+
+    Ok(canonical_destination)
+}
+
+fn database_content_counts(conn: &Connection) -> Result<(i64, i64, i64, i64)> {
+    let knowledge: i64 =
+        conn.query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))?;
+    let evidence: i64 =
+        conn.query_row("SELECT COUNT(*) FROM evidence", [], |row| row.get(0))?;
+    let links: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM knowledge_evidence",
+        [],
+        |row| row.get(0),
+    )?;
+    let audit: i64 =
+        conn.query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))?;
+    Ok((knowledge, evidence, links, audit))
+}
+
 pub fn integrity_check(conn: &Connection) -> Result<String> {
     Ok(conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?)
 }
@@ -1646,6 +1783,105 @@ mod tests {
                 .trust_zone,
             EvidenceTrustZone::Quarantined
         );
+    }
+
+    #[test]
+    fn online_backup_is_a_verified_standalone_snapshot() {
+        let source_dir = tempfile::tempdir().unwrap();
+        let backup_dir = tempfile::tempdir().unwrap();
+        let source_path = source_dir.path().join("source.db");
+        let backup_path = backup_dir.path().join("primus-backup.db");
+
+        let source = open_database(&source_path).unwrap();
+        let claim = add_record(
+            &source,
+            "fact",
+            "The backup snapshot preserves reviewed evidence",
+            "provisional",
+            "manual:backup-test",
+            None,
+        )
+        .unwrap();
+        let evidence = add_evidence(
+            &source,
+            &EvidenceInput {
+                origin_type: EvidenceOrigin::Document,
+                source_family: "backup-test-source".to_owned(),
+                locator: Some("local:backup-test".to_owned()),
+                title: Some("Backup test source".to_owned()),
+                content_sha256: None,
+                excerpt: Some("Evidence copied into the snapshot.".to_owned()),
+                observed_at: Some(123),
+            },
+        )
+        .unwrap();
+        link_evidence(
+            &source,
+            &claim.id,
+            &evidence.id,
+            EvidenceRelation::Supports,
+        )
+        .unwrap();
+        review_evidence(
+            &source,
+            &evidence.id,
+            EvidenceTrustZone::Curated,
+            "Curated for backup snapshot test.",
+        )
+        .unwrap();
+
+        backup_database(&source, &backup_path).unwrap();
+
+        // Prove this is a snapshot: later writes to the live source are absent.
+        let later = add_record(
+            &source,
+            "fact",
+            "This later record must not be in the earlier backup snapshot",
+            "provisional",
+            "manual:after-backup",
+            None,
+        )
+        .unwrap();
+
+        drop(source);
+        let restored = open_database(&backup_path).unwrap();
+        assert_eq!(schema_version(&restored).unwrap(), 2);
+        assert_eq!(integrity_check(&restored).unwrap(), "ok");
+        assert!(get_record(&restored, &claim.id).unwrap().is_some());
+        assert!(get_record(&restored, &later.id).unwrap().is_none());
+        assert_eq!(
+            get_record(&restored, &claim.id)
+                .unwrap()
+                .unwrap()
+                .support_state,
+            ClaimSupport::Supported
+        );
+        let linked = list_evidence_for_claim(&restored, &claim.id).unwrap();
+        assert_eq!(linked.len(), 1);
+        assert_eq!(linked[0].evidence.trust_zone, EvidenceTrustZone::Curated);
+
+        let foreign_key_violations: i64 = restored
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_foreign_key_check",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(foreign_key_violations, 0);
+    }
+
+    #[test]
+    fn online_backup_refuses_source_and_existing_destinations() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("primus.db");
+        let conn = open_database(&path).unwrap();
+
+        assert!(backup_database(&conn, &path).is_err());
+
+        let existing = dir.path().join("already-exists.db");
+        fs::write(&existing, b"do not overwrite").unwrap();
+        assert!(backup_database(&conn, &existing).is_err());
+        assert_eq!(fs::read(existing).unwrap(), b"do not overwrite");
     }
 
     #[test]
