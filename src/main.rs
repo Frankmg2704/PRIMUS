@@ -1,7 +1,10 @@
-use anyhow::{Context, Result};
+use anyhow::{anyhow, Context, Result};
 use clap::{Parser, Subcommand};
 use primus::{
-    add_record, get_record, integrity_check, open_database, schema_version, search_records,
+    add_evidence, add_record, get_record, integrity_check, link_evidence, list_evidence_for_claim,
+    open_database, review_evidence, schema_version, search_answerable_records, search_records,
+    set_claim_refuted, ClaimSupport, EvidenceInput, EvidenceOrigin, EvidenceRelation,
+    EvidenceTrustZone,
 };
 use std::path::PathBuf;
 
@@ -24,21 +27,70 @@ enum Command {
     Add {
         #[arg(long, default_value = "fact")]
         kind: String,
-        #[arg(long, default_value = "provisional")]
-        status: String,
+        #[arg(
+            long = "legacy-status",
+            alias = "status",
+            default_value = "provisional",
+            help = "Legacy compatibility label only; it does not establish evidence support."
+        )]
+        legacy_status: String,
         #[arg(long, default_value = "unspecified")]
         source: String,
         #[arg(long)]
         supersedes: Option<String>,
         text: String,
     },
+    /// Search active records for administrative inspection, including candidates and disputes.
     Search {
+        query: String,
+        #[arg(long, default_value_t = 10)]
+        limit: usize,
+    },
+    /// Retrieve only active claims backed by curated evidence and safe for answer context.
+    AnswerSearch {
         query: String,
         #[arg(long, default_value_t = 10)]
         limit: usize,
     },
     Show {
         id: String,
+    },
+    EvidenceAdd {
+        #[arg(long)]
+        origin: String,
+        #[arg(long)]
+        source_family: String,
+        #[arg(long)]
+        locator: Option<String>,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        sha256: Option<String>,
+        #[arg(long)]
+        excerpt: Option<String>,
+        #[arg(long)]
+        observed_at: Option<i64>,
+    },
+    EvidenceLink {
+        knowledge_id: String,
+        evidence_id: String,
+        #[arg(long)]
+        relation: String,
+    },
+    EvidenceReview {
+        evidence_id: String,
+        #[arg(long)]
+        trust_zone: String,
+        #[arg(long)]
+        reason: String,
+    },
+    EvidenceList {
+        knowledge_id: String,
+    },
+    ClaimRefute {
+        knowledge_id: String,
+        #[arg(long)]
+        reason: String,
     },
     Doctor,
 }
@@ -67,11 +119,67 @@ fn default_database_path() -> PathBuf {
     PathBuf::from("data").join("primus.db")
 }
 
+fn parse_origin(value: &str) -> Result<EvidenceOrigin> {
+    match value {
+        "user_input" => Ok(EvidenceOrigin::UserInput),
+        "document" => Ok(EvidenceOrigin::Document),
+        "web" => Ok(EvidenceOrigin::Web),
+        "tool_output" => Ok(EvidenceOrigin::ToolOutput),
+        "model_output" => Ok(EvidenceOrigin::ModelOutput),
+        "task_outcome" => Ok(EvidenceOrigin::TaskOutcome),
+        "system_generated" => Ok(EvidenceOrigin::SystemGenerated),
+        other => Err(anyhow!("invalid evidence origin '{other}'")),
+    }
+}
+
+fn parse_relation(value: &str) -> Result<EvidenceRelation> {
+    match value {
+        "supports" => Ok(EvidenceRelation::Supports),
+        "contradicts" => Ok(EvidenceRelation::Contradicts),
+        "contextualizes" => Ok(EvidenceRelation::Contextualizes),
+        other => Err(anyhow!("invalid evidence relation '{other}'")),
+    }
+}
+
+fn parse_trust_zone(value: &str) -> Result<EvidenceTrustZone> {
+    match value {
+        "untrusted" => Ok(EvidenceTrustZone::Untrusted),
+        "curated" => Ok(EvidenceTrustZone::Curated),
+        "quarantined" => Ok(EvidenceTrustZone::Quarantined),
+        other => Err(anyhow!("invalid evidence trust zone '{other}'")),
+    }
+}
+
+fn print_record(record: &primus::KnowledgeRecord) {
+    println!(
+        "{} [{} | support={} | lifecycle={}] {}",
+        record.id,
+        record.kind,
+        record.support_state.as_str(),
+        record.lifecycle_state.as_str(),
+        record.text
+    );
+    println!("  legacy_status: {}", record.legacy_status);
+    println!("  legacy_source: {}", record.source);
+
+    match record.support_state {
+        ClaimSupport::Candidate => {
+            println!("  warning: candidate only; no admissible curated evidence yet")
+        }
+        ClaimSupport::Contested => {
+            println!("  warning: conflicting evidence; do not treat as a settled answer")
+        }
+        ClaimSupport::Refuted => println!("  note: explicitly refuted; retained for history"),
+        ClaimSupport::Supported | ClaimSupport::Corroborated => {}
+    }
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let db_path = cli.db.unwrap_or_else(default_database_path);
     let conn =
         open_database(&db_path).with_context(|| format!("database: {}", db_path.display()))?;
+
     match cli.command {
         Command::Init => println!(
             "PRIMUS database ready (schema v{}): {}",
@@ -80,32 +188,164 @@ fn main() -> Result<()> {
         ),
         Command::Add {
             kind,
-            status,
+            legacy_status,
             source,
             supersedes,
             text,
         } => {
-            let r = add_record(&conn, &kind, &text, &status, &source, supersedes.as_deref())?;
-            println!("Saved {} [{} / {}]", r.id, r.kind, r.status);
+            let record = add_record(
+                &conn,
+                &kind,
+                &text,
+                &legacy_status,
+                &source,
+                supersedes.as_deref(),
+            )?;
+            println!(
+                "Saved {} [{} | support={} | lifecycle={} | legacy_status={}]",
+                record.id,
+                record.kind,
+                record.support_state.as_str(),
+                record.lifecycle_state.as_str(),
+                record.legacy_status
+            );
+            println!("The record remains a candidate until evidence is reviewed.");
         }
         Command::Search { query, limit } => {
-            let results = search_records(&conn, &query, limit)?;
-            if results.is_empty() {
-                println!("No matching knowledge found.");
+            let records = search_records(&conn, &query, limit)?;
+            if records.is_empty() {
+                println!("No active matching records found.");
             }
-            for r in results {
-                println!("{} [{} / {}] {}", r.id, r.kind, r.status, r.text);
-                println!("  source: {}", r.source);
+            for record in &records {
+                print_record(record);
+            }
+        }
+        Command::AnswerSearch { query, limit } => {
+            let records = search_answerable_records(&conn, &query, limit)?;
+            if records.is_empty() {
+                println!("ABSTAIN: no active claim with admissible curated evidence matched.");
+            }
+            for record in &records {
+                print_record(record);
             }
         }
         Command::Show { id } => match get_record(&conn, &id)? {
-            Some(r) => println!("{:#?}", r),
+            Some(record) => print_record(&record),
             None => println!("Unknown record: {id}"),
         },
+        Command::EvidenceAdd {
+            origin,
+            source_family,
+            locator,
+            title,
+            sha256,
+            excerpt,
+            observed_at,
+        } => {
+            let evidence = add_evidence(
+                &conn,
+                &EvidenceInput {
+                    origin_type: parse_origin(&origin)?,
+                    source_family,
+                    locator,
+                    title,
+                    content_sha256: sha256,
+                    excerpt,
+                    observed_at,
+                },
+            )?;
+            println!(
+                "Evidence saved: {} [origin={} | source_family={} | trust={}]",
+                evidence.id,
+                evidence.origin_type.as_str(),
+                evidence.source_family,
+                evidence.trust_zone.as_str()
+            );
+            println!("Evidence starts untrusted; link it and review it explicitly.");
+        }
+        Command::EvidenceLink {
+            knowledge_id,
+            evidence_id,
+            relation,
+        } => {
+            let relation = parse_relation(&relation)?;
+            link_evidence(&conn, &knowledge_id, &evidence_id, relation)?;
+            let record = get_record(&conn, &knowledge_id)?
+                .ok_or_else(|| anyhow!("unknown knowledge id: {knowledge_id}"))?;
+            println!(
+                "Evidence linked. claim_support={} (untrusted evidence does not promote a claim).",
+                record.support_state.as_str()
+            );
+        }
+        Command::EvidenceReview {
+            evidence_id,
+            trust_zone,
+            reason,
+        } => {
+            let trust_zone = parse_trust_zone(&trust_zone)?;
+            review_evidence(&conn, &evidence_id, trust_zone, &reason)?;
+            println!(
+                "Evidence {} reviewed: trust_zone={}",
+                evidence_id,
+                trust_zone.as_str()
+            );
+        }
+        Command::EvidenceList { knowledge_id } => {
+            let evidence = list_evidence_for_claim(&conn, &knowledge_id)?;
+            if evidence.is_empty() {
+                println!("No evidence linked to claim {knowledge_id}.");
+            }
+            for linked in evidence {
+                let item = linked.evidence;
+                println!(
+                    "{} [{} | trust={} | relation={}] {}",
+                    item.id,
+                    item.origin_type.as_str(),
+                    item.trust_zone.as_str(),
+                    linked.relation.as_str(),
+                    item.title.as_deref().unwrap_or("(untitled)")
+                );
+                println!("  source_family: {}", item.source_family);
+                if let Some(locator) = item.locator {
+                    println!("  locator: {locator}");
+                }
+                if let Some(note) = item.review_note {
+                    println!("  review_note: {note}");
+                }
+            }
+        }
+        Command::ClaimRefute {
+            knowledge_id,
+            reason,
+        } => {
+            set_claim_refuted(&conn, &knowledge_id, &reason)?;
+            println!("Claim {knowledge_id} was marked refuted; its history is preserved.");
+        }
         Command::Doctor => {
+            let total_records: i64 =
+                conn.query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))?;
+            let active_records: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM knowledge WHERE lifecycle_state = 'active'",
+                [],
+                |row| row.get(0),
+            )?;
+            let answerable_records: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM knowledge
+                 WHERE lifecycle_state = 'active'
+                   AND support_state IN ('supported','corroborated')",
+                [],
+                |row| row.get(0),
+            )?;
+            let evidence_records: i64 =
+                conn.query_row("SELECT COUNT(*) FROM evidence", [], |row| row.get(0))?;
+
             println!("schema_version={}", schema_version(&conn)?);
             println!("sqlite_integrity={}", integrity_check(&conn)?);
             println!("fts5=available");
+            println!("knowledge_records={total_records}");
+            println!("active_records={active_records}");
+            println!("answerable_records={answerable_records}");
+            println!("evidence_records={evidence_records}");
         }
     }
     Ok(())
