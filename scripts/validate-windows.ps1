@@ -342,6 +342,107 @@ if ($restoreWithDbExitCode -eq 0) {
 if (Test-Path -LiteralPath $restoreWithDbPath) {
     throw "Invalid restore invocation with --db created a destination."
 }
+
+# Export the complete live memory to a portable JSONL file, then import it
+# into a new database and compare epistemic retrieval and preserved history.
+$jsonlDirectory = Join-Path $tempRoot "jsonl"
+$jsonlExportPath = Join-Path $jsonlDirectory "primus-export.jsonl"
+$jsonlImportPath = Join-Path $jsonlDirectory "primus-imported.db"
+Invoke-PrimusCommand -Label "export-jsonl" -Arguments (
+    $dbArguments + @("export-jsonl", $jsonlExportPath)
+) | Out-Null
+if (-not (Test-Path -LiteralPath $jsonlExportPath)) {
+    throw "JSONL export did not create its destination."
+}
+
+Invoke-PrimusCommand -Label "import-jsonl" -Arguments @(
+    "import-jsonl", $jsonlExportPath, $jsonlImportPath
+) | Out-Null
+if (-not (Test-Path -LiteralPath $jsonlImportPath)) {
+    throw "JSONL import did not create its new database destination."
+}
+
+$jsonlDoctor = Invoke-PrimusCommand -Label "doctor-jsonl-import" -Arguments (
+    @("--db", $jsonlImportPath, "doctor")
+)
+$jsonlDoctorText = $jsonlDoctor.Output -join [Environment]::NewLine
+if ($jsonlDoctorText -notmatch "sqlite_integrity=ok" -or
+    $jsonlDoctorText -notmatch "schema_version=2" -or
+    $jsonlDoctorText -notmatch "evidence_records=2") {
+    throw "Imported JSONL database failed doctor validation. Output: $jsonlDoctorText"
+}
+
+$jsonlClaim = Invoke-PrimusCommand -Label "show-jsonl-refuted-claim" -Arguments (
+    @("--db", $jsonlImportPath, "show", $claimId)
+)
+if (($jsonlClaim.Output -join [Environment]::NewLine) -notmatch "support=refuted") {
+    throw "JSONL import did not preserve refuted claim history."
+}
+
+$jsonlLateSearch = Invoke-PrimusCommand -Label "search-jsonl-post-backup-write" -Arguments (
+    @("--db", $jsonlImportPath, "search", "post backup mutation marker")
+)
+if (($jsonlLateSearch.Output -join [Environment]::NewLine) -notmatch "Post backup mutation marker") {
+    throw "JSONL export did not include current source records written after the backup."
+}
+
+$jsonlAnswerSearch = Invoke-PrimusCommand -Label "answer-search-jsonl-refuted-claim" -Arguments (
+    @("--db", $jsonlImportPath, "answer-search", "evidence-gated workflow verifies")
+)
+if (($jsonlAnswerSearch.Output -join [Environment]::NewLine) -notmatch "ABSTAIN") {
+    throw "JSONL import changed answer-safe abstention behavior."
+}
+
+# A modified entity line must fail the footer digest and must not create a DB.
+$jsonlTamperedPath = Join-Path $jsonlDirectory "primus-export-tampered.jsonl"
+$jsonlTamperedDestination = Join-Path $jsonlDirectory "must-not-import-tampered.db"
+$jsonlText = [System.IO.File]::ReadAllText($jsonlExportPath)
+$jsonlTamperedText = $jsonlText.Replace(
+    "The evidence-gated workflow verifies answer retrieval only after source review.",
+    "The evidence-gated workflow verifies answer retrieval only after source tampering."
+)
+if ($jsonlTamperedText -eq $jsonlText) {
+    throw "Could not locate the expected JSONL claim text for the tamper test."
+}
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+[System.IO.File]::WriteAllText($jsonlTamperedPath, $jsonlTamperedText, $utf8NoBom)
+
+$tamperedImportOutput = @(
+    & $script:PrimusExe @(
+        "import-jsonl", $jsonlTamperedPath, $jsonlTamperedDestination
+    ) 2>&1 | ForEach-Object { [string]$_ }
+)
+$tamperedImportExitCode = $LASTEXITCODE
+if ($tamperedImportExitCode -eq 0 -or (Test-Path -LiteralPath $jsonlTamperedDestination)) {
+    throw "Tampered JSONL was accepted or created an import destination."
+}
+
+# Import must also refuse a path that already exists and never overwrite it.
+$importOverwriteOutput = @(
+    & $script:PrimusExe @(
+        "import-jsonl", $jsonlExportPath, $protectedDestination
+    ) 2>&1 | ForEach-Object { [string]$_ }
+)
+$importOverwriteExitCode = $LASTEXITCODE
+if ($importOverwriteExitCode -eq 0) {
+    throw "PRIMUS unexpectedly overwrote an existing JSONL import destination."
+}
+if ((Get-Content -LiteralPath $protectedDestination -Raw) -ne "preserve-this-file") {
+    throw "A refused JSONL import modified the existing destination."
+}
+
+$jsonlWithDbPath = Join-Path $jsonlDirectory "import-with-db-must-fail.db"
+$jsonlWithDbArguments = $dbArguments + @(
+    "import-jsonl", $jsonlExportPath, $jsonlWithDbPath
+)
+$jsonlWithDbOutput = @(
+    & $script:PrimusExe @jsonlWithDbArguments 2>&1 |
+        ForEach-Object { [string]$_ }
+)
+$jsonlWithDbExitCode = $LASTEXITCODE
+if ($jsonlWithDbExitCode -eq 0 -or (Test-Path -LiteralPath $jsonlWithDbPath)) {
+    throw "PRIMUS unexpectedly accepted --db with import-jsonl."
+}
 $doctorResult = Invoke-PrimusCommand -Label "doctor" -Arguments ($dbArguments + @("doctor"))
 $doctorText = $doctorResult.Output -join [Environment]::NewLine
 if ($doctorText -notmatch "sqlite_integrity=ok") {
@@ -425,6 +526,15 @@ $report = [ordered]@{
         ExistingRestoreDestinationPreserved = $true
         RestoreRejectsGlobalDbOption = $true
         RestoredDatabaseSizeBytes = (Get-Item -LiteralPath $restorePath).Length
+        JsonlExportVerified = $true
+        JsonlImportVerified = $true
+        JsonlPreservesRefutedHistory = $true
+        JsonlPreservesAnswerAbstention = $true
+        JsonlTamperRejected = $true
+        JsonlExistingDestinationPreserved = $true
+        JsonlImportRejectsGlobalDbOption = $true
+        JsonlExportSizeBytes = (Get-Item -LiteralPath $jsonlExportPath).Length
+        JsonlImportedDatabaseSizeBytes = (Get-Item -LiteralPath $jsonlImportPath).Length
         SqliteIntegrity = "ok"
     }
     ProcessPeakWorkingSetSampled = $false
