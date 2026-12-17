@@ -32,20 +32,20 @@ Build an adaptable intelligence system that can:
 
 ## Project status
 
-PRIMUS has a working Windows desktop memory prototype on the `prototype/desktop-core` branch. The Rust + SQLite/FTS5 core includes schema-v2 migration, evidence provenance, claim support states, answer-safe retrieval, WAL-safe backup, restore-to-new-path, versioned JSONL interchange, and FTS5 integrity/repair. The deterministic, model-free PRIMUS-LAB-001 simulator is implemented and its three-seed development pilot completed in Windows CI run [50114382726](https://github.com/Frankmg2704/PRIMUS/actions/runs/50114382726).
+The Rust + SQLite/FTS5 memory core is implemented, with schema-v2 migration, evidence provenance, claim support states, answer-safe retrieval, WAL-safe backup, restore-to-new-path, versioned JSONL interchange, and FTS5 integrity/repair. The stable memory baseline is [stable/v0.1.0-memory-core](https://github.com/Frankmg2704/PRIMUS/tree/stable/v0.1.0-memory-core). The deterministic, model-free PRIMUS-LAB-001 simulator has completed its three-seed development pilot in Windows CI run [50114382726](https://github.com/Frankmg2704/PRIMUS/actions/runs/50114382726).
 
 Across 120 held-out tasks, selective procedure policy B4 achieved 80/120 successes (66.7%) versus 60/120 (50.0%) for no-memory B0. The entire gain came from the synthetic recovery family; order-flow results were unchanged, and B4 had no paired regressions in these runs. This is simulator-scoped evidence, not a claim of general learning or intelligence. See [the full results and limitations](docs/LAB_001_MULTI_SEED_RESULTS.md).
 
 Rust remains provisional until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**. GitHub-hosted Windows CI does not replace that hardware validation.
 
-This is a model-free persistent-memory foundation, **not yet an autonomous learning AI**. Qwen, llama.cpp, embeddings, episodic/procedural skill acquisition, autonomous curiosity, and reflection remain unimplemented and will be added only through measured, reproducible stages.
+This is a persistent-memory foundation with an experimental local-chat integration, **not yet an autonomous learning AI**. The Qwen3.5-0.8B + llama.cpp CPU path exists on an experimental branch, but real GGUF inference, memory continuity, and performance have not yet been validated on the reference PC. Embeddings, robust episodic/procedural skill acquisition, autonomous curiosity, and reflection remain future research stages.
 
 ## Roadmap
 
 1. Research related projects, methods, and scientific foundations.
 2. Compare implementation languages and runtime options.
 3. Define the architecture, data model, safety boundaries, and resource budgets.
-4. Build a measurable prototype with automated tests.
+4. Validate the local model and Windows installer through automated and reference-PC tests.
 5. Evaluate persistence, learning, curiosity, reflection, and model portability.
 
 ## License
@@ -96,3 +96,10 @@ The experimental branch [`feature/qwen35-llama-integration`](https://github.com/
 PRIMUS starts/stops the included llama.cpp CPU runtime, retrieves evidence-approved memories, and stores unverified chat episodes for continuity. The Windows x64 test bundle is available from [CI run 50120350181](https://github.com/Frankmg2704/PRIMUS/actions/runs/50120350181) as `primus-qwen35-windows-x64-cpu`.
 
 This remains a **test candidate**, not a stable Qwen release: the actual GGUF must still be loaded and benchmarked on the H81M-CT / i3-4170 / 8 GB reference PC. The stable memory-only baseline remains [`stable/v0.1.0-memory-core`](https://github.com/Frankmg2704/PRIMUS/tree/stable/v0.1.0-memory-core).
+
+
+## Experimental Windows desktop application
+
+The branch [feature/windows-desktop-installer](https://github.com/Frankmg2704/PRIMUS/tree/feature/windows-desktop-installer) adds a minimal native Windows GUI around the Rust chat engine. The intended installer packages the application and llama.cpp CPU runtime; the GGUF model remains a separate file in `%LOCALAPPDATA%\PRIMUS\models`. The GUI exposes model selection, CPU thread count, context size, and a basic chat window.
+
+This branch is still under validation. Windows CI is being extended to compile the GUI, smoke-test its initialization, build the Inno Setup installer, and verify silent installation and uninstallation. It is not a stable release and must not be merged into `main` until CI and reference-PC tests pass. See [Windows desktop notes](docs/WINDOWS_DESKTOP.md).
