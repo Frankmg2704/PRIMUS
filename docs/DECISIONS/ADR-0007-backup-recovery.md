@@ -1,6 +1,6 @@
 # ADR-0007: WAL-safe database backup and recovery policy
 
-- **Status:** Online backup implementation in progress; final acceptance pending Windows CI.
+- **Status:** Online backup validated on Windows CI; restore-to-new-path implemented, final restore acceptance pending Windows CI.
 - **Date:** 2026-12-17
 - **Related:** ADR-0002, ADR-0006, `docs/PROTOTYPE_TEST_REPORT.md`.
 
@@ -30,20 +30,22 @@ The current `backup` CLI operation:
 
 Backups are point-in-time snapshots. Later writes to the live database must not appear in an earlier backup.
 
-## Restore policy — not implemented yet
+## Restore policy — initial safe mode implemented
 
-A restore must not overwrite a live database blindly.
+The first restore operation is deliberately non-destructive:
 
-Planned safe restore flow:
-- Validate the source backup first (schema, integrity, FTS5, foreign keys, content counts).
-- Restore into a separate staging file using the same online backup API.
-- Validate the staging database before changing the active path.
-- Require the active PRIMUS database to be closed; account for stale WAL/SHM sidecars.
-- Preserve the previous database under a timestamped pre-restore name rather than deleting it.
-- Swap the staged database into place only after the old connection is no longer active.
-- Reopen and run `doctor`; retain a recovery log.
+- Open the source backup read-only.
+- Validate its schema version, SQLite integrity, FTS5 availability, and foreign keys.
+- Restore into a new destination file using the same SQLite Online Backup API.
+- Validate the destination snapshot before reporting success.
+- Refuse to overwrite any existing destination.
+- Do not open or change the current default database as part of the restore operation.
 
-The restore command must refuse to continue when the database is busy, staging validation fails, or the pre-restore snapshot cannot be preserved.
+The user can inspect the restored file with `doctor` and launch PRIMUS against it with `--db`. This is a verified recovery copy, not an automatic replacement of the active database.
+
+### Future in-place replacement
+
+Replacing the active/default path remains out of scope until a separate implementation can prove that all PRIMUS connections are closed, WAL/SHM state is handled safely, a pre-restore copy is preserved, and the staged file can be atomically swapped and reopened.
 
 ## Portable export/import — planned
 
@@ -57,7 +59,7 @@ A versioned JSONL representation will be a separate portability layer, not a sub
 4. Verify content counts and evidence relations match the source snapshot.
 5. Refuse source-as-destination and existing destinations without modifying them.
 6. Simulate backup failure and verify no partial destination is reported as successful.
-7. Restore only from a validated snapshot, preserve pre-restore state, and verify the restored database after reopening.
+7. Restore only from a validated snapshot into a new path; reject an existing destination and verify the restored database after reopening.
 8. JSONL export/import round trip preserves the full history and abstention behavior.
 
 ## Consequences
