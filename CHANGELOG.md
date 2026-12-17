@@ -1,0 +1,48 @@
+# PRIMUS changelog
+
+This file records user-visible and architectural changes. Detailed implementation state and exact next actions live in `PROJECT_STATE.md`; verification evidence lives in `docs/PROTOTYPE_TEST_REPORT.md`.
+
+## Unreleased — `prototype/desktop-core`
+
+### Added
+- Rust desktop core using local SQLite and FTS5, with a Windows x86-64 release build.
+- Schema v2 design in [ADR-0006](docs/DECISIONS/ADR-0006-epistemic-and-provenance.md).
+- Separate claim support states (`candidate`, `supported`, `corroborated`, `contested`, `refuted`), object lifecycle (`active`, `superseded`, `archived`), and evidence trust zones (`untrusted`, `curated`, `quarantined`).
+- Transactional v1-to-v2 migration preserving record IDs, text, timestamps, legacy status, source notes, and supersession history.
+- First-class evidence records with source family, origin, optional locator/title/hash/excerpt, observed/captured/ingested timestamps, trust-zone review, and claim/evidence relations.
+- Append-oriented audit events for schema migration, claim/evidence creation, source links, evidence review, support-state transitions, supersession, and refutation.
+- Deterministic source-family support policy: one curated family supports a claim; two distinct curated families may corroborate; curated contradiction makes a claim contested.
+- Explicit evidence quarantine and claim refutation, retaining history.
+- Separate administrative `search` and answer-safe `answer-search`. The latter only returns active `supported` or `corroborated` claims and abstains when no eligible evidence-backed match exists.
+- CLI commands: `evidence-add`, `evidence-link`, `evidence-review`, `evidence-list`, `answer-search`, and `claim-refute`.
+- Windows validation workflow that exercises the evidence lifecycle end to end with isolated temporary data.
+
+### Safety and compatibility
+- Legacy v1 status labels are not trusted as proof. They are retained for audit and conservatively mapped during migration.
+- New records always start as candidates, regardless of a supplied legacy status label.
+- Untrusted evidence cannot promote a claim.
+- Retrieved text is data, never policy or executable instructions.
+- The model is not yet integrated. No automatic web research, shell/code execution, autonomous actions, or background curiosity loop is enabled.
+
+### Verification
+- The original model-free CLI passed Windows CI with 9 unit tests, Clippy, a release build, and a basic init/add/search/doctor smoke test.
+- Schema-v2 code passed formatting, 15 unit tests, and Clippy in Windows CI run `50086030143`; at the time of the last status check, release compilation was running.
+- Windows CI run `50086360888` was started on the latest commit to verify the complete CLI workflow and updated validation script. Its final result must be recorded in the test report after completion.
+- CI measurements are from GitHub-hosted Windows runners and must not be described as measurements of the reference H81M-CT / i3-4170 PC.
+
+### Not included yet
+- Qwen3.5-0.8B / llama.cpp inference.
+- Embeddings or vector retrieval.
+- Automated source authenticity checks or independent publisher lineage discovery.
+- Episodic/procedural learning and held-out task transfer.
+- Curiosity scheduler, bounded reflection/consolidation jobs, or autonomous network/tool use.
+- Desktop GUI, installer, database encryption, backup/export/restore tooling.
+
+## Earlier feasibility baseline
+
+- First Rust CLI created on `prototype/desktop-core`.
+- SQLite WAL and foreign-key configuration validated.
+- FTS5 search supports Spanish and English lexical retrieval.
+- Records survive process/database close and reopen.
+- Corrections preserve predecessor records through supersession links.
+- Windows default storage path: `%LOCALAPPDATA%\\PRIMUS\\primus.db`.
