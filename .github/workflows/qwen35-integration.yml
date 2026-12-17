@@ -1,0 +1,75 @@
+name: PRIMUS Qwen3.5 Windows CPU bundle
+
+on:
+  push:
+    branches: ["feature/qwen35-llama-integration"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-cpu:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Rust tests
+        run: cargo test --all-targets --locked
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Build PRIMUS
+        run: cargo build --release --locked
+
+      - name: Download pinned llama.cpp CPU runtime and assemble bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $url = "https://github.com/ggml-org/llama.cpp/releases/download/b13418/llama-b13418-bin-win-cpu-x64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP "llama-b13418-bin-win-cpu-x64.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "llama-cpu"
+          $bundle = Join-Path $env:GITHUB_WORKSPACE "dist/primus-qwen35-windows-x64-cpu"
+
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
+
+          $server = Get-ChildItem -LiteralPath $extract -Filter "llama-server.exe" -File -Recurse | Select-Object -First 1
+          if ($null -eq $server) { throw "llama-server.exe not found in pinned llama.cpp archive." }
+
+          New-Item -ItemType Directory -Path $bundle -Force | Out-Null
+          Copy-Item -LiteralPath "target/release/primus.exe" -Destination $bundle
+          Get-ChildItem -LiteralPath $server.Directory.FullName -File | Copy-Item -Destination $bundle -Force
+          Copy-Item -LiteralPath "docs/QWEN35_TESTING.md" -Destination (Join-Path $bundle "README_QWEN35.txt")
+          Copy-Item -LiteralPath "scripts/download-qwen35-model.ps1" -Destination $bundle
+
+          $bundledServer = Join-Path $bundle "llama-server.exe"
+          & $bundledServer --version
+          if ($LASTEXITCODE -ne 0) { throw "Bundled llama-server.exe failed its version smoke test." }
+
+          & (Join-Path $bundle "primus.exe") chat --help
+          if ($LASTEXITCODE -ne 0) { throw "PRIMUS chat command smoke test failed." }
+
+          Write-Host "Bundle contents:"
+          Get-ChildItem -LiteralPath $bundle -File | Select-Object Name, Length
+
+      - name: Upload integrated PRIMUS + llama.cpp bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: primus-qwen35-windows-x64-cpu
+          path: dist/primus-qwen35-windows-x64-cpu/
+          if-no-files-found: error
+          retention-days: 30

@@ -7,6 +7,8 @@ use primus::{
     search_answerable_records, search_records, set_claim_refuted, verify_fts_index, ClaimSupport,
     EvidenceInput, EvidenceOrigin, EvidenceRelation, EvidenceTrustZone,
 };
+mod llm;
+
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -111,6 +113,21 @@ enum Command {
     },
     /// Rebuild the derived FTS5 index without modifying canonical memory.
     RebuildFts,
+    /// Chat with a local model. PRIMUS manages the llama.cpp CPU server lifecycle.
+    Chat {
+        #[arg(long)]
+        model: PathBuf,
+        #[arg(long)]
+        llama_server: Option<PathBuf>,
+        #[arg(long, default_value_t = 2)]
+        threads: usize,
+        #[arg(long, default_value_t = 2048)]
+        context: usize,
+        #[arg(long, default_value_t = 128)]
+        max_tokens: usize,
+        #[arg(long, default_value_t = 180)]
+        timeout_secs: u64,
+    },
     Doctor,
 }
 
@@ -227,6 +244,27 @@ fn main() -> Result<()> {
                 "Validated JSONL export imported into new database: {}",
                 imported_path.display()
             );
+            return Ok(());
+        }
+        Command::Chat {
+            model,
+            llama_server,
+            threads,
+            context,
+            max_tokens,
+            timeout_secs,
+        } => {
+            let conn = open_database(&db_path)
+                .with_context(|| format!("database: {}", db_path.display()))?;
+            llm::run_chat(
+                &conn,
+                &model,
+                llama_server.as_deref(),
+                threads,
+                context,
+                max_tokens,
+                timeout_secs,
+            )?;
             return Ok(());
         }
         other => other,
