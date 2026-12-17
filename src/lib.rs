@@ -1283,8 +1283,7 @@ pub fn backup_database(conn: &Connection, destination: impl AsRef<Path>) -> Resu
                 "backup schema version {version} does not match expected {SCHEMA_VERSION}"
             ));
         }
-        verify_fts_index(&destination_connection)
-            .context("verifying FTS5 index in backup")?;
+        verify_fts_index(&destination_connection).context("verifying FTS5 index in backup")?;
         let foreign_key_violations: i64 = destination_connection.query_row(
             "SELECT COUNT(*) FROM pragma_foreign_key_check",
             [],
@@ -1497,13 +1496,14 @@ pub fn export_jsonl_database(conn: &Connection, destination: impl AsRef<Path>) -
         let tx = conn.unchecked_transaction()?;
         let integrity = integrity_check(&tx)?;
         if integrity != "ok" {
-            return Err(anyhow!("JSONL source failed SQLite integrity_check: {integrity}"));
+            return Err(anyhow!(
+                "JSONL source failed SQLite integrity_check: {integrity}"
+            ));
         }
-        let foreign_key_violations: i64 = tx.query_row(
-            "SELECT COUNT(*) FROM pragma_foreign_key_check",
-            [],
-            |row| row.get(0),
-        )?;
+        let foreign_key_violations: i64 =
+            tx.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |row| {
+                row.get(0)
+            })?;
         if foreign_key_violations != 0 {
             return Err(anyhow!(
                 "JSONL source contains {foreign_key_violations} foreign-key violations"
@@ -1671,8 +1671,7 @@ pub fn export_jsonl_database(conn: &Connection, destination: impl AsRef<Path>) -
         tx.commit().context("closing JSONL export read snapshot")?;
         // Validate the finished interchange file before publishing it. This
         // checks its checksum, referential graph, support states, and limits.
-        read_validated_jsonl(&temporary_path)
-            .context("validating completed JSONL export")?;
+        read_validated_jsonl(&temporary_path).context("validating completed JSONL export")?;
         publish_new_file(&temporary_path, destination)?;
         Ok(())
     })();
