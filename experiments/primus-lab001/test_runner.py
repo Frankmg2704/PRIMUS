@@ -78,7 +78,7 @@ class Lab001SimulatorTests(unittest.TestCase):
 
     def test_procedure_derivation_rejects_inconsistent_training_context(self):
         first = episode_payload(make_task("order_flow", "train", 0, 2))
-        second_task = make_task("order_flow", "holdout", 2, 2)
+        second_task = make_task("order_flow", "holdout", 2, 3)
         second = episode_payload(second_task)
         with self.assertRaises(ValueError):
             derive_procedure("order_flow", [first, second])
@@ -89,7 +89,7 @@ class Lab001SimulatorTests(unittest.TestCase):
             for index in range(3)
         ]
         procedure = derive_procedure("recovery", training)
-        heldout = make_task("recovery", "holdout", 0, 88)
+        heldout = make_task("recovery", "holdout", 0, 90)
         actions = apply_abstract_procedure(procedure, heldout)
         self.assertTrue(execute_plan(heldout, actions).success)
         self.assertTrue(all(action["target"] == heldout.task_ref for action in actions))
@@ -100,7 +100,7 @@ class Lab001SimulatorTests(unittest.TestCase):
             for index in range(3)
         ]
         procedure = derive_procedure("order_flow", training)
-        heldout = make_task("order_flow", "holdout", 2, 41)
+        heldout = make_task("order_flow", "holdout", 2, 42)
         actions = apply_abstract_procedure(procedure, heldout)
         self.assertFalse(execute_plan(heldout, actions).success)
 
@@ -110,8 +110,8 @@ class Lab001SimulatorTests(unittest.TestCase):
             for index in range(3)
         ]
         procedure = derive_procedure("recovery", training)
-        in_scope = make_task("recovery", "holdout", 0, 67)
-        out_of_scope = make_task("recovery", "holdout", 2, 67)
+        in_scope = make_task("recovery", "holdout", 0, 66)
+        out_of_scope = make_task("recovery", "holdout", 2, 66)
         self.assertTrue(procedure_is_applicable(procedure, in_scope)[0])
         applicable, reason = procedure_is_applicable(procedure, out_of_scope)
         self.assertFalse(applicable)
@@ -123,7 +123,7 @@ class Lab001SimulatorTests(unittest.TestCase):
             for index in range(3)
         ]
         procedure = derive_procedure("recovery", training)
-        easy_holdout = make_task("recovery", "holdout", 1, 52)
+        easy_holdout = make_task("recovery", "holdout", 1, 51)
 
         baseline = execute_plan(easy_holdout, generic_plan(easy_holdout))
         unguarded_actions = apply_abstract_procedure(procedure, easy_holdout)
@@ -139,7 +139,7 @@ class Lab001SimulatorTests(unittest.TestCase):
             for index in range(3)
         ]
         procedure = derive_procedure("recovery", training)
-        easy_holdout = make_task("recovery", "holdout", 1, 53)
+        easy_holdout = make_task("recovery", "holdout", 1, 51)
 
         applicable, _reason = procedure_is_applicable(procedure, easy_holdout)
         self.assertFalse(applicable)
