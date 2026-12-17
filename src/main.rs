@@ -413,6 +413,9 @@ fn main() -> Result<()> {
         Command::Restore { .. } | Command::ImportJsonl { .. } => {
             unreachable!("restore and import are handled before opening the default database")
         }
+        Command::Chat { .. } => {
+            unreachable!("chat is handled before entering the normal CLI command dispatcher")
+        }
         Command::ExportJsonl { destination } => {
             let export_path = export_jsonl_database(&conn, destination)?;
             println!(
