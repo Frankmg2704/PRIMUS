@@ -16,6 +16,12 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Separate administrative `search` and answer-safe `answer-search`. The latter only returns active `supported` or `corroborated` claims and abstains when no eligible evidence-backed match exists.
 - CLI commands: `evidence-add`, `evidence-link`, `evidence-review`, `evidence-list`, `answer-search`, and `claim-refute`.
 - Windows validation workflow that exercises the evidence lifecycle end to end with isolated temporary data.
+- WAL-safe database backup using rusqlite 0.32.1's SQLite Online Backup API; validates schema, FTS5, integrity, foreign keys, and snapshot contents before reporting success.
+- CLI `backup` command that refuses to overwrite an existing destination.
+
+### Storage and recovery
+- Backup strategy and safe restore policy are specified in [ADR-0007](docs/DECISIONS/ADR-0007-backup-recovery.md).
+- Online backup is implemented and CI-validated. Restore and JSONL export/import remain planned.
 
 ### Safety and compatibility
 - Legacy v1 status labels are not trusted as proof. They are retained for audit and conservatively mapped during migration.
@@ -28,7 +34,9 @@ This file records user-visible and architectural changes. Detailed implementatio
 - The original model-free CLI passed Windows CI with 9 unit tests, Clippy, a release build, and a basic init/add/search/doctor smoke test.
 - Windows CI run `50086114087` completed successfully: formatting, all 15 unit tests, Clippy, release build, evidence-gated CLI validation, and both artifact uploads passed.
 - The end-to-end sequence demonstrated candidate abstention, rejection of untrusted evidence for answering, support after curation, conflict detection and abstention, explicit refutation, and retained history.
-- GitHub-hosted runner measurements: 2,651,136-byte executable; 86,016-byte temporary database; average add 48.44 ms; average search 11.90 ms; integrity `ok`. The runner was AMD EPYC 7763 with 15.99 GB RAM, not the reference PC.
+- GitHub-hosted runner measurements for the evidence slice: 2,651,136-byte executable; 86,016-byte temporary database; average add 48.44 ms; average search 11.90 ms; integrity `ok`. The runner was AMD EPYC 7763 with 15.99 GB RAM, not the reference PC.
+- Windows CI run `50088596675` passed formatting, **17/17 tests**, Clippy, release build, full CLI smoke workflow, and artifact uploads. The backup test verified an 86,016-byte standalone snapshot, retained evidence/refutation history, excluded a record written after the snapshot, and preserved a pre-existing destination file after refusing overwrite.
+- Backup runner measurements: 2,704,384-byte executable; average add 56.27 ms; average search 8.56 ms; SQLite integrity `ok`. These are CI measurements, not reference-PC performance.
 - An earlier smoke-test assertion mismatch was corrected in `12a1d7e`; no application behavior had to be weakened.
 - CI measurements are from GitHub-hosted Windows runners and must not be described as measurements of the reference H81M-CT / i3-4170 PC.
 
@@ -38,7 +46,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Automated source authenticity checks or independent publisher lineage discovery.
 - Episodic/procedural learning and held-out task transfer.
 - Curiosity scheduler, bounded reflection/consolidation jobs, or autonomous network/tool use.
-- Desktop GUI, installer, database encryption, backup/export/restore tooling.
+- Restore tooling, versioned JSONL export/import, encryption, desktop GUI, and installer.
 
 ## Earlier feasibility baseline
 
