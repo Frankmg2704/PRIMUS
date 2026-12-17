@@ -1,5 +1,5 @@
 # PRIMUS evaluation plan
-**Date:** 2026-12-17 · **Status:** LAB-001 smoke and three-seed development pilot completed in Windows CI. The declared simulator showed repeatable scoped transfer in recovery; general learning and target-PC measurements remain unverified.
+**Date:** 2026-12-17 · **Status:** LAB-001 v0.3 and v0.4 three-seed pilots completed in Windows CI. v0.4 showed repeatable conditional-branch transfer in both declared task families; general learning and target-PC measurements remain unverified.
 
 ## External references
 - **LongMemEval (ACL 2024):** long conversational recall, temporal updates, multi-session reasoning and abstention. Useful memory baseline, not a skill-learning benchmark. https://aclanthology.org/2024.acl-long.747/
@@ -8,7 +8,7 @@
 - **AFTER (2026):** procedural memory transfer across tasks/roles/models. https://arxiv.org/abs/2606.23127
 - **MPBench / MemSecBench:** memory-poisoning lifecycle and downstream effects. https://arxiv.org/abs/2606.04329 · https://arxiv.org/abs/2607.27080
 
-The implementation contract for the first deterministic, model-free procedure-transfer simulator is defined in [ADR-0009](DECISIONS/ADR-0009-model-free-procedure-evaluation.md). The harness has completed both a smoke test and a three-seed development pilot. These are simulator-scoped results; no statistical or general transfer claim has been established.
+The implementation contract for the first deterministic, model-free procedure-transfer simulator is defined in [ADR-0009](DECISIONS/ADR-0009-model-free-procedure-evaluation.md). The harness has completed v0.3 and v0.4 smoke and three-seed development pilots. The results are simulator-scoped and do not establish general or autonomous learning.
 
 ## Implementation and first smoke result
 
@@ -44,6 +44,24 @@ Windows workflow run [50114382726](https://github.com/Frankmg2704/PRIMUS/actions
 B4 added 20 successes over B0, all in the recovery family; no order-flow gain was observed. Across the three seeds, B4 improved 7, 6, and 7 tasks respectively and had zero paired regressions. It reported 100% applicability and abstention precision/recall against the simulator's explicitly declared scope labels, with zero action-budget violations. B3's 20 positive transfers were offset by 20 negative transfers. B1/B2 replayed raw task references and failed to generalize those references to new tasks.
 
 This result supports a narrow conclusion: in this simulator, a typed procedure with explicit scope checks transfers to the stale-index recovery variant and avoids the measured out-of-scope regressions. It does not show autonomous procedure discovery. The training oracle supplies successful demonstrations, while procedure abstraction and applicability checks are hand-specified. The three seeds vary held-out scenario placement, not independently collected real-world datasets. Full per-seed tables and caveats are in [LAB_001_MULTI_SEED_RESULTS.md](LAB_001_MULTI_SEED_RESULTS.md).
+
+## v0.4 conditional-procedure pilot (completed)
+
+Windows CI run [50118999695](https://github.com/Frankmg2704/PRIMUS/actions/runs/50118999695), commit `d36cdad56a3085d1ae2d665739d330de51207bcd3197bebf4efda8aa7f9d340b`, completed three full runs with 20 training and 20 held-out tasks per family. Each of the 120 held-out tasks was evaluated by five baselines (600 policy/task evaluations). Thirty Rust tests and 15 Python tests, formatting, Clippy, release compilation, CLI validation, and all three full pilot seeds passed.
+
+| Baseline | Overall success | Order flow | Recovery | Paired negative transfer |
+|---|---:|---:|---:|---:|
+| B0 — no memory | 60/120 (50.0%) | 40/60 | 20/60 | 0 |
+| B1 — recent raw context | 0/120 | 0/60 | 0/60 | 60 |
+| B2 — raw episode retrieval | 0/120 | 0/60 | 0/60 | 60 |
+| B3 — unguarded default branch | 40/120 (33.3%) | 20/60 | 20/60 | 60 |
+| B4 — conditional selective procedure | 100/120 (83.3%) | 60/60 | 40/60 | 0 |
+
+B4 added 40 successes over B0: 20 in order flow and 20 in recovery. Across seeds `4201`, `20261217`, and `8675309`, B4 improved 13, 13, and 14 paired tasks respectively, with no paired regressions. It attempted procedures on 100 supported tasks and selected the completing branch on all 100; it rejected the 20 unseen `missing_source` cases. Applicability and abstention precision/recall were 100% against the simulator's declared labels, with zero action-budget violations.
+
+The extractor inferred `audit_required` for order flow and `error_class` for recovery. It ignored `batch_size`, `record_count`, and `recoverable`, despite those values varying in training. Procedure steps replaced task-specific references with a parameter slot, allowing application to new task IDs.
+
+This is materially stronger than v0.3, where only recovery improved. It remains simulator evidence: the extractor is a deterministic greedy heuristic, the simulator/action vocabulary is hand-specified, training examples are oracle successes, and applicability labels are simulator-defined. It is not evidence of autonomous skill discovery or broad real-world generalization. See [the detailed v0.4 report](LAB_001_V04_MULTI_SEED_RESULTS.md).
 
 ## PRIMUS-LAB-001: controlled workflow transfer
 Create a deterministic isolated workflow world with typed operations, state observations, preconditions and postconditions. Tasks combine operations with varying names, values and constraints; no real files, network, shell, or accounts.
