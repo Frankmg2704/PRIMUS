@@ -51,3 +51,11 @@ If a conclusion changes, do not silently erase the old one. Explain why and supe
 A research task is done when its findings, source links, confidence/limitations, implications for PRIMUS, and next verification step are in the repository.
 
 An implementation task is done when the change is tested, the result is recorded, and the branch/commit can be independently inspected.
+
+
+## Desktop implementation constraints
+
+- Initial target is Windows on the H81M-CT / Intel i3-4170 / 8 GB RAM reference PC.
+- CPU-only inference; do not spend effort on Radeon GPU inference or Android/mobile.
+- Keep the first vertical slice model-free and small. Do not add Qwen/llama.cpp until SQLite/FTS5 persistence and tests pass.
+- Never report tests as passing unless a CI or local execution result is available. Update PROJECT_STATE.md and docs/ROADMAP.md with measured evidence, not assumptions.

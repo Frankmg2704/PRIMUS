@@ -63,3 +63,8 @@ Qwen3.5-0.8B (0.8 billion parameters), GGUF Q4_K_M, through llama.cpp. This is a
 - [Security model](docs/SECURITY_MODEL.md)
 - [Evaluation plan](docs/EVALUATION_PLAN.md)
 - [Roadmap](docs/ROADMAP.md)
+
+
+## First desktop prototype
+
+The `prototype/desktop-core` branch contains the initial Rust CLI and SQLite/FTS5 memory spike. It is intentionally model-free: Qwen integration comes only after this foundation passes its Windows build and persistence tests. See [the feasibility spike](docs/FEASIBILITY_SPIKE.md) and [the Rust CI workflow](.github/workflows/ci.yml).

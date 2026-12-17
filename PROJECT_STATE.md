@@ -76,7 +76,8 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 - [ ] Compare memory, knowledge-graph, and skill-learning approaches using source code and reproducible tests.
 - [ ] Review license, dependency, maintenance, and offline constraints for every candidate before borrowing any implementation.
 - [ ] Define a repeatable curiosity/learning evaluation suite.
-- [ ] Validate Rust Windows toolchain, SQLite/FTS5 and deterministic CLI behavior with a tiny spike. Android cross-compilation and bindings are out of scope.
+- [x] Create the Windows feasibility branch and first Rust/SQLite/FTS5 CLI implementation.
+- [ ] Compile and test the prototype in Windows CI and on a clean local Windows checkout. Android cross-compilation and bindings are out of scope.
 
 ### Architecture gates before implementation
 - [ ] Freeze the core domain model and epistemic status vocabulary.
@@ -88,7 +89,7 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 - [ ] Define measurable acceptance criteria for the first vertical slice.
 
 ### Prototype and validation
-- [ ] Create a minimal Rust workspace only after the architecture gates are met.
+- [x] Create a minimal Rust CLI/core for the feasibility spike; keep scope deliberately narrow.
 - [ ] Prove persistent memory survives process restart.
 - [ ] Prove source-backed recall and explicit abstention on unknown facts.
 - [ ] Prove contradictory knowledge is versioned rather than silently overwritten.

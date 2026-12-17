@@ -26,9 +26,9 @@
 ## Phase 1 — Feasibility spike
 **Status:** In progress — desktop feasibility branch created
 
-- [ ] Rust desktop CLI builds in release mode on Windows.
-- [ ] SQLite create/open/migrate/query works without loading any model.
-- [ ] FTS5 exact/lexical retrieval works on representative Spanish/English data.
+- [ ] Rust desktop CLI builds in release mode on Windows (implementation committed; build not yet verified).
+- [ ] SQLite create/open/migrate/query works without loading any model (implementation and tests committed; execution pending).
+- [ ] FTS5 exact/lexical retrieval works on representative Spanish/English data (tests written; execution pending).
 - [ ] Release size, startup, idle RSS, query latency, and storage growth are captured.
 - [ ] Windows CI reproduces the build and automated tests.
 
