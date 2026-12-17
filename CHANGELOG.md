@@ -81,3 +81,10 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Records survive process/database close and reopen.
 - Corrections preserve predecessor records through supersession links.
 - Windows default storage path: `%LOCALAPPDATA%\\PRIMUS\\primus.db`.
+
+
+### 2026-12-17 — LAB-001 v0.4 design checkpoint
+
+- Created the isolated `research/lab001-v04-design` branch and added `docs/LAB_001_V04_DESIGN.md`.
+- Recorded the v0.3 limitations and a proposed path toward typed dependency graphs, multi-slot parameter abstraction, conservative applicability learning, validation-gated procedure promotion, and stale/contradictory version handling.
+- Documentation-only checkpoint. No simulator code, Rust runtime code, database schema, or model integration changed. No tests were run for this design-only change.
