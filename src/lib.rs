@@ -39,7 +39,18 @@ fn ensure_database_parent(path: &Path) -> Result<()> {
 
 fn configure(conn: &Connection) -> Result<()> {
     conn.pragma_update(None, "foreign_keys", "ON")?;
-    conn.pragma_update(None, "journal_mode", "WAL")?;
+
+    // journal_mode returns a row, so it must be read with query_row rather than
+    // passed to pragma_update (which is intended for pragmas that return no rows).
+    let journal_mode: String = conn
+        .query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0))
+        .context("enabling SQLite WAL mode")?;
+    if !journal_mode.eq_ignore_ascii_case("wal") {
+        return Err(anyhow!(
+            "SQLite refused WAL mode; active mode is {journal_mode}"
+        ));
+    }
+
     conn.busy_timeout(std::time::Duration::from_secs(5))?;
     Ok(())
 }
@@ -224,6 +235,18 @@ mod tests {
         assert_eq!(schema_version(&conn).unwrap(), 1);
         migrate(&conn).unwrap();
         assert_eq!(schema_version(&conn).unwrap(), 1);
+    }
+
+    #[test]
+    fn configures_foreign_keys_and_write_ahead_log() {
+        let (_dir, conn) = db();
+        let foreign_keys: i64 =
+            conn.query_row("PRAGMA foreign_keys", [], |row| row.get(0)).unwrap();
+        let journal_mode: String =
+            conn.query_row("PRAGMA journal_mode", [], |row| row.get(0)).unwrap();
+
+        assert_eq!(foreign_keys, 1);
+        assert_eq!(journal_mode.to_ascii_lowercase(), "wal");
     }
 
     #[test]
