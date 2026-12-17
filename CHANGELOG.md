@@ -29,6 +29,13 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Windows CI run 50110705731 passed 30 Rust tests, 15 LAB-001 tests, Clippy, release build, CLI validation, and the v0.3 reduced model-free experiment.
 - Smoke (4 training + 6 held-out tasks per family): B0 6/12, B1 0/12, B2 0/12, B3 6/12, B4 8/12. B3 exposed two paired negative-transfer cases; B4 had none and abstained correctly on all six out-of-scope cases in this sample.
 - The v0.3 scenario generator rotates held-out variants by seed modulo 3. The three-seed full pilot (20 train/20 held-out per family) and reference-PC resource validation remain pending.
+### Multi-seed procedure-transfer evaluation
+- Completed the full LAB-001 v0.3 Windows development pilot in run `50114382726` (commit `676a419d0d0419cb0acb21b0ef935dbfa721135422a65d1d7f59105e2e7fb08a`): three seeds, 20 training and 20 held-out tasks per family, 120 held-out tasks total.
+- B4 selective procedure policy succeeded on **80/120 (66.7%)** versus B0 **60/120 (50.0%)**. The gain was confined to recovery (40/60 versus 20/60); order-flow results matched B0 (40/60).
+- B4 produced zero paired regressions and 100% applicability/abstention precision and recall against the simulator's declared scope labels. B3 had 20 paired negative-transfer cases; B1 and B2 each had 60.
+- 30 Rust tests, 15 LAB-001 tests, formatting, Clippy, release build, and all three full pilot executions passed.
+- Interpretation is explicitly limited: procedures are extracted by deterministic hand-specified abstraction from oracle demonstrations; applicability rules are hand-coded; the result is not proof of autonomous or general learning. Full breakdown: [LAB-001 multi-seed results](docs/LAB_001_MULTI_SEED_RESULTS.md).
+
 ### Portable interchange
 - The versioned JSONL format and validation contract are specified in [ADR-0008](docs/DECISIONS/ADR-0008-portable-jsonl.md).
 - Export/import is implemented and passed Windows CI run `50096629767`; import always creates a new database and never merges into the active profile.
