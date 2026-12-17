@@ -1699,6 +1699,35 @@ fn validate_jsonl_hash(value: &str) -> Result<()> {
     Ok(())
 }
 
+fn read_jsonl_line<R: BufRead>(reader: &mut R, buffer: &mut Vec<u8>) -> Result<bool> {
+    buffer.clear();
+    loop {
+        let available = reader.fill_buf().context("reading JSONL input buffer")?;
+        if available.is_empty() {
+            if buffer.is_empty() {
+                return Ok(false);
+            }
+            return Err(anyhow!("JSONL file must end every record with LF"));
+        }
+
+        let newline_position = available.iter().position(|byte| *byte == b'\n');
+        let chunk_len = newline_position.map_or(available.len(), |position| position + 1);
+        if buffer
+            .len()
+            .checked_add(chunk_len)
+            .map_or(true, |length| length > MAX_JSONL_LINE_BYTES)
+        {
+            return Err(anyhow!("JSONL line exceeds the 2 MiB limit"));
+        }
+
+        buffer.extend_from_slice(&available[..chunk_len]);
+        reader.consume(chunk_len);
+        if newline_position.is_some() {
+            return Ok(true);
+        }
+    }
+}
+
 fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
     let metadata = fs::metadata(path)
         .with_context(|| format!("reading JSONL metadata from {}", path.display()))?;
@@ -1748,23 +1777,14 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
     let mut curated_contradictions = HashSet::<String>::new();
 
     loop {
-        raw_line.clear();
-        let bytes_read = reader
-            .read_until(b'\n', &mut raw_line)
-            .context("reading JSONL input line")?;
-        if bytes_read == 0 {
+        if !read_jsonl_line(&mut reader, &mut raw_line)? {
             break;
         }
+        let bytes_read = raw_line.len();
 
         total_bytes = total_bytes.saturating_add(bytes_read as u64);
         if total_bytes > MAX_JSONL_FILE_BYTES {
             return Err(anyhow!("JSONL file exceeds the import size limit"));
-        }
-        if raw_line.len() > MAX_JSONL_LINE_BYTES {
-            return Err(anyhow!("JSONL line exceeds the 2 MiB limit"));
-        }
-        if raw_line.last() != Some(&b'\n') {
-            return Err(anyhow!("JSONL file must end every record with LF"));
         }
 
         let line_bytes = &raw_line[..raw_line.len() - 1];
@@ -3211,6 +3231,26 @@ mod tests {
             multi_block.finish_hex(),
             "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
         );
+    }
+
+    #[test]
+    fn jsonl_line_reader_enforces_limit_before_extending_buffer() {
+        let oversized = vec![b'x'; MAX_JSONL_LINE_BYTES + 1];
+        let mut reader = std::io::Cursor::new(oversized);
+        let mut buffer = Vec::new();
+
+        let error = read_jsonl_line(&mut reader, &mut buffer).unwrap_err();
+        assert!(error.to_string().contains("2 MiB limit"));
+        assert!(buffer.is_empty());
+    }
+
+    #[test]
+    fn jsonl_line_reader_rejects_missing_final_lf() {
+        let mut reader = std::io::Cursor::new(b"{\"type\":\"footer\"}".to_vec());
+        let mut buffer = Vec::new();
+
+        let error = read_jsonl_line(&mut reader, &mut buffer).unwrap_err();
+        assert!(error.to_string().contains("end every record with LF"));
     }
 
     #[test]
