@@ -1,6 +1,6 @@
 # PRIMUS-LAB-001 runbook
 
-**Status:** Typed simulator and memory integration implemented; reduced Windows CI smoke passed in run 50110705731 (LAB-001 v0.3). The result is a development signal inside the simulator, not statistical proof or evidence of general intelligence.
+**Status:** Typed simulator, memory integration, and three-seed Windows development pilot completed in run 50114382726 (LAB-001 v0.3). Results show scoped transfer in the simulator only, not proof of general intelligence.
 
 ## Purpose and safety boundary
 
@@ -80,11 +80,24 @@ B4 reported 100% applicability precision/recall and 100% abstention precision/re
 
 Interpretation: this smoke demonstrates that raw episode storage/retrieval alone did not adapt task-specific parameters in this fixed executor, and that procedure scope checks prevented the negative-transfer cases exposed by B3. It is not a claim that PRIMUS has learned a general skill; the simulator's training oracle supplies successful demonstrations, and the policy logic is deterministic.
 
+## Three-seed development result
+
+The full pilot completed in Windows CI run [50114382726](https://github.com/Frankmg2704/PRIMUS/actions/runs/50114382726), commit `676a419d0d0419cb0acb21b0ef935dbfa721135422a65d1d7f59105e2e7fb08a`. Each of three seeds used 20 training and 20 held-out tasks per family.
+
+- B0: 60/120 successes (50.0%).
+- B1: 0/120; B2: 0/120.
+- B3: 60/120 (50.0%) with 20 paired negative-transfer cases.
+- B4: 80/120 (66.7%) with zero paired regressions.
+- The 20-task B4 gain was entirely in recovery (40/60 vs 20/60); order-flow success was unchanged at 40/60.
+- B4 achieved 100% applicability and abstention precision/recall against the simulator's declared labels, with zero action-budget violations.
+
+The result supports only the narrow conclusion that explicit procedure scope checks helped the synthetic recovery task family. It does not establish autonomous procedure discovery: the simulator, oracle demonstrations, abstraction, and applicability conditions are hand-specified. See [the detailed report](LAB_001_MULTI_SEED_RESULTS.md) for per-seed and per-family values.
+
 ## Limitations and next evaluation
 
 - One small smoke seed is not statistically conclusive.
 - B1 and B2 are deliberately non-abstracting controls; they do not rewrite old task references.
 - The executor and applicability policy are hand-specified. This test evaluates memory persistence, retrieval, abstraction, scope, and policy behavior—not autonomous procedure discovery.
-- Repeat the full 20/20-per-family pilot over multiple seeds and report each family separately.
+- Broaden the task generator and repeat evaluation on structures not encoded as direct equality checks; keep per-family paired results and adversarial procedures.
 - CI performance measurements come from GitHub-hosted Windows runners, not the H81M-CT / i3-4170 reference PC.
 - Do not integrate Qwen, embeddings, curiosity scheduling, or real-world tools until the model-free results and target-PC resource envelope have been reviewed.
