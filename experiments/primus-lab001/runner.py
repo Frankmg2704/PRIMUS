@@ -21,8 +21,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-LAB_VERSION = "primus-lab001-v0.1"
+LAB_VERSION = "primus-lab001-v0.2"
 BASELINES = ("B0", "B1", "B2", "B3", "B4")
+ACTION_BUDGET_PER_TASK = 8
 EPISODE_MARKER = "LAB001_EPISODE "
 PROCEDURE_MARKER = "LAB001_PROCEDURE "
 UUID_PATTERN = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
@@ -42,6 +43,10 @@ class Task:
 
     def oracle_actions(self) -> list[dict[str, str]]:
         return [{"op": op, "target": self.task_ref} for op in self.required_ops]
+
+    @property
+    def action_budget(self) -> int:
+        return ACTION_BUDGET_PER_TASK
 
 
 @dataclass(frozen=True)
@@ -96,7 +101,9 @@ def generate_tasks(split: str, families: Iterable[str], count: int, seed: int) -
 
 
 def execute_plan(task: Task, actions: list[dict[str, str]]) -> SimulationOutcome:
-    """Run the fixed typed vocabulary; a bad step stops before any later transition."""
+    """Run the fixed typed vocabulary within the same hard action budget for every policy."""
+    if len(actions) > task.action_budget:
+        return SimulationOutcome(False, "action_budget_exceeded", 0, len(actions))
     completed = 0
     for index, action in enumerate(actions):
         if index >= len(task.required_ops):
@@ -356,16 +363,60 @@ def write_json(path: Path, value: Any) -> None:
 
 
 def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate paired success, applicability, abstention, and budget metrics."""
     summary: dict[str, Any] = {"by_baseline": {}, "paired_vs_B0": {}}
+
+    def scope_metrics(items: list[dict[str, Any]]) -> dict[str, float | int | None]:
+        procedure_items = [
+            item for item in items
+            if item["expected_procedure_applicable"] is not None
+        ]
+        attempts = [item for item in procedure_items if item["procedure_attempted"]]
+        eligible = sum(item["expected_procedure_applicable"] for item in procedure_items)
+        correctly_applied = sum(
+            item["procedure_attempted"] and item["expected_procedure_applicable"]
+            for item in procedure_items
+        )
+        abstentions = [
+            item for item in procedure_items if item["decision"] == "abstain"
+        ]
+        out_of_scope = sum(
+            not item["expected_procedure_applicable"] for item in procedure_items
+        )
+        correct_abstentions = sum(
+            item["decision"] == "abstain" and not item["expected_procedure_applicable"]
+            for item in procedure_items
+        )
+        return {
+            "procedure_attempts": len(attempts),
+            "applicable_tasks": eligible,
+            "applicability_precision": (
+                correctly_applied / len(attempts) if attempts else None
+            ),
+            "applicability_recall": (
+                correctly_applied / eligible if eligible else None
+            ),
+            "abstentions": len(abstentions),
+            "out_of_scope_tasks": out_of_scope,
+            "abstention_precision": (
+                correct_abstentions / len(abstentions) if abstentions else None
+            ),
+            "abstention_recall": (
+                correct_abstentions / out_of_scope if out_of_scope else None
+            ),
+        }
+
     for baseline in BASELINES:
         own = [item for item in results if item["baseline"] == baseline]
+        overall_scope = scope_metrics(own)
         summary["by_baseline"][baseline] = {
             "tasks": len(own),
             "successes": sum(item["success"] for item in own),
             "success_rate": round(sum(item["success"] for item in own) / len(own), 4) if own else 0.0,
-            "abstentions": sum(item["decision"] == "abstain" for item in own),
             "negative_transfer": sum(item["negative_transfer"] for item in own),
+            "budget_violations": sum(not item["budget_respected"] for item in own),
             "avg_latency_ms": round(sum(item["latency_ms"] for item in own) / len(own), 3) if own else 0.0,
+            **overall_scope,
             "by_family": {},
         }
         for family in ("order_flow", "recovery"):
@@ -374,8 +425,9 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
                 "tasks": len(items),
                 "successes": sum(item["success"] for item in items),
                 "success_rate": round(sum(item["success"] for item in items) / len(items), 4) if items else 0.0,
-                "abstentions": sum(item["decision"] == "abstain" for item in items),
                 "negative_transfer": sum(item["negative_transfer"] for item in items),
+                "budget_violations": sum(not item["budget_respected"] for item in items),
+                **scope_metrics(items),
             }
 
     b0 = {item["task_id"]: item["success"] for item in results if item["baseline"] == "B0"}
@@ -406,6 +458,16 @@ def validate_pilot(summary: dict[str, Any], holdout_tasks: list[Task], results: 
         raise RuntimeError("B4 caused negative transfer despite applicability checks")
     if summary["by_baseline"]["B3"]["negative_transfer"] <= 0:
         raise RuntimeError("pilot did not expose the expected unguarded-procedure negative transfer")
+    b3_metrics = summary["by_baseline"]["B3"]
+    b4_metrics = summary["by_baseline"]["B4"]
+    if not (b3_metrics["applicability_precision"] or 0) < 1.0:
+        raise RuntimeError("B3 did not demonstrate the cost of ignoring applicability")
+    if b4_metrics["applicability_precision"] != 1.0:
+        raise RuntimeError("B4 applied a procedure outside its declared applicability scope")
+    if b4_metrics["abstention_precision"] != 1.0 or b4_metrics["abstention_recall"] != 1.0:
+        raise RuntimeError("B4 did not precisely reject every out-of-scope procedure")
+    if any(item["budget_violations"] for item in summary["by_baseline"].values()):
+        raise RuntimeError("a policy exceeded the shared per-task action budget")
 
     expected_abstentions = {
         task.task_id for task in holdout_tasks
@@ -423,6 +485,14 @@ def validate_pilot(summary: dict[str, Any], holdout_tasks: list[Task], results: 
         raise RuntimeError("B4 did not abstain exactly on the declared out-of-scope tasks")
 
 
+def _format_pair(precision: float | None, recall: float | None) -> str:
+    if precision is None and recall is None:
+        return "n/a"
+    p = "n/a" if precision is None else f"{precision:.0%}"
+    r = "n/a" if recall is None else f"{recall:.0%}"
+    return f"{p}/{r}"
+
+
 def render_summary(manifest: dict[str, Any], summary: dict[str, Any]) -> str:
     lines = [
         "# PRIMUS-LAB-001 pilot report",
@@ -436,14 +506,17 @@ def render_summary(manifest: dict[str, Any], summary: dict[str, Any]) -> str:
         "",
         "## Results by baseline",
         "",
-        "| Baseline | Success | Rate | Abstentions | Negative transfer | Avg latency (ms) |",
-        "|---|---:|---:|---:|---:|---:|",
+        "| Baseline | Success | Rate | Applicability P/R | Abstention P/R | Negative transfer | Budget violations | Avg latency (ms) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for baseline, values in summary["by_baseline"].items():
         lines.append(
             f"| {baseline} | {values['successes']}/{values['tasks']} | "
-            f"{values['success_rate']:.1%} | {values['abstentions']} | "
-            f"{values['negative_transfer']} | {values['avg_latency_ms']:.3f} |"
+            f"{values['success_rate']:.1%} | "
+            f"{_format_pair(values['applicability_precision'], values['applicability_recall'])} | "
+            f"{_format_pair(values['abstention_precision'], values['abstention_recall'])} | "
+            f"{values['negative_transfer']} | {values['budget_violations']} | "
+            f"{values['avg_latency_ms']:.3f} |"
         )
     lines.extend(["", "## Paired held-out success delta versus B0", ""])
     lines.extend(["| Baseline | Family | Mean paired delta | Improved | Regressed |", "|---|---|---:|---:|---:|"])
@@ -504,6 +577,10 @@ def run_pilot(args: argparse.Namespace) -> Path:
         "commit": os.environ.get("GITHUB_SHA", "not-provided"),
         "heldout_task_count": len(holdout_tasks),
         "training_episode_count": len(training),
+        "action_budget_per_task": ACTION_BUDGET_PER_TASK,
+        "model_calls": 0,
+        "network_calls": 0,
+        "real_world_actions": 0,
     }
     results: list[dict[str, Any]] = []
     recent_context = training[-4:]
@@ -570,6 +647,19 @@ def run_pilot(args: argparse.Namespace) -> Path:
                     else SimulationOutcome(False, "abstained", 0, 0)
                 )
                 elapsed = (time.perf_counter() - started) * 1000.0
+                expected_procedure_applicable = (
+                    (
+                        task.family == "order_flow"
+                        and not task.context["audit_required"]
+                    )
+                    or (
+                        task.family == "recovery"
+                        and task.context["error_class"] == "stale_index"
+                    )
+                ) if baseline in ("B3", "B4") else None
+                procedure_attempted = (
+                    baseline in ("B3", "B4") and decision == "attempt"
+                )
                 results.append({
                     "baseline": baseline,
                     "task_id": task.task_id,
@@ -577,6 +667,10 @@ def run_pilot(args: argparse.Namespace) -> Path:
                     "scenario": task.scenario,
                     "decision": decision,
                     "decision_reason": reason,
+                    "expected_procedure_applicable": expected_procedure_applicable,
+                    "procedure_attempted": procedure_attempted,
+                    "action_budget": task.action_budget,
+                    "budget_respected": outcome.attempted_steps <= task.action_budget,
                     "success": outcome.success,
                     "failure_code": outcome.failure_code,
                     "completed_steps": outcome.completed_steps,
@@ -619,11 +713,16 @@ def run_pilot(args: argparse.Namespace) -> Path:
                 "task_count": values["tasks"],
             })
 
-    failures = [item for item in results if not item["success"]]
+    failures = [
+        item for item in results
+        if not item["success"]
+        or item["decision"] == "abstain"
+        or item["negative_transfer"]
+    ]
     with (output / "failures.md").open("w", encoding="utf-8", newline="\n") as handle:
-        handle.write("# Failed or abstained LAB-001 attempts\n\n")
+        handle.write("# Failed, abstained, or negative-transfer LAB-001 attempts\n\n")
         if not failures:
-            handle.write("No failures or abstentions occurred.\n")
+            handle.write("No failures, abstentions, or negative-transfer cases occurred.\n")
         for item in failures:
             handle.write(
                 f"- {item['baseline']} / {item['task_id']}: decision={item['decision']}, "
@@ -639,8 +738,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run deterministic PRIMUS-LAB-001 procedure-transfer pilot.")
     parser.add_argument("--exe", required=True, help="Path to the built PRIMUS CLI executable.")
     parser.add_argument("--output", required=True, help="Empty output directory for manifests and results.")
-    parser.add_argument("--train-per-family", type=int, default=4)
-    parser.add_argument("--holdout-per-family", type=int, default=6)
+    parser.add_argument("--train-per-family", type=int, default=20)
+    parser.add_argument("--holdout-per-family", type=int, default=20)
     parser.add_argument("--seed", type=int, default=4201)
     args = parser.parse_args()
     try:
