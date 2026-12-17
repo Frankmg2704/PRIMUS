@@ -326,6 +326,22 @@ if ($restoreOverwriteExitCode -eq 0) {
 if ((Get-Content -LiteralPath $protectedDestination -Raw) -ne "preserve-this-file") {
     throw "A refused restore attempt modified the existing destination."
 }
+
+$restoreWithDbPath = Join-Path $tempRoot "restore-with-db-must-fail.db"
+$restoreWithDbArguments = $dbArguments + @(
+    "restore", $backupPath, $restoreWithDbPath
+)
+$restoreWithDbOutput = @(
+    & $script:PrimusExe @restoreWithDbArguments 2>&1 |
+        ForEach-Object { [string]$_ }
+)
+$restoreWithDbExitCode = $LASTEXITCODE
+if ($restoreWithDbExitCode -eq 0) {
+    throw "PRIMUS unexpectedly accepted --db with the restore command."
+}
+if (Test-Path -LiteralPath $restoreWithDbPath) {
+    throw "Invalid restore invocation with --db created a destination."
+}
 $doctorResult = Invoke-PrimusCommand -Label "doctor" -Arguments ($dbArguments + @("doctor"))
 $doctorText = $doctorResult.Output -join [Environment]::NewLine
 if ($doctorText -notmatch "sqlite_integrity=ok") {
@@ -407,6 +423,7 @@ $report = [ordered]@{
         RestoreVerified = $true
         RestorePreservesHistory = $true
         ExistingRestoreDestinationPreserved = $true
+        RestoreRejectsGlobalDbOption = $true
         RestoredDatabaseSizeBytes = (Get-Item -LiteralPath $restorePath).Length
         SqliteIntegrity = "ok"
     }
