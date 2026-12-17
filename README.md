@@ -32,9 +32,11 @@ Build an adaptable intelligence system that can:
 
 ## Project status
 
-PRIMUS has a working Windows desktop feasibility prototype on the `prototype/desktop-core` branch. The initial Rust + SQLite/FTS5 CLI passes nine automated tests, Clippy, a Windows release build, and an end-to-end Windows CLI smoke test. Rust remains the provisional core language until it is measured on the reference PC.
+PRIMUS has a working Windows desktop memory prototype on the `prototype/desktop-core` branch. The Rust + SQLite/FTS5 core includes a transactional schema-v2 migration, evidence provenance, claim support states, auditable review, contradiction/refutation, and a separate answer-safe retrieval path. Windows CI run `50086114087` passed 15 unit tests, Clippy, release compilation, and an end-to-end CLI workflow covering abstention, evidence review, answer retrieval, contradiction, and preserved refutation history.
 
-This prototype is a persistent-memory foundation, **not yet an autonomous learning AI**. It does not include Qwen, llama.cpp, embeddings, autonomous curiosity, or a reflection loop. Those features will be considered only after the core is measured on the target PC and the learning design is implemented with reproducible tests.
+Rust remains the provisional core language until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**.
+
+This is a model-free persistent-memory foundation, **not yet an autonomous learning AI**. Qwen, llama.cpp, embeddings, episodic/procedural skill acquisition, autonomous curiosity, and reflection remain unimplemented and will be added only through measured, reproducible stages.
 
 ## Roadmap
 
@@ -55,6 +57,7 @@ Qwen3.5-0.8B (0.8 billion parameters), GGUF Q4_K_M, through llama.cpp. This is a
 
 ## Research and design records
 - [Persistent project state](PROJECT_STATE.md)
+- [Changelog and verification history](CHANGELOG.md)
 - [AI contributor instructions](AGENTS.md)
 - [Research log](docs/RESEARCH_LOG.md)
 - [Architecture](docs/ARCHITECTURE.md)
@@ -70,6 +73,7 @@ Qwen3.5-0.8B (0.8 billion parameters), GGUF Q4_K_M, through llama.cpp. This is a
 The `prototype/desktop-core` branch contains the initial Rust CLI and SQLite/FTS5 memory spike. It is intentionally model-free: Qwen integration comes only after this foundation has been measured on the reference PC.
 
 - [CLI quickstart](docs/CLI_QUICKSTART.md)
-- [Windows feasibility test report](docs/PROTOTYPE_TEST_REPORT.md)
+- [Windows feasibility and schema-v2 test report](docs/PROTOTYPE_TEST_REPORT.md)
+- [Epistemic state and evidence provenance decision](docs/DECISIONS/ADR-0006-epistemic-and-provenance.md)
 - [Feasibility spike specification](docs/FEASIBILITY_SPIKE.md)
 - [Rust CI workflow](.github/workflows/ci.yml)
