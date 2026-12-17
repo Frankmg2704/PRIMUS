@@ -1354,7 +1354,9 @@ mod tests {
                 .support_state,
             ClaimSupport::Refuted
         );
-        assert!(search_records(&conn, "testable claim", 10).unwrap().is_empty());
+        assert!(search_records(&conn, "testable claim", 10)
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
