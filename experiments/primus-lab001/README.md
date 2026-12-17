@@ -38,8 +38,22 @@ Output includes:
 
 The runner refuses to overwrite a non-empty output directory.
 
+## Completed three-seed development pilot
+
+Windows CI workflow run [50114382726](https://github.com/Frankmg2704/PRIMUS/actions/runs/50114382726) completed the full v0.3 pilot with seeds `4201`, `20261217`, and `8675309` (20 training and 20 held-out tasks per family per seed).
+
+| Baseline | Success |
+|---|---:|
+| B0 | 60/120 (50.0%) |
+| B1 | 0/120 |
+| B2 | 0/120 |
+| B3 | 60/120 (50.0%) |
+| B4 | 80/120 (66.7%) |
+
+B4's 20 additional successes were all in recovery; order-flow success matched B0. B4 showed no paired regression across the three runs. B3 produced 20 negative-transfer cases; B1/B2 each produced 60. Full per-family tables, per-seed values, and interpretation limits are in [docs/LAB_001_MULTI_SEED_RESULTS.md](../../docs/LAB_001_MULTI_SEED_RESULTS.md).
+
 ## Interpretation limits
 
-The v0.3 CI smoke run uses 4 training and 6 held-out tasks per family (8 training and 12 held-out tasks overall, seed 4201; scenario offset 1 modulo 3). The full development pilot uses 20 training and 20 held-out tasks per family and should be repeated over multiple seeds. It validates reproducibility, persistence, retrieval, and expected policy differences. It is not statistically conclusive. The development pilot in `docs/EVALUATION_PLAN.md` requires 40 training and 40 held-out tasks overall (20 per family), repeated over multiple seeds.
+The v0.3 CI smoke run uses 4 training and 6 held-out tasks per family (8 training and 12 held-out tasks overall, seed 4201; scenario offset 1 modulo 3). The three-seed development pilot is complete. It validates reproducibility, persistence, retrieval, and scoped policy differences. It is still not statistically conclusive because it uses a small, hand-designed simulator.
 
 A successful simulator result is evidence of transfer only within this declared toy environment. It is not proof of generalized learning, autonomous intelligence, or real-world procedure safety. No model is used. The executable PRIMUS memory engine is real; the task world and action vocabulary are synthetic and isolated.
