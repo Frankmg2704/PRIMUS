@@ -26,8 +26,8 @@ This file records user-visible and architectural changes. Detailed implementatio
 
 ### Verification
 - The original model-free CLI passed Windows CI with 9 unit tests, Clippy, a release build, and a basic init/add/search/doctor smoke test.
-- Schema-v2 code passed formatting, 15 unit tests, and Clippy in Windows CI run `50086030143`; at the time of the last status check, release compilation was running.
-- Windows CI run `50086360888` was started on the latest commit to verify the complete CLI workflow and updated validation script. Its final result must be recorded in the test report after completion.
+- Windows CI run `50086030143` passed formatting, all 15 unit tests, Clippy, and release compilation. The end-to-end script reached its final assertion but expected a debug-only field label instead of the CLI's public `support=refuted` output.
+- Corrected the smoke-test assertion in commit `12a1d7e`; Windows CI run `50086114087` verifies the corrected script. Run `50086360888` covers the latest branch head, including documentation. Record their final outcomes after completion.
 - CI measurements are from GitHub-hosted Windows runners and must not be described as measurements of the reference H81M-CT / i3-4170 PC.
 
 ### Not included yet
