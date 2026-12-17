@@ -339,12 +339,11 @@ fn extract_assistant_content(response: &[u8]) -> Result<String> {
 
 fn retrieval_terms(input: &str) -> Vec<String> {
     const STOP_WORDS: &[&str] = &[
-        "que", "qué", "como", "cómo", "cuando", "cuándo", "donde", "dónde",
-        "debo", "puedo", "quiero", "para", "por", "con", "sin", "una", "uno",
-        "unos", "unas", "los", "las", "del", "desde", "sobre", "entre", "esto",
-        "esta", "este", "eso", "esa", "ese", "mis", "sus", "tus", "nos",
-        "the", "and", "for", "with", "from", "what", "when", "where", "which",
-        "how", "can", "could", "would", "should", "your", "you", "my",
+        "que", "qué", "como", "cómo", "cuando", "cuándo", "donde", "dónde", "debo", "puedo",
+        "quiero", "para", "por", "con", "sin", "una", "uno", "unos", "unas", "los", "las", "del",
+        "desde", "sobre", "entre", "esto", "esta", "este", "eso", "esa", "ese", "mis", "sus",
+        "tus", "nos", "the", "and", "for", "with", "from", "what", "when", "where", "which", "how",
+        "can", "could", "would", "should", "your", "you", "my",
     ];
     input
         .split(|character: char| !character.is_alphanumeric())
