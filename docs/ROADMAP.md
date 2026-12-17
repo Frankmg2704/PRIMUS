@@ -57,18 +57,18 @@
 **Exit criteria:** v1 data migrates without loss; claim support, lifecycle, and evidence trust remain separate; provenance and state transitions are auditable; default answer retrieval abstains on unsupported or conflicting claims; backup/restore/export/import round trips preserve history; FTS rebuild and integrity checks pass.
 
 ## Phase 3 — First measurable learning loop
-**Status:** Planned after memory foundation
+**Status:** Initial model-free simulator and memory-comparison smoke are implemented; full multi-seed validation remains pending.
 
-- [ ] Select a small safe task environment.
-- [ ] Record episodes, actions, and outcomes.
-- [ ] Extract candidate procedures from repeated successful/failed attempts.
-- [ ] Version and test procedure candidates.
-- [ ] Compare performance with and without retained experience.
-- [ ] Test held-out transfer and regression.
-- [ ] Reject candidates that do not improve performance or reliability.
+- [x] Select a small isolated typed task environment with two workflow families.
+- [x] Record training episodes and outcomes through the PRIMUS memory CLI.
+- [x] Derive scoped procedure candidates from repeated consistent successful training demonstrations.
+- [x] Test procedure abstraction, task-reference parameterization, applicability and negative conditions.
+- [x] Compare no-memory, recent-context, raw-episode, unguarded-procedure, and selective-procedure baselines.
+- [x] Pass the reduced held-out smoke comparison and measure paired negative transfer.
+- [ ] Run the predeclared 20-train/20-held-out-per-family evaluation over multiple seeds.
+- [ ] Reject or revise procedure candidates that fail held-out acceptance criteria.
 
 **Exit criteria:** reproducible evidence that retained experience improves at least one held-out task family without unacceptable regressions.
-
 ## Phase 4 — Curiosity and reflection
 **Status:** Planned after first learning loop
 

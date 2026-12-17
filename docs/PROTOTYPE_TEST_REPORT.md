@@ -175,6 +175,24 @@ Commit: `06ee9e11ff46fdd141e79b61a0645aff22d33a353cf98c1aa39d79405db9f9b9`
 - Runner: Windows Server 2025, AMD EPYC 7763 (2 cores / 4 logical processors visible), 15.99 GB RAM, Microsoft Hyper-V Video. **This is a GitHub-hosted runner, not the H81M-CT / i3-4170 reference PC.**
 - Per-process peak working set and CPU utilization were not sampled.
 
+## Run 50107914680 — PRIMUS-LAB-001 model-free transfer smoke
+
+Commit: `b4fd1f57259b10f3412b0a22486c7853eee6c76f61a1c6a330558cc3bbc3bd5c`
+
+- Strict Rust formatting passed.
+- Rust unit tests: **30 passed, 0 failed**.
+- LAB-001 Python simulator tests: **14 passed, 0 failed**.
+- Clippy passed with `-D warnings`; Windows x86-64 release build passed.
+- Full PowerShell validation passed; the LAB-001 smoke runner completed and uploaded its result artifact.
+- Each of the five policy profiles was isolated, exported to JSONL, imported into a fresh database, checked with `doctor`, and queried after restart.
+- Smoke split: 4 training and 6 held-out tasks per family (8 training, 12 held-out total), one seed (`4201`).
+- Held-out success: B0 no-memory **6/12**; B1 recent context **0/12**; B2 raw episode retrieval **0/12**; B3 unguarded abstract procedure **6/12**; B4 selective procedure **8/12**.
+- Paired negative transfer: B1 **6**; B2 **6**; B3 **2**; B4 **0**. The raw episode controls retained task-specific references and did not parameterize them for new tasks. The unguarded B3 procedure caused two regressions; B4 rejected out-of-scope use.
+- B4 achieved **100% applicability precision/recall** and **100% abstention precision/recall** in this declared smoke set, with six out-of-scope cases rejected and zero action-budget violations.
+- B4 improved two recovery tasks over B0 and had no paired regression. This is a small simulator-only signal, not statistical proof or evidence of general autonomous learning.
+- CI ran on a GitHub-hosted Windows runner, not the H81M-CT / i3-4170 reference PC.
+
+The full 20-training/20-held-out-per-family pilot across multiple seeds remains pending. See `docs/LAB_001_RUNBOOK.md` and `docs/EVALUATION_PLAN.md` for protocol and interpretation limits.
 ## What remains unverified
 
 - The executable has not yet been run on the user's physical H81M-CT / i3-4170 PC.

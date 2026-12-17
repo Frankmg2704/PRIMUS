@@ -23,6 +23,12 @@ This file records user-visible and architectural changes. Detailed implementatio
 - FTS5 external-content integrity verification against canonical knowledge and a `rebuild-fts` command that repairs only the derived search index.
 - PRIMUS-LAB-001 deterministic, model-free transfer simulator with five baselines, per-condition isolated PRIMUS databases, JSONL export/import restart validation, and task/applicability/abstention/negative-transfer reports.
 
+### Model-free learning evaluation
+- Added PRIMUS-LAB-001, a deterministic typed workflow simulator and memory-policy comparison harness (B0–B4), with 14 unit tests, JSONL restart validation, paired negative-transfer metrics, applicability/abstention precision and recall, and action-budget enforcement.
+- Added the LAB-001 runbook and accepted evaluation contract in ADR-0009.
+- Windows CI run 50107914680 passed 30 Rust tests, 14 LAB-001 tests, Clippy, release build, CLI smoke validation, and the reduced model-free experiment.
+- Smoke (4 training + 6 held-out tasks per family): B0 6/12, B1 0/12, B2 0/12, B3 6/12, B4 8/12. B3 exposed two paired negative-transfer cases; B4 had none and abstained correctly on all six out-of-scope cases in this sample.
+- This is a simulator-only development signal. The 20/20-per-family multi-seed pilot and reference-PC resource validation remain pending.
 ### Portable interchange
 - The versioned JSONL format and validation contract are specified in [ADR-0008](docs/DECISIONS/ADR-0008-portable-jsonl.md).
 - Export/import is implemented and passed Windows CI run `50096629767`; import always creates a new database and never merges into the active profile.
@@ -56,7 +62,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Qwen3.5-0.8B / llama.cpp inference.
 - Embeddings or vector retrieval.
 - Automated source authenticity checks or independent publisher lineage discovery.
-- Episodic/procedural learning and held-out task transfer.
+- Autonomous/general episodic-procedural learning beyond the initial model-free simulator and a statistically meaningful held-out transfer result.
 - Curiosity scheduler, bounded reflection/consolidation jobs, or autonomous network/tool use.
 - Automatic replacement of the active database, encryption, desktop GUI, and installer.
 
