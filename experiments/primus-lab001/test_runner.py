@@ -7,6 +7,7 @@ from runner import (
     episode_payload,
     execute_plan,
     generate_tasks,
+    generic_plan,
     make_task,
     procedure_is_applicable,
 )
@@ -23,7 +24,8 @@ class Lab001SimulatorTests(unittest.TestCase):
         order = [task for task in tasks if task.family == "order_flow"]
         recovery = [task for task in tasks if task.family == "recovery"]
         self.assertEqual(sum(task.context["audit_required"] for task in order), 2)
-        self.assertEqual(sum(not task.context["recoverable"] for task in recovery), 2)
+        self.assertEqual(sum(task.context["error_class"] == "none" for task in recovery), 2)
+        self.assertEqual(sum(task.context["error_class"] == "missing_source" for task in recovery), 2)
 
     def test_oracle_plan_succeeds_and_wrong_parameter_stops_execution(self):
         task = make_task("order_flow", "train", 0, 9)
@@ -93,6 +95,38 @@ class Lab001SimulatorTests(unittest.TestCase):
         applicable, reason = procedure_is_applicable(procedure, out_of_scope)
         self.assertFalse(applicable)
         self.assertIsNotNone(reason)
+
+    def test_unguarded_memory_can_harm_a_task_solved_by_no_memory_baseline(self):
+        training = [
+            episode_payload(make_task("recovery", "train", index, 52))
+            for index in range(3)
+        ]
+        procedure = derive_procedure("recovery", training)
+        easy_holdout = make_task("recovery", "holdout", 1, 52)
+
+        baseline = execute_plan(easy_holdout, generic_plan(easy_holdout))
+        unguarded_actions = apply_abstract_procedure(procedure, easy_holdout)
+        unguarded = execute_plan(easy_holdout, unguarded_actions)
+
+        self.assertTrue(baseline.success)
+        self.assertFalse(unguarded.success)
+        self.assertFalse(procedure_is_applicable(procedure, easy_holdout)[0])
+
+    def test_selective_policy_can_abstain_and_fall_back_to_a_safe_baseline(self):
+        training = [
+            episode_payload(make_task("recovery", "train", index, 53))
+            for index in range(3)
+        ]
+        procedure = derive_procedure("recovery", training)
+        easy_holdout = make_task("recovery", "holdout", 1, 53)
+
+        applicable, _reason = procedure_is_applicable(procedure, easy_holdout)
+        self.assertFalse(applicable)
+
+        # B4 does not execute the stale-index recipe; it uses the generic
+        # baseline, which succeeds for an already-consistent artifact.
+        fallback = generic_plan(easy_holdout)
+        self.assertTrue(execute_plan(easy_holdout, fallback).success)
 
     def test_parent_episode_ids_are_not_fabricated(self):
         tasks = [make_task("order_flow", "train", index, 17) for index in range(2)]
