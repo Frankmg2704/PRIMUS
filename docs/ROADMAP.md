@@ -4,7 +4,7 @@
 
 **Initial product target:** local desktop PC application (Windows first; Linux where practical). Android/mobile is explicitly deferred until after a functional PC release.
 
-**Reference PC:** H81M-CT, i3-4170, 8 GB RAM, Radeon R7 200 2 GB GDDR5, approximately 90 GB/s bandwidth (user-reported), no usable AI inference acceleration; CPU-only inference. **Initial LLM candidate:** Qwen3.5-0.8B GGUF Q4_K_M, CPU-only; integration is deferred until the model-free core is validated.  
+**Reference PC:** H81M-CT, i3-4170, 8 GB RAM, Radeon R7 200 2 GB GDDR5, approximately 90 GB/s bandwidth (user-reported), no usable AI inference acceleration; CPU-only inference. **Initial LLM candidate:** Qwen3.5-0.8B GGUF Q4_K_M, CPU-only. An integrated test-candidate chat path now exists on `feature/qwen35-llama-integration`; actual GGUF inference and reference-PC resource validation remain open.  
 **Rule:** A phase advances only when its exit criteria have evidence in the repository. Dates are not commitments; quality gates matter more than calendar estimates.
 
 ## Phase 0 — Research and foundations
@@ -83,15 +83,19 @@
 **Exit criteria:** curiosity leads to measurable learning progress under enforced limits; reflection is auditable and idempotent.
 
 ## Phase 5 — Model adapters and applications
-**Status:** Deferred until the model-free core is validated
+**Status:** First Qwen3.5 CLI integration is implemented and Windows CI-validated; reference-PC inference acceptance remains open.
 
-- [ ] Stable model adapter interface and capability negotiation.
-- [ ] Local inference adapter(s), beginning with Qwen3.5-0.8B through llama.cpp on CPU only.
-- [ ] Benchmark 2K vs 4K context and 2 vs 4 CPU threads on reference hardware; verify Spanish quality and termination. No GPU-offload tasks for the reference PC.
+- [x] Add an initial `primus chat --model` path that manages a pinned llama.cpp CPU companion process.
+- [x] Enforce CPU-only runtime settings and loopback-only server binding.
+- [x] Persist chat turns as unverified episodes and use only evidence-approved claims as trusted memory context.
+- [ ] Define a stable, replaceable model adapter contract and capability negotiation.
+- [ ] Load Qwen3.5-0.8B Q4_K_M and verify a real response on H81M-CT / i3-4170 / 8 GB.
+- [ ] Benchmark 2K vs 4K context and 2 vs 4 CPU threads on reference hardware; record startup, token speed, CPU/RAM and thermal behaviour. No GPU offload.
+- [ ] Add automated model-backed integration smoke tests when a reproducible, size-bounded test fixture is available.
 - [ ] Optional embedding adapter with no mandatory download.
-- [ ] CLI/debug interface.
+- [ ] Desktop GUI after the CLI/model path is validated.
 - [ ] Consider Android or other platform reuse only after desktop release.
-- [ ] Document model, storage, and memory requirements for users.
+- [ ] Document stable model, storage, and memory requirements for users.
 
 **Exit criteria:** at least two model backends can be substituted without migrating core memory or changing the learning domain model.
 

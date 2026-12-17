@@ -83,3 +83,16 @@ The `prototype/desktop-core` branch contains the initial Rust CLI and SQLite/FTS
 - [Portable JSONL export/import format](docs/DECISIONS/ADR-0008-portable-jsonl.md)
 - [Feasibility spike specification](docs/FEASIBILITY_SPIKE.md)
 - [Rust CI workflow](.github/workflows/ci.yml)
+
+
+## Current Qwen3.5 integration candidate
+
+The experimental branch [`feature/qwen35-llama-integration`](https://github.com/Frankmg2704/PRIMUS/tree/feature/qwen35-llama-integration) adds the first managed local chat path:
+
+```powershell
+.\primus.exe chat --model ".\models\Qwen3.5-0.8B-Q4_K_M.gguf"
+```
+
+PRIMUS starts/stops the included llama.cpp CPU runtime, retrieves evidence-approved memories, and stores unverified chat episodes for continuity. The Windows x64 test bundle is available from [CI run 50120350181](https://github.com/Frankmg2704/PRIMUS/actions/runs/50120350181) as `primus-qwen35-windows-x64-cpu`.
+
+This remains a **test candidate**, not a stable Qwen release: the actual GGUF must still be loaded and benchmarked on the H81M-CT / i3-4170 / 8 GB reference PC. The stable memory-only baseline remains [`stable/v0.1.0-memory-core`](https://github.com/Frankmg2704/PRIMUS/tree/stable/v0.1.0-memory-core).

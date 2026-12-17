@@ -81,3 +81,12 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Records survive process/database close and reopen.
 - Corrections preserve predecessor records through supersession links.
 - Windows default storage path: `%LOCALAPPDATA%\\PRIMUS\\primus.db`.
+
+
+### 2026-12-17 — Qwen3.5 integrated chat candidate
+
+- Added `primus chat --model <GGUF>`; PRIMUS owns the startup, local loopback connection, and shutdown of the companion `llama-server.exe`.
+- Pinned llama.cpp b13418 Windows x64 CPU bundle. CPU only, `--n-gpu-layers 0`, `--jinja`, default 2 threads and 2K context.
+- Chat turns are persisted as provisional episodes and never promoted automatically to trusted facts. Trusted memory context is retrieved only through evidence-gated answer search.
+- Windows CI run [50120350181](https://github.com/Frankmg2704/PRIMUS/actions/runs/50120350181) passed formatting, Rust tests, Clippy, Release build, runtime `--version`, chat CLI help, and bundle upload. Artifact: `primus-qwen35-windows-x64-cpu`, 30,639,832 bytes; SHA-256 `1112ea511531bd00ab0f9c4409bd3842418e0e534560987a24707eb6e2d6bbca`.
+- Qwen GGUF remains a separate approximately 542 MB download. The actual model load, Spanish chat, restart recall, and resource profile on the reference PC are still pending; this is not yet a stable release.
