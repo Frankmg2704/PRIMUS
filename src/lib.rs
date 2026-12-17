@@ -3729,8 +3729,21 @@ mod tests {
             ("knowledge", 1usize, "support_state", "contested"),
             ("evidence", 0usize, "source_family", "Publisher-A"),
             ("knowledge_evidence", 0usize, "knowledge_id", "missing-claim-id"),
-            ("evidence", 1usize, "id", &supporting.id),
         ];
+        let exported_records = fs::read_to_string(&export_path)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+            .collect::<Vec<_>>();
+        let first_evidence_id = exported_records
+            .iter()
+            .find(|record| {
+                record.get("type").and_then(serde_json::Value::as_str) == Some("evidence")
+            })
+            .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
 
         for (index, (record_type, occurrence, field, value)) in cases.iter().enumerate() {
             let tampered_path = tampered_dir.path().join(format!("tampered-{index}.jsonl"));
@@ -3752,6 +3765,19 @@ mod tests {
                 "rejected semantic tampering case {index} must not create a database"
             );
         }
+
+        let duplicate_path = tampered_dir.path().join("tampered-duplicate-evidence.jsonl");
+        let duplicate_destination = tampered_dir.path().join("must-not-import-duplicate.db");
+        rewrite_jsonl_entity_field(
+            &export_path,
+            &duplicate_path,
+            "evidence",
+            1,
+            "id",
+            &first_evidence_id,
+        );
+        assert!(import_jsonl_database(&duplicate_path, &duplicate_destination).is_err());
+        assert!(!duplicate_destination.exists());
 
         assert_ne!(candidate.id, supported.id);
         assert_ne!(unused.id, supporting.id);
