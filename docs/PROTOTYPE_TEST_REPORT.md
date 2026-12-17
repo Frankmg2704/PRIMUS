@@ -134,6 +134,30 @@ Commit: `95b8a21bfa88af4d11c71c851e50da6997f2bbb46a1083774b767a12d70f25bb`
 
 This release restores only to a **new path**. It does not replace the active/default database. That restriction is intentional until PRIMUS can guarantee every connection is closed, WAL/SHM state is handled, and a pre-restore recovery copy is preserved.
 
+## Run 50096629767 — portable JSONL export/import success
+
+Commit: `93158ef8f8df9594f16bb2553a5a24577a355c015f46f705ce89716f5a5b13a0`
+
+- Strict formatting check passed.
+- Unit tests: **23 passed, 0 failed**, including SHA-256 standard test vectors, full JSONL round-trip, tamper detection, and destination overwrite refusal.
+- Clippy passed with `-D warnings`.
+- Windows x86-64 release build passed.
+- Full PowerShell validation passed: evidence lifecycle; WAL-safe backup; restore to a new database; JSONL export/import; imported-state checks; tampered-file rejection; existing-destination refusal; and rejection of global `--db` with import.
+- JSONL export size: **13,209 bytes**.
+- Imported database size: **94,208 bytes**; SQLite integrity: `ok`.
+- Imported claim remained `refuted`; answer-safe search continued to abstain; evidence records and the post-backup live record were preserved by JSONL export/import.
+- Modified entity text with unchanged footer digest was rejected; no database was created from the tampered file.
+- The runner report also confirms: 10 benchmark records; average add **31.05 ms**; average search **7.45 ms** (range 7.28–8.06 ms); doctor **7.69 ms**; default-path initialization **65.56 ms**; main validation database **94,208 bytes**.
+- Executable size: **3,115,008 bytes** (about 2.97 MiB).
+- Runner: Windows Server 2025, AMD EPYC 9V45 (2 cores / 4 logical processors visible), 15.99 GB RAM, Microsoft Hyper-V Video. **This is a GitHub-hosted runner, not the reference H81M-CT / i3-4170 PC.**
+- Per-process peak working set and CPU utilization remain unmeasured.
+
+### Portable JSONL scope
+
+The import/export format preserves schema migrations, knowledge row IDs and IDs, legacy fields, support/lifecycle states, evidence metadata and trust, claim/evidence links, supersession relationships, timestamps, and audit history. Import validates format version, exact record counts, raw-line SHA-256, supported enums, duplicate IDs, reference integrity, supersession cycles, and claim/evidence-state consistency before the transaction. It rebuilds FTS5 and verifies SQLite integrity and foreign keys before publishing a new database.
+
+The checksum detects accidental or unsophisticated file modification; it does **not** authenticate the exporter or prove that imported sources are true. Import always creates a new database path and refuses to overwrite an existing destination.
+
 ## What remains unverified
 
 - The executable has not yet been run on the user's physical H81M-CT / i3-4170 PC.
