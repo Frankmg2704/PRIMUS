@@ -53,7 +53,7 @@ jobs:
       - name: Run PRIMUS-LAB-001 model-free transfer smoke experiment
         shell: pwsh
         run: |
-          python ./scripts/primus_lab_001.py -PrimusExe "target/release/primus.exe" -Output "$env:RUNNER_TEMP/primus-lab-001" -TrainPerFamily 6 -EvalPerFamily 6 -Seed 20261217
+          python ./scripts/primus_lab_001.py --primus-exe "target/release/primus.exe" --output "$env:RUNNER_TEMP/primus-lab-001" --train-per-family 6 --eval-per-family 6 --seed 20261217
 
       - name: Upload Windows validation report
         if: success()
