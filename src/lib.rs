@@ -2066,7 +2066,8 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                     "JSONL audit event references an unknown schema version"
                 ));
             }
-            _ => {}
+            "schema" | "knowledge" | "evidence" => {}
+            _ => return Err(anyhow!("JSONL audit event has an unsupported entity type")),
         }
     }
 
