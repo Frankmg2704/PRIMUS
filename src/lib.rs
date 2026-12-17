@@ -334,8 +334,8 @@ impl Sha256State {
     fn new() -> Self {
         Self {
             state: [
-                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-                0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+                0x5be0cd19,
             ],
             buffer: [0; 64],
             buffered: 0,
@@ -351,8 +351,7 @@ impl Sha256State {
         if self.buffered > 0 {
             let needed = 64 - self.buffered;
             if input.len() < needed {
-                self.buffer[self.buffered..self.buffered + input.len()]
-                    .copy_from_slice(input);
+                self.buffer[self.buffered..self.buffered + input.len()].copy_from_slice(input);
                 self.buffered += input.len();
                 return;
             }
@@ -379,22 +378,16 @@ impl Sha256State {
 
     fn compress(&mut self, block: &[u8; 64]) {
         const K: [u32; 64] = [
-            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5,
-            0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
-            0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc,
-            0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
-            0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
-            0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3,
-            0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5,
-            0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
-            0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+            0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+            0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+            0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+            0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+            0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+            0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+            0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+            0xc67178f2,
         ];
 
         let mut words = [0u32; 64];
@@ -479,8 +472,6 @@ impl Sha256State {
         output
     }
 }
-
-
 
 pub fn open_database(path: impl AsRef<Path>) -> Result<Connection> {
     let path = path.as_ref();
@@ -1376,9 +1367,10 @@ fn database_content_counts(conn: &Connection) -> Result<(i64, i64, i64, i64)> {
 
 fn jsonl_counts(conn: &Connection) -> Result<JsonlCounts> {
     let schema_migrations: i64 =
-        conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| row.get(0))?;
-    let (knowledge, evidence, knowledge_evidence, audit_events) =
-        database_content_counts(conn)?;
+        conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| {
+            row.get(0)
+        })?;
+    let (knowledge, evidence, knowledge_evidence, audit_events) = database_content_counts(conn)?;
     Ok(JsonlCounts {
         schema_migrations: schema_migrations as u64,
         knowledge: knowledge as u64,
@@ -1395,7 +1387,9 @@ fn write_jsonl_line<W: Write>(
 ) -> Result<()> {
     let encoded = serde_json::to_vec(line).context("serializing JSONL record")?;
     writer.write_all(&encoded).context("writing JSONL record")?;
-    writer.write_all(b"\n").context("writing JSONL line ending")?;
+    writer
+        .write_all(b"\n")
+        .context("writing JSONL line ending")?;
 
     if let Some(digest) = digest {
         digest.update(&encoded);
@@ -1434,10 +1428,7 @@ fn remove_temporary_database(path: &Path) {
     let _ = fs::remove_file(PathBuf::from(shm));
 }
 
-pub fn export_jsonl_database(
-    conn: &Connection,
-    destination: impl AsRef<Path>,
-) -> Result<PathBuf> {
+pub fn export_jsonl_database(conn: &Connection, destination: impl AsRef<Path>) -> Result<PathBuf> {
     let destination = destination.as_ref();
     if destination.exists() {
         return Err(anyhow!(
@@ -1559,11 +1550,7 @@ pub fn export_jsonl_database(
                     trust_zone: row.get(10)?,
                     review_note: row.get(11)?,
                 };
-                write_jsonl_line(
-                    &mut writer,
-                    &JsonlLine::Evidence(record),
-                    Some(&mut digest),
-                )?;
+                write_jsonl_line(&mut writer, &JsonlLine::Evidence(record), Some(&mut digest))?;
             }
         }
 
@@ -1699,7 +1686,9 @@ fn validate_jsonl_text(value: &str, field: &str, max_chars: usize) -> Result<()>
 
 fn validate_jsonl_hash(value: &str) -> Result<()> {
     if value.len() != 64 || !value.chars().all(|character| character.is_ascii_hexdigit()) {
-        return Err(anyhow!("JSONL content_sha256 must contain 64 hexadecimal characters"));
+        return Err(anyhow!(
+            "JSONL content_sha256 must contain 64 hexadecimal characters"
+        ));
     }
     Ok(())
 }
@@ -1717,7 +1706,8 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         ));
     }
 
-    let file = File::open(path).with_context(|| format!("opening JSONL source {}", path.display()))?;
+    let file =
+        File::open(path).with_context(|| format!("opening JSONL source {}", path.display()))?;
     let mut reader = BufReader::new(file);
     let mut raw_line = Vec::new();
     let mut total_bytes = 0u64;
@@ -1773,8 +1763,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
             return Err(anyhow!("JSONL lines must be non-empty and use LF newlines"));
         }
 
-        let line: JsonlLine =
-            serde_json::from_slice(line_bytes).context("parsing JSONL record")?;
+        let line: JsonlLine = serde_json::from_slice(line_bytes).context("parsing JSONL record")?;
 
         if header.is_none() {
             match line {
@@ -1783,9 +1772,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                         || value.format_version != JSONL_FORMAT_VERSION
                         || value.schema_version != SCHEMA_VERSION
                     {
-                        return Err(anyhow!(
-                            "unsupported JSONL format or schema version"
-                        ));
+                        return Err(anyhow!("unsupported JSONL format or schema version"));
                     }
                     header = Some(value);
                     continue;
@@ -1867,9 +1854,18 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                 {
                     return Err(anyhow!("JSONL evidence excerpt exceeds 4000 characters"));
                 }
-                if record.title.as_ref().is_some_and(|value| value.chars().count() > 8_192)
-                    || record.locator.as_ref().is_some_and(|value| value.chars().count() > 16_384)
-                    || record.review_note.as_ref().is_some_and(|value| value.chars().count() > 8_192)
+                if record
+                    .title
+                    .as_ref()
+                    .is_some_and(|value| value.chars().count() > 8_192)
+                    || record
+                        .locator
+                        .as_ref()
+                        .is_some_and(|value| value.chars().count() > 16_384)
+                    || record
+                        .review_note
+                        .as_ref()
+                        .is_some_and(|value| value.chars().count() > 8_192)
                 {
                     return Err(anyhow!("JSONL evidence metadata exceeds its size limit"));
                 }
@@ -1934,7 +1930,9 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
     let header = header.ok_or_else(|| anyhow!("JSONL header is missing"))?;
     let footer = footer.ok_or_else(|| anyhow!("JSONL footer is missing"))?;
     if header.counts != actual_counts || footer.counts != actual_counts {
-        return Err(anyhow!("JSONL header/footer counts do not match actual records"));
+        return Err(anyhow!(
+            "JSONL header/footer counts do not match actual records"
+        ));
     }
     if footer.sha256.len() != 64
         || !footer
@@ -1946,7 +1944,9 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         return Err(anyhow!("JSONL SHA-256 digest mismatch"));
     }
     if migration_versions != HashSet::from([1, 2]) {
-        return Err(anyhow!("JSONL export must include schema migrations 1 and 2"));
+        return Err(anyhow!(
+            "JSONL export must include schema migrations 1 and 2"
+        ));
     }
 
     for (knowledge_id, previous_id) in &supersedes {
@@ -1968,9 +1968,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
             if !visited.insert(id.to_owned()) {
                 return Err(anyhow!("JSONL contains a supersession cycle"));
             }
-            current = supersedes
-                .get(id)
-                .and_then(|previous| previous.as_deref());
+            current = supersedes.get(id).and_then(|previous| previous.as_deref());
         }
     }
 
@@ -1992,7 +1990,9 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                 return Err(anyhow!("JSONL audit event references missing evidence"));
             }
             "schema" if event.entity_id != "1" && event.entity_id != "2" => {
-                return Err(anyhow!("JSONL audit event references an unknown schema version"));
+                return Err(anyhow!(
+                    "JSONL audit event references an unknown schema version"
+                ));
             }
             _ => {}
         }
@@ -2008,12 +2008,11 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
     })
 }
 
-fn validate_imported_database(
-    conn: &Connection,
-    expected: &JsonlCounts,
-) -> Result<()> {
+fn validate_imported_database(conn: &Connection, expected: &JsonlCounts) -> Result<()> {
     if schema_version(conn)? != SCHEMA_VERSION {
-        return Err(anyhow!("imported database has an unexpected schema version"));
+        return Err(anyhow!(
+            "imported database has an unexpected schema version"
+        ));
     }
     if integrity_check(conn)? != "ok" {
         return Err(anyhow!("imported database failed SQLite integrity_check"));
@@ -2028,11 +2027,10 @@ fn validate_imported_database(
         ));
     }
 
-    let foreign_key_violations: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM pragma_foreign_key_check",
-        [],
-        |row| row.get(0),
-    )?;
+    let foreign_key_violations: i64 =
+        conn.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |row| {
+            row.get(0)
+        })?;
     if foreign_key_violations != 0 {
         return Err(anyhow!(
             "imported database contains {foreign_key_violations} foreign-key violations"
@@ -3163,8 +3161,7 @@ mod tests {
                 locator: Some("local:jsonl-primary".to_owned()),
                 title: Some("JSONL primary source".to_owned()),
                 content_sha256: Some(
-                    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-                        .to_owned(),
+                    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".to_owned(),
                 ),
                 excerpt: Some("A source excerpt for export/import.".to_owned()),
                 observed_at: Some(1_700_000_000),
@@ -3408,10 +3405,7 @@ mod tests {
 
         let linked = list_evidence_for_claim(&imported, &supported.id).unwrap();
         assert_eq!(linked.len(), 1);
-        assert_eq!(
-            linked[0].evidence.trust_zone,
-            EvidenceTrustZone::Curated
-        );
+        assert_eq!(linked[0].evidence.trust_zone, EvidenceTrustZone::Curated);
         assert_eq!(
             linked[0].evidence.content_sha256.as_deref(),
             Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
@@ -3462,10 +3456,7 @@ mod tests {
         export_jsonl_database(&source, &export_path).unwrap();
 
         let original = fs::read_to_string(&export_path).unwrap();
-        let tampered = original.replace(
-            "tamper-evident",
-            "tamper-evldent",
-        );
+        let tampered = original.replace("tamper-evident", "tamper-evldent");
         assert_ne!(tampered, original);
         fs::write(&tampered_path, tampered).unwrap();
 
