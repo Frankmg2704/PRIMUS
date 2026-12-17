@@ -4,11 +4,11 @@
 
 **Initial product target:** local desktop PC application (Windows first; Linux where practical). Android/mobile is explicitly deferred until after a functional PC release.
 
-**Reference PC:** H81M-CT, i3-4170, 8 GB RAM, Radeon R7 200 2 GB GDDR5, approximately 90 GB/s bandwidth (user-reported), no usable AI inference acceleration; CPU-only inference. **Initial LLM candidate:** Qwen3.5-0.8B GGUF Q4_K_M, CPU-first.  
+**Reference PC:** H81M-CT, i3-4170, 8 GB RAM, Radeon R7 200 2 GB GDDR5, approximately 90 GB/s bandwidth (user-reported), no usable AI inference acceleration; CPU-only inference. **Initial LLM candidate:** Qwen3.5-0.8B GGUF Q4_K_M, CPU-only; integration is deferred until the model-free core is validated.  
 **Rule:** A phase advances only when its exit criteria have evidence in the repository. Dates are not commitments; quality gates matter more than calendar estimates.
 
 ## Phase 0 — Research and foundations
-**Status:** In progress
+**Status:** Foundation documented; implementation branch opened
 
 - [x] Create repository identity and initial README.
 - [x] Create persistent project state and instructions for future agents.
@@ -24,20 +24,18 @@
 **Exit criteria:** research log contains comparable evidence, limitations, license notes, and explicit choices; core domain model and safety requirements are reviewable.
 
 ## Phase 1 — Feasibility spike
-**Status:** Not started
+**Status:** In progress — desktop feasibility branch created
 
 - [ ] Rust desktop CLI builds in release mode on Windows.
 - [ ] SQLite create/open/migrate/query works without loading any model.
 - [ ] FTS5 exact/lexical retrieval works on representative Spanish/English data.
-- [ ] Android target builds with NDK.
-- [ ] Kotlin binding round-trip and cancellation are tested on an Android host or emulator.
 - [ ] Release size, startup, idle RSS, query latency, and storage growth are captured.
-- [ ] CI reproduces the build and automated tests.
+- [ ] Windows CI reproduces the build and automated tests.
 
-**Exit criteria:** Rust recommendation either confirmed or replaced by a documented ADR backed by measurements.
+**Exit criteria:** Rust recommendation either confirmed or replaced by a documented ADR backed by Windows desktop measurements.
 
 ## Phase 2 — Memory foundation
-**Status:** Not started
+**Status:** Planned after feasibility gate
 
 - [ ] Versioned local schema and migrations.
 - [ ] Episodic, semantic, procedural, and working memory semantics.
@@ -50,7 +48,7 @@
 **Exit criteria:** persistence, recall, abstention, update, and contradiction tests pass.
 
 ## Phase 3 — First measurable learning loop
-**Status:** Not started
+**Status:** Planned after memory foundation
 
 - [ ] Select a small safe task environment.
 - [ ] Record episodes, actions, and outcomes.
@@ -63,7 +61,7 @@
 **Exit criteria:** reproducible evidence that retained experience improves at least one held-out task family without unacceptable regressions.
 
 ## Phase 4 — Curiosity and reflection
-**Status:** Not started
+**Status:** Planned after first learning loop
 
 - [ ] Create question/contradiction/failure candidate queue.
 - [ ] Implement bounded expected-value scoring.
@@ -76,7 +74,7 @@
 **Exit criteria:** curiosity leads to measurable learning progress under enforced limits; reflection is auditable and idempotent.
 
 ## Phase 5 — Model adapters and applications
-**Status:** Not started
+**Status:** Deferred until the model-free core is validated
 
 - [ ] Stable model adapter interface and capability negotiation.
 - [ ] Local inference adapter(s), beginning with Qwen3.5-0.8B through llama.cpp on CPU only.
@@ -89,7 +87,7 @@
 **Exit criteria:** at least two model backends can be substituted without migrating core memory or changing the learning domain model.
 
 ## Phase 6 — Hardening and public release
-**Status:** Not started
+**Status:** Planned after the first working vertical slice
 
 - [ ] Threat model and permission boundaries.
 - [ ] Fuzz/property tests and failure recovery.

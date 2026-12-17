@@ -4,7 +4,7 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-17  
-**Current work branch:** `research/foundation`  
+**Current work branch:** `prototype/desktop-core`  
 **Main branch:** `main` (keep stable)
 
 > This file is the project's durable working memory. Read it at the start of every new work session. Update it before ending a meaningful task. Conversation history is not the source of truth.
@@ -47,7 +47,7 @@ Reference development machine reported by the user: H81M-CT motherboard, Intel C
 - `main` contains the initial `README.md`.
 - Initial README commit: `3ba62cc004b934f2d0652012f0ce841ff7d9876a8cd2fbc7fc559c46bb27ab5d`.
 - Research branch created: `research/foundation`, based on that README commit.
-- This branch is for research, architecture, and decision records. No production code has been started.
+- `research/foundation` contains research and architecture decisions. `prototype/desktop-core` is the active implementation branch, created from that foundation. No production code has been started yet.
 - The README explicitly leaves the language, runtime, and storage decisions open pending comparative evaluation.
 
 ## 5. Working technical direction (provisional, not a final implementation commitment)
@@ -76,14 +76,14 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 - [ ] Compare memory, knowledge-graph, and skill-learning approaches using source code and reproducible tests.
 - [ ] Review license, dependency, maintenance, and offline constraints for every candidate before borrowing any implementation.
 - [ ] Define a repeatable curiosity/learning evaluation suite.
-- [ ] Validate Rust toolchain, cross-compilation, Android bindings, SQLite, and inference FFI with a tiny spike.
+- [ ] Validate Rust Windows toolchain, SQLite/FTS5 and deterministic CLI behavior with a tiny spike. Android cross-compilation and bindings are out of scope.
 
 ### Architecture gates before implementation
 - [ ] Freeze the core domain model and epistemic status vocabulary.
 - [ ] Define memory schema, provenance, versioning, contradiction, and supersession rules.
 - [ ] Define model adapter interface and deterministic fake adapter.
 - [ ] Define tool permission model, budget controls, stop conditions, and audit trail.
-- [ ] Define target hardware profiles and measurable resource ceilings.
+- [x] Define the initial reference hardware profile and CPU-only inference constraint.
 - [ ] Approve ADRs for storage, model boundary, and safety policy.
 - [ ] Define measurable acceptance criteria for the first vertical slice.
 
@@ -119,4 +119,4 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 
 ## 9. Next concrete action
 
-Implement an isolated feasibility spike: Rust host release CLI + SQLite migration + FTS5 verification + deterministic CRUD/query test. Attempt Android cross-compilation and Kotlin/UniFFI only after host checks pass. Record actual output and measurements before starting the production learning engine.
+Build a minimal Windows Rust CLI with SQLite/FTS5 and deterministic tests. Verify CRUD, full-text search, persistence across process restart, and bounded resource use. Do not implement Android targets or Kotlin bindings. Record actual output and measurements before expanding into the memory engine.
