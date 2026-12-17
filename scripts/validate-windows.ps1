@@ -105,10 +105,131 @@ if ($matchingLines.Count -ne $RecordCount) {
     throw "Expected $RecordCount search results, received $($matchingLines.Count)."
 }
 
+# Exercise evidence-gated retrieval: candidate -> supported -> contested -> refuted.
+$answerText = "The evidence-gated workflow verifies answer retrieval only after source review."
+$answerAdd = Invoke-PrimusCommand -Label "add-evidence-gated-claim" -Arguments (
+    $dbArguments + @(
+        "add",
+        "--kind", "fact",
+        "--legacy-status", "verified",
+        "--source", "ci:legacy-label-is-not-proof",
+        $answerText
+    )
+)
+$claimMatch = [regex]::Match(($answerAdd.Output -join [Environment]::NewLine), "Saved ([0-9a-fA-F-]{36})")
+if (-not $claimMatch.Success) { throw "Could not parse the evidence-gated claim ID." }
+$claimId = $claimMatch.Groups[1].Value
+
+$beforeReview = Invoke-PrimusCommand -Label "answer-search-before-evidence" -Arguments (
+    $dbArguments + @("answer-search", "evidence-gated workflow verifies")
+)
+if (($beforeReview.Output -join [Environment]::NewLine) -notmatch "ABSTAIN") {
+    throw "PRIMUS must abstain before admissible evidence is reviewed."
+}
+
+$evidenceA = Invoke-PrimusCommand -Label "add-supporting-evidence" -Arguments (
+    $dbArguments + @(
+        "evidence-add",
+        "--origin", "document",
+        "--source-family", "ci-primary-source",
+        "--locator", "local:ci-primary-source",
+        "--title", "CI primary supporting source",
+        "--excerpt", "Supporting evidence for the controlled CI workflow."
+    )
+)
+$evidenceAMatch = [regex]::Match(($evidenceA.Output -join [Environment]::NewLine), "Evidence saved: ([0-9a-fA-F-]{36})")
+if (-not $evidenceAMatch.Success) { throw "Could not parse supporting evidence ID." }
+$evidenceAId = $evidenceAMatch.Groups[1].Value
+
+Invoke-PrimusCommand -Label "link-supporting-evidence" -Arguments (
+    $dbArguments + @("evidence-link", $claimId, $evidenceAId, "--relation", "supports")
+) | Out-Null
+
+$stillUntrusted = Invoke-PrimusCommand -Label "answer-search-with-untrusted-evidence" -Arguments (
+    $dbArguments + @("answer-search", "evidence-gated workflow verifies")
+)
+if (($stillUntrusted.Output -join [Environment]::NewLine) -notmatch "ABSTAIN") {
+    throw "Untrusted evidence must not make a claim answerable."
+}
+
+Invoke-PrimusCommand -Label "review-supporting-evidence" -Arguments (
+    $dbArguments + @(
+        "evidence-review", $evidenceAId,
+        "--trust-zone", "curated",
+        "--reason", "Controlled CI review of the primary source."
+    )
+) | Out-Null
+
+$supportedSearch = Invoke-PrimusCommand -Label "answer-search-after-review" -Arguments (
+    $dbArguments + @("answer-search", "evidence-gated workflow verifies")
+)
+if (($supportedSearch.Output -join [Environment]::NewLine) -notmatch [regex]::Escape($answerText)) {
+    throw "Curated supporting evidence should make the claim answerable."
+}
+
+$evidenceB = Invoke-PrimusCommand -Label "add-contradictory-evidence" -Arguments (
+    $dbArguments + @(
+        "evidence-add",
+        "--origin", "document",
+        "--source-family", "ci-independent-counter-source",
+        "--locator", "local:ci-counter-source",
+        "--title", "CI independent counter source",
+        "--excerpt", "Contradictory evidence for the controlled CI workflow."
+    )
+)
+$evidenceBMatch = [regex]::Match(($evidenceB.Output -join [Environment]::NewLine), "Evidence saved: ([0-9a-fA-F-]{36})")
+if (-not $evidenceBMatch.Success) { throw "Could not parse contradictory evidence ID." }
+$evidenceBId = $evidenceBMatch.Groups[1].Value
+
+Invoke-PrimusCommand -Label "link-contradictory-evidence" -Arguments (
+    $dbArguments + @("evidence-link", $claimId, $evidenceBId, "--relation", "contradicts")
+) | Out-Null
+Invoke-PrimusCommand -Label "review-contradictory-evidence" -Arguments (
+    $dbArguments + @(
+        "evidence-review", $evidenceBId,
+        "--trust-zone", "curated",
+        "--reason", "Controlled CI review of independent contradictory evidence."
+    )
+) | Out-Null
+
+$contestedSearch = Invoke-PrimusCommand -Label "answer-search-after-conflict" -Arguments (
+    $dbArguments + @("answer-search", "evidence-gated workflow verifies")
+)
+if (($contestedSearch.Output -join [Environment]::NewLine) -notmatch "ABSTAIN") {
+    throw "PRIMUS must abstain when curated contradictory evidence makes a claim contested."
+}
+
+$adminSearch = Invoke-PrimusCommand -Label "admin-search-contested-record" -Arguments (
+    $dbArguments + @("search", "evidence-gated workflow verifies")
+)
+if (($adminSearch.Output -join [Environment]::NewLine) -notmatch "support=contested") {
+    throw "Administrative search must expose the contested state."
+}
+
+Invoke-PrimusCommand -Label "refute-contested-claim" -Arguments (
+    $dbArguments + @(
+        "claim-refute", $claimId,
+        "--reason", "CI test explicitly accepts the curated counter-evidence."
+    )
+) | Out-Null
+
+$refutedRecord = Invoke-PrimusCommand -Label "show-refuted-claim" -Arguments (
+    $dbArguments + @("show", $claimId)
+)
+if (($refutedRecord.Output -join [Environment]::NewLine) -notmatch "support_state: Refuted") {
+    throw "The refuted state should remain inspectable in record history."
+}
+
 $doctorResult = Invoke-PrimusCommand -Label "doctor" -Arguments ($dbArguments + @("doctor"))
 $doctorText = $doctorResult.Output -join [Environment]::NewLine
 if ($doctorText -notmatch "sqlite_integrity=ok") {
     throw "SQLite integrity check did not report ok. Output: $doctorText"
+}
+if ($doctorText -notmatch "schema_version=2") {
+    throw "Schema v2 was not active. Output: $doctorText"
+}
+if ($doctorText -notmatch "evidence_records=2") {
+    throw "Expected two evidence records. Output: $doctorText"
 }
 
 # Collect hardware details when WMI/CIM is available.
@@ -170,6 +291,9 @@ $report = [ordered]@{
         DoctorDurationMs = $doctorResult.DurationMs
         DatabaseSizeBytes = $dbSizeBytes
         SearchMatches = $matchingLines.Count
+        EvidenceWorkflow = "candidate_abstains_supported_answers_conflict_abstains_refuted_preserved"
+        ClaimId = $claimId
+        EvidenceRecords = 2
         SqliteIntegrity = "ok"
     }
     ProcessPeakWorkingSetSampled = $false
