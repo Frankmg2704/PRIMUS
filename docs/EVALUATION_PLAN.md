@@ -19,15 +19,20 @@ Task families:
 
 Train and holdout use different seeds/instances. Holdout changes surface values and at least one structural detail. Keep holdout out of procedure prompts.
 
-### Baselines (same model/policy/budget)
-- B0 no memory.
-- B1 bounded recent-context/feedback.
-- B2 raw episodic retrieval.
-- B3 abstract procedures with activation/preconditions.
-- B4 selective procedures plus applicability, positive/negative evidence, scope and abstention.
-First use deterministic fake adapter to test storage/ranking/state/limits without LLM. If LLM used, hold model, quantization, prompt, tool schema, decoding and context budget constant.
+### Baselines (same task instances and typed action budget)
+- **B0:** no memory; one fixed generic recipe per family.
+- **B1:** bounded recent context; two latest episodes per family in a four-episode interleaved window, with no variant filter.
+- **B2:** FTS5 retrieval of a raw episode for the requested family, without exact variant filtering; task-specific references are still tied to that old episode.
+- **B3:** evidence-supported abstract procedure retrieved for a family and reused without checking variant applicability.
+- **B4:** the same abstract procedure with explicit activation/scope checks; when out of scope, abstain from that procedure and use the generic fallback.
 
-Pilot: 40 train + 40 holdout across two families and multiple seeds. This is development-scale, not statistical proof. Do not tune against holdout.
+The CI smoke harness is deterministic and model-free. PRIMUS memory itself is real (Rust/SQLite); the task world and typed actions are synthetic. A later LLM comparison must hold model, quantization, prompt, tool schema, decoding and context budget constant.
+
+Pilot: 40 training + 40 held-out tasks overall (20 per family), repeated over multiple seeds. The current CI smoke run is smaller (4 training and 6 held-out tasks per family, one seed). This is development-scale evaluation, not statistical proof. Do not tune against holdout.
+
+
+### Initial CI smoke result (seed 4201)
+Run `50107914680` completed on Windows. Success rates: B0 6/12, B1 0/12, B2 0/12, B3 6/12, B4 8/12. B1/B2 each produced six regressions versus B0 due to episode-bound task references; B3 produced two negative-transfer cases; B4 had zero negative transfer and 100% precision/recall for applicability and abstention on this split. These results validate the harness and reveal expected policy differences, but are not a substantive learning claim. Repeat the 20/20-per-family pilot across multiple seeds before making transfer claims.
 
 ### Metrics
 Task success; paired held-out transfer gain; negative-transfer rate; procedure applicability precision; retrieval precision/recall@k; evidence coverage; update correctness; abstention quality; DB growth; startup/retrieval/job latency; CPU/RSS/storage/model calls; budget compliance; poisoning containment.
