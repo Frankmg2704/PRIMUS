@@ -74,3 +74,10 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Records survive process/database close and reopen.
 - Corrections preserve predecessor records through supersession links.
 - Windows default storage path: `%LOCALAPPDATA%\\PRIMUS\\primus.db`.
+
+
+### Stable v0.1.0-memory-core
+
+- Pinned the CI-validated Windows x64 memory core on `stable/v0.1.0-memory-core`, based on implementation commit `676a419d0d0419cb0acb21b0ef935dbfa721135422a65d1d7f59105e2e7fb08a`.
+- Windows CI run `50114382581` passed the release build, Rust tests, Clippy, CLI smoke validation and LAB-001 smoke. The separate three-seed LAB-001 pilot passed in run `50114382726`.
+- This is a model-free core baseline. Target-PC measurements and Qwen/llama.cpp are not part of this release.

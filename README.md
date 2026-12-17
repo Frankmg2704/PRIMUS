@@ -81,3 +81,8 @@ The `prototype/desktop-core` branch contains the initial Rust CLI and SQLite/FTS
 - [Portable JSONL export/import format](docs/DECISIONS/ADR-0008-portable-jsonl.md)
 - [Feasibility spike specification](docs/FEASIBILITY_SPIKE.md)
 - [Rust CI workflow](.github/workflows/ci.yml)
+
+
+## Stable release baseline
+
+The CI-validated model-free memory core is pinned on [`stable/v0.1.0-memory-core`](https://github.com/Frankmg2704/PRIMUS/tree/stable/v0.1.0-memory-core). Its exact scope, test status, limitations, and download instructions are in [release notes](docs/RELEASE_NOTES_v0.1.0.md). This baseline does not include an LLM.
