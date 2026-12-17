@@ -58,6 +58,9 @@ Reference development machine reported by the user: H81M-CT motherboard, Intel C
 - The CLI smoke test verified the default Windows path under `%LOCALAPPDATA%\PRIMUS\primus.db`, explicit database paths, init, add, Spanish FTS5 search, and `doctor` integrity.
 - The run uploaded the Windows x86-64 executable artifact `primus-windows-x86_64`. The extracted executable is 2,433,536 bytes (about 2.32 MiB).
 - The current CI workflow is read-only and checks already-formatted source with a committed `Cargo.lock`; it does not rewrite or commit source files.
+- Windows CI run `50081361807` passed the reusable validation script, captured a JSON report, and uploaded a fresh executable. It ran on a GitHub-hosted AMD EPYC runner, not the reference PC: 10 records inserted, average add 26.76 ms, average search 8.08 ms, database 36,864 bytes, integrity `ok`, executable 2,433,536 bytes. These are CI smoke measurements only, not target-hardware benchmarks.
+- The script validated the workflow but explicitly does not sample per-process peak working set or CPU utilization. Reference-PC profiling remains an owner-run step.
+- ADR-0006 reconciles the inconsistent v1 status vocabulary and defines the safe v2 evidence/provenance migration. Its implementation is the next core-development step.
 - The README on `main` remains the original project overview; implementation work stays on `prototype/desktop-core`.
 
 ## 5. Working technical direction (provisional, not a final implementation commitment)
@@ -93,11 +96,12 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 - [x] Retrieve and commit the generated Cargo.lock.
 - [x] Build and upload a Windows x86-64 release executable.
 - [x] Pass strict CI against committed source and `Cargo.lock`, including the Windows CLI smoke test.
-- [ ] Run the executable on the reference PC and collect resource measurements. Android cross-compilation and bindings are out of scope.
+- [ ] Run the executable on the reference PC and collect resource measurements. This hardware-validation lane can proceed alongside schema design; model integration remains gated on it. Android cross-compilation and bindings are out of scope.
 
 ### Architecture gates before implementation
-- [ ] Freeze the core domain model and epistemic status vocabulary.
-- [ ] Define memory schema, provenance, versioning, contradiction, and supersession rules.
+- [x] Define initial epistemic support, lifecycle, and evidence trust vocabulary in ADR-0006.
+- [x] Define conservative schema-v1 to v2 migration rules in ADR-0006.
+- [ ] Implement and test the evidence-backed schema v2 vertical slice.
 - [ ] Define model adapter interface and deterministic fake adapter.
 - [ ] Define tool permission model, budget controls, stop conditions, and audit trail.
 - [x] Define the initial reference hardware profile and CPU-only inference constraint.
@@ -137,4 +141,4 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 
 ## 9. Next concrete action
 
-Run `scripts/validate-windows.ps1` on the reference H81M-CT / i3-4170 PC using the Windows x86-64 executable. Review its JSON report for CPU model, RAM, GPU identification, executable/database size, add/search latency, and integrity. The script does not sample peak process RAM or CPU utilization yet. Only after those measurements should the memory schema be expanded into separate episodes, semantic knowledge, and procedures. Do not integrate Qwen, embeddings, background curiosity, GUI, Android, or GPU inference until the model-free PC baseline is understood.
+Implement the schema-v2 evidence/provenance foundation from ADR-0006: typed domain enums, evidence records, claim/evidence links, append-oriented state-transition audit, and a transactional migration preserving every v1 record and original status. Add tests for migration rollback, conservative mapping, source-family independence, contradiction, quarantine, and retrieval filters. The owner can run the local validation script in parallel whenever convenient. Do not integrate Qwen, embeddings, background curiosity, GUI, Android, or GPU inference until schema-v2 behavior and reference-PC resource use are understood.
