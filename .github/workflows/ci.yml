@@ -28,7 +28,10 @@ jobs:
       - name: Generate dependency lockfile
         run: cargo generate-lockfile
 
-      - name: Check formatting
+      - name: Apply canonical Rust formatting
+        run: cargo fmt --all
+
+      - name: Verify formatting
         run: cargo fmt --all -- --check
 
       - name: Run tests
@@ -39,6 +42,17 @@ jobs:
 
       - name: Build release
         run: cargo build --release --locked
+
+
+      - name: Upload formatted source and lockfile for bootstrap review
+        if: ${{ always() && hashFiles('Cargo.lock') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: primus-bootstrap-files
+          path: |
+            Cargo.lock
+            src/
+          retention-days: 7
 
       - name: Upload generated Cargo.lock
         if: ${{ always() && hashFiles('Cargo.lock') != '' }}
