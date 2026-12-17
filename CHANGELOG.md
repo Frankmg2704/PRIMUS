@@ -21,6 +21,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Initial safe `restore` command that reads a validated schema-v2 backup read-only, restores into a new destination, revalidates the restored database, and refuses to overwrite existing files.
 - Versioned `export-jsonl` and `import-jsonl` commands that preserve claims, evidence, support/lifecycle/trust states, relationships, supersession, schema migrations, timestamps, and audit history. Import validates SHA-256 and writes only to a new database destination.
 - FTS5 external-content integrity verification against canonical knowledge and a `rebuild-fts` command that repairs only the derived search index.
+- PRIMUS-LAB-001 deterministic, model-free transfer simulator with five baselines, per-condition isolated PRIMUS databases, JSONL export/import restart validation, and task/applicability/abstention/negative-transfer reports.
 
 ### Portable interchange
 - The versioned JSONL format and validation contract are specified in [ADR-0008](docs/DECISIONS/ADR-0008-portable-jsonl.md).
@@ -46,6 +47,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Windows CI run `50093615151` passed formatting, **19/19 tests**, Clippy, release build, full CLI smoke workflow, and artifact uploads. Restore created a verified 86,016-byte database from an 86,016-byte backup, preserved evidence/refutation history, excluded post-snapshot writes, and refused existing destinations.
 - Windows CI run `50096629767` passed formatting, **23/23 tests**, Clippy, release build, and end-to-end CLI smoke. JSONL export produced 13,209 bytes; import recreated a 94,208-byte database, preserved claim/evidence/audit states and abstention, rebuilt FTS5, and rejected a tampered file and existing destination. The runner was an AMD EPYC Windows Server 2025 host, not the reference PC.
 - Windows CI run `50101805796` passed formatting, **30/30 tests**, Clippy, release build, and full Windows validation. FTS5 integrity verification detected a deliberately stale index; `rebuild-fts` repaired it and `doctor` reported `fts5_integrity=ok`. The runner was an AMD EPYC Windows Server 2025 host, not the reference PC.
+- Windows CI run `50107914680` passed formatting, Rust tests, Clippy, release build, the Windows CLI validation, **14 Python LAB-001 tests**, and the model-free five-baseline smoke pilot. Seed 4201: B0 6/12, B1 0/12, B2 0/12, B3 6/12, B4 8/12; B4 had zero negative transfer and 100% applicability/abstention precision and recall on the 12-task smoke. This is simulator validation, not proof of general learning.
 - Backup runner measurements: 2,704,384-byte executable; average add 56.27 ms; average search 8.56 ms; SQLite integrity `ok`. These are CI measurements, not reference-PC performance.
 - An earlier smoke-test assertion mismatch was corrected in `12a1d7e`; no application behavior had to be weakened.
 - CI measurements are from GitHub-hosted Windows runners and must not be described as measurements of the reference H81M-CT / i3-4170 PC.
