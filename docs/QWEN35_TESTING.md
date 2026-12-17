@@ -12,6 +12,16 @@ Defaults are deliberately conservative: 2 CPU threads, 2,048 context tokens, 128
 
 Extract the downloaded `primus-qwen35-windows-x64-cpu` ZIP into a folder. Keep `primus.exe`, `llama-server.exe`, and the llama.cpp DLL files together.
 
+## Desktop installer layout
+
+The Windows desktop installer keeps the model separate from the application. Copy the GGUF file to:
+
+```text
+%LOCALAPPDATA%\\PRIMUS\\models\\Qwen3.5-0.8B-Q4_K_M.gguf
+```
+
+On first launch, use **Abrir modelos** in PRIMUS to open that folder. The model selector scans it for `.gguf` files. The GUI invokes the installed `primus-core.exe`; the standalone CLI bundle described below continues to use `primus.exe`. No PowerShell window is needed for normal desktop use.
+
 ## 2. Download the model
 
 Open PowerShell in the extracted folder and run:
@@ -20,7 +30,7 @@ Open PowerShell in the extracted folder and run:
 powershell -ExecutionPolicy Bypass -File .\download-qwen35-model.ps1
 ```
 
-The script downloads `Qwen3.5-0.8B-Q4_K_M.gguf` (about 542 MB) into `.`models\ and checks its GGUF header and approximate size. The model is not bundled into the application ZIP, so it can be replaced without replacing PRIMUS.
+The script downloads `Qwen3.5-0.8B-Q4_K_M.gguf` (about 542 MB) into `models\` and checks its GGUF header and approximate size. The model is not bundled into the application ZIP, so it can be replaced without replacing PRIMUS.
 
 Model source: https://huggingface.co/axteam/Qwen3.5-0.8B-GGUF
 
