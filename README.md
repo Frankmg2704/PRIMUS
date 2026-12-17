@@ -103,3 +103,10 @@ This remains a **test candidate**, not a stable Qwen release: the actual GGUF mu
 The branch [feature/windows-desktop-installer](https://github.com/Frankmg2704/PRIMUS/tree/feature/windows-desktop-installer) adds a minimal native Windows GUI around the Rust chat engine. The intended installer packages the application and llama.cpp CPU runtime; the GGUF model remains a separate file in `%LOCALAPPDATA%\PRIMUS\models`. The GUI exposes model selection, CPU thread count, context size, and a basic chat window.
 
 This branch is still under validation. Windows CI is being extended to compile the GUI, smoke-test its initialization, build the Inno Setup installer, and verify silent installation and uninstallation. It is not a stable release and must not be merged into `main` until CI and reference-PC tests pass. See [Windows desktop notes](docs/WINDOWS_DESKTOP.md).
+
+
+## Windows desktop installer candidate
+
+The branch [feature/windows-desktop-installer](https://github.com/Frankmg2704/PRIMUS/tree/feature/windows-desktop-installer) now contains a minimal WinForms desktop shell and an Inno Setup installer. Windows CI run [50164192246](https://github.com/Frankmg2704/PRIMUS/actions/runs/50164192246) passed Rust checks, GUI compilation and initialization, installer compilation, silent installation, installed core/runtime checks, and silent uninstall. Its artifact is `primus-windows-desktop-installer` (about 13.5 MiB; SHA-256 `bf908906d393563a1419d4d25cc2f301e28fd4fd82d7eaa305a195cf8006aea5`).
+
+The installer contains the GUI, `primus-core.exe`, llama.cpp CPU runtime, and DLLs. It does **not** bundle the Qwen GGUF model. Place a compatible `.gguf` model in `%LOCALAPPDATA%\\PRIMUS\\models`; the desktop app discovers it there. Real Qwen inference, model performance on the i3-4170 reference PC, and manual GUI testing on that PC remain outstanding. This branch is a test candidate and has not been merged into `main` or the stable memory baseline.
