@@ -4,7 +4,7 @@
 
 **Initial product target:** local desktop PC application (Windows first; Linux where practical). Android/mobile is explicitly deferred until after a functional PC release.
 
-**Reference PC:** H81M-CT, i3-4170, 8 GB RAM, Radeon R7 200 2 GB GDDR5. **Initial LLM candidate:** Qwen3.5-0.8B GGUF Q4_K_M, CPU-first.  
+**Reference PC:** H81M-CT, i3-4170, 8 GB RAM, Radeon R7 200 2 GB GDDR5, approximately 90 GB/s bandwidth (user-reported), no usable AI inference acceleration; CPU-only inference. **Initial LLM candidate:** Qwen3.5-0.8B GGUF Q4_K_M, CPU-first.  
 **Rule:** A phase advances only when its exit criteria have evidence in the repository. Dates are not commitments; quality gates matter more than calendar estimates.
 
 ## Phase 0 — Research and foundations
@@ -79,8 +79,8 @@
 **Status:** Not started
 
 - [ ] Stable model adapter interface and capability negotiation.
-- [ ] Local inference adapter(s), beginning with Qwen3.5-0.8B through llama.cpp.
-- [ ] Benchmark 2K vs 4K context and 2 vs 4 CPU threads on reference hardware; verify Spanish quality and termination.
+- [ ] Local inference adapter(s), beginning with Qwen3.5-0.8B through llama.cpp on CPU only.
+- [ ] Benchmark 2K vs 4K context and 2 vs 4 CPU threads on reference hardware; verify Spanish quality and termination. No GPU-offload tasks for the reference PC.
 - [ ] Optional embedding adapter with no mandatory download.
 - [ ] CLI/debug interface.
 - [ ] Consider Android or other platform reuse only after desktop release.

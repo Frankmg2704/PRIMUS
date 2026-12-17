@@ -7,7 +7,7 @@
 
 PRIMUS v0/v1 is a **local desktop-PC application**, initially targeting Windows. Linux support is desirable where it does not complicate the first release. The application is launched and used on the PC; no phone or Android app is part of the current scope. Do not introduce Android NDK, Kotlin/UniFFI, mobile packaging, or battery-specific engineering into the first implementation. Keep core interfaces portable where inexpensive so future reuse remains possible, but prioritize a complete, reliable PC application.
 
-Initial reference hardware reported by the user: H81M-CT motherboard, Intel Core i3-4170 (2 physical cores / 4 threads, 3.70 GHz, AVX2), 8 GB RAM, AMD Radeon R7 200-series with 2 GB GDDR5 VRAM, Windows. CPU inference is the required baseline. The exact Radeon card submodel and its usable acceleration backend are unknown; no GPU offload is assumed. PRIMUS core functions must work without loading a model.
+Initial reference hardware reported by the user: H81M-CT motherboard, Intel Core i3-4170 (2 physical cores / 4 threads, 3.70 GHz, AVX2), 8 GB RAM, AMD Radeon R7 200-series with 2 GB GDDR5 and approximately 90 GB/s memory bandwidth (user-reported), Windows. The user confirms there is no usable AI-inference acceleration in this setup. The exact SKU is not identifiable from the supplied reference photo; treat the card as display/graphics only. Inference is CPU-only; GPU offload is out of scope for v0/v1. PRIMUS core functions must work without loading a model.
 
 ## 2. Architectural objective
 
@@ -122,7 +122,7 @@ It must not silently delete or rewrite authoritative knowledge. Consolidation ou
 ### 3.7 Model adapter
 A stable interface for text generation, structured extraction, embeddings, and optional scoring. Capability discovery must be explicit: an adapter may support generation but not embeddings or tool calling. Tests must use a deterministic fake adapter so core correctness does not require a model download.
 
-Initial desktop model candidate: Qwen3.5-0.8B in GGUF Q4_K_M, run via llama.cpp on CPU. Start with a bounded 2K–4K context and compare 2 vs 4 CPU threads. Do not enable the model's thinking mode in the first profile; the upstream model card warns that 0.8B may enter thinking loops. These are initial test settings, not established performance results.
+Initial desktop model candidate: Qwen3.5-0.8B in GGUF Q4_K_M, run via llama.cpp on CPU. Start with a bounded 2K context and compare only safe CPU configurations (2 vs 4 threads) if useful; test 4K only after measuring available RAM. Do not enable the model's thinking mode in the first profile; the upstream model card warns that 0.8B may enter thinking loops. Do not implement GPU offload for the reference PC. These are initial test settings, not established performance results.
 
 Candidate adapters to investigate:
 - llama.cpp for local GGUF inference;

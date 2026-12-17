@@ -280,3 +280,8 @@ The inspected Q4_K_M derivative is listed at 542 MB, Q8_0 at 834 MB. The GGUF in
 
 ### Desktop profile correction
 The desktop-first ADR and all active technical documents now use the corrected PC profile. Android and mobile remain deferred; the first release is a Windows desktop application.
+
+
+### GPU inference clarification from the project owner
+
+The user supplied a reference image of the AMD Radeon R7 200-series board and confirmed the actual configuration has 2 GB GDDR5, approximately 90 GB/s memory bandwidth (user-reported), and no usable AI-inference acceleration. The photo alone does not establish the precise GPU SKU. Therefore PRIMUS v0/v1 must treat the card as a display/graphics device and use CPU-only inference. Do not spend implementation effort on ROCm, OpenCL, Vulkan GPU offload, or other Radeon inference backends for this machine unless the project owner later explicitly revises this constraint.

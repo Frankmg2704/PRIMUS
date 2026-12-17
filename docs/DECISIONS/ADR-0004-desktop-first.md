@@ -26,7 +26,7 @@ The user corrected the initial hardware profile. This is the authoritative refer
 - GPU: AMD Radeon R7 200-series, 2 GB GDDR5 VRAM
 - OS: Windows
 
-The exact Radeon R7 200 submodel and driver/backend support have not been identified. GPU inference/offload is therefore optional and must not be assumed. CPU inference is the baseline. The initial target profile is modest: avoid large models, huge context windows, heavy always-on services, and simultaneous model/embedding loads.
+The supplied photo does not identify the exact Radeon SKU. The user confirms the card has no usable AI-inference acceleration in this setup. Treat it as a display/graphics card only; GPU offload is not an option to pursue for v0/v1. CPU inference is mandatory. The initial target profile is modest: avoid large models, huge context windows, heavy always-on services, and simultaneous model/embedding loads.
 
 ## Consequences
 

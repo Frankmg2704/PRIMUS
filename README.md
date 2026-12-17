@@ -8,7 +8,7 @@ PRIMUS is an open-source research and development project exploring a lightweigh
 
 **Initial target: desktop PC (Windows first).** The first usable PRIMUS application will run locally on the user's PC. Android and mobile integration are explicitly out of scope for the initial product; portability may be explored later.
 
-**Initial reference hardware:** H81M-CT motherboard, Intel Core i3-4170, 8 GB RAM, AMD Radeon R7 200-series with 2 GB GDDR5, Windows. The first inference path must work on CPU; GPU offload is optional and unverified.
+**Initial reference hardware:** H81M-CT motherboard, Intel Core i3-4170, 8 GB RAM, AMD Radeon R7 200-series with 2 GB GDDR5 and approximately 90 GB/s memory bandwidth (user-reported), Windows. The user confirms there is no usable AI-inference acceleration on this card in this setup; PRIMUS will run inference on CPU only.
 
 ## Vision
 

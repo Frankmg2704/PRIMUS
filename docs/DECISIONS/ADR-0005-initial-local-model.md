@@ -6,7 +6,7 @@
 
 ## Context
 
-The reference PC has an Intel Core i3-4170 (2C/4T, AVX2), 8 GB RAM, and an AMD Radeon R7 200-series GPU with 2 GB GDDR5. The exact GPU submodel and driver capabilities are not yet known. This is a CPU-first, memory-constrained desktop target.
+The reference PC has an Intel Core i3-4170 (2C/4T, AVX2), 8 GB RAM, and an AMD Radeon R7 200-series GPU with 2 GB GDDR5. The user confirms that the Radeon has no usable AI-inference acceleration in this setup. The supplied product-style photo does not reveal its exact GPU SKU. This is a CPU-only, memory-constrained desktop target.
 
 The upstream Qwen model repository lists Qwen3.5-0.8B as a 0.8-billion-parameter conversational model. A GGUF Q4_K_M derivative is listed at approximately 542 MB, with Q8_0 at approximately 834 MB. These are model-file sizes, not the complete process memory footprint.
 
@@ -35,7 +35,7 @@ The model remains behind a replaceable adapter. It is not the source of truth fo
 - CPU threads: compare 2 and 4; use a responsive configuration that does not monopolize the desktop.
 - Thinking: keep disabled initially. The upstream model card says 0.8B operates in non-thinking mode by default and warns that thinking mode may enter loops.
 - Output: impose a finite maximum token count, a wall-clock timeout, cancellation, and explicit stop handling.
-- GPU: no acceleration requirement until the exact Radeon model, driver, and llama.cpp backend are verified.
+- GPU: CPU-only. Do not spend time trying to enable Radeon offload for this reference machine.
 - Inference engine: use a llama.cpp build that supports the Qwen3.5 architecture and the MTP tensor layout in the selected GGUF. The inspected quantization card specifies b9180 or newer for that file family; use a current compatible build and confirm model load at runtime.
 
 ## Important limitations
@@ -56,4 +56,4 @@ The model remains behind a replaceable adapter. It is not the source of truth fo
 6. Test structured JSON extraction on fixed examples with schema validation outside the model.
 7. Verify all PRIMUS core tests pass with no model loaded.
 
-If it fails quality or runtime acceptance, evaluate alternatives using the same harness; do not weaken the acceptance tests to justify the choice.
+If it fails quality or runtime acceptance, evaluate alternatives using the same CPU-only harness; do not weaken the acceptance tests to justify the choice.
