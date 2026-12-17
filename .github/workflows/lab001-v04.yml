@@ -1,4 +1,4 @@
-name: PRIMUS LAB-001 v0.4 graph validation
+name: PRIMUS LAB-001 v0.4 graph and persistence validation
 
 on:
   push:
@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  graph-tests:
-    runs-on: ubuntu-latest
+  windows-validation:
+    runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -22,8 +22,42 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run LAB-001 v0.4 unit tests
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Rust tests
+        run: cargo test --all-targets --locked
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Build PRIMUS release CLI
+        run: cargo build --release --locked
+
+      - name: Run LAB-001 v0.4 simulator unit tests
         run: python -m unittest discover -s experiments/primus-lab001-v04 -p "test_*.py" -v
 
-      - name: Run development pilot
+      - name: Run LAB-001 v0.4 development pilot
         run: python experiments/primus-lab001-v04/graph_lab.py
+
+      - name: Run LAB-001 v0.4 persistent SQLite integration
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "primus-lab001-v04-persistence"
+          python experiments/primus-lab001-v04/persistent_integration.py --exe target/release/primus.exe --output $out --seed 4201
+          if ($LASTEXITCODE -ne 0) { throw "LAB-001 v0.4 SQLite persistence validation failed." }
+
+      - name: Upload LAB-001 v0.4 report and portable profile
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: primus-lab001-v04-persistence
+          path: |
+            ${{ runner.temp }}/primus-lab001-v04-persistence/integration-report.json
+            ${{ runner.temp }}/primus-lab001-v04-persistence/primus-lab001-v04.jsonl
+          if-no-files-found: error
+          retention-days: 30

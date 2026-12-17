@@ -1,26 +1,30 @@
-# PRIMUS-LAB-001 v0.4 — typed graph and validation slice
+# PRIMUS-LAB-001 v0.4 — typed graph and persistent procedure experiment
 
-**Status:** Initial simulator-only implementation; not yet integrated with the Rust persistence CLI.  
-**Scope:** deterministic, model-free, in-memory sandbox only.
+**Status:** Simulator slice passed 13 Python tests and its development pilot. Persistent integration is exercised through the Rust/SQLite CLI in Windows CI.
+**Scope:** deterministic, model-free, in-memory simulator plus an isolated local SQLite profile.
 
-This slice introduces typed dependency graphs, multiple parameter slots, a conservative generic decision tree for applicability, and candidate → validation → promotion lifecycle gates. It deliberately has no access to host files, shell, processes, network, accounts, or external actions.
-
-## Run locally
+## Run simulator tests
 
 ```powershell
 python -m unittest discover -s experiments/primus-lab001-v04 -p "test_*.py" -v
 python experiments/primus-lab001-v04/graph_lab.py
 ```
 
-## What is tested
+## Run persistent integration locally
 
-- DAG execution with two independent action branches and a conditional compliance branch.
-- Multiple typed parameters (`order_id`, `customer_id`, `warehouse_id`, `quantity`) abstracted into reusable slots, with fresh-value rebinding.
-- A generic decision tree trained on positive and negative scope examples; missing and unseen feature values abstain.
-- A separate validation gate before a candidate can be promoted.
-- Contested and superseded procedure lifecycle states.
-- A read-only blind holdout evaluation that cannot update procedure state.
+Build PRIMUS first:
 
-The applicability labels and the simulator task world remain hand-specified ground truth. This is an experiment in general procedure representation and conservative applicability learning, not proof of autonomous discovery or general intelligence.
+```powershell
+cargo build --release --locked
+python experiments/primus-lab001-v04/persistent_integration.py --exe .\target\release\primus.exe --output .\lab001-v04-persistence --seed 4201
+```
 
-The next step is to replace the in-memory lifecycle record with real evidence/procedure records through the Rust CLI and verify persistence, contradiction, supersession and JSONL restart behaviour.
+The integration uses a temporary SQLite database. It stores training episodes and a procedure candidate, checks candidate abstention, adds reviewed task-outcome evidence, tests contradiction/refutation, creates a separately validated revision, and checks JSONL export/import plus doctor integrity.
+
+The output directory contains integration-report.json and primus-lab001-v04.jsonl. No default user database is read or modified.
+
+## Safety and interpretation
+
+The simulator and procedure executor have no access to host files, shell, processes, networks, accounts, or real-world actions. All tasks run in a closed typed in-memory world.
+
+This experiment checks persistence of the procedure lifecycle in PRIMUS's real memory store. It does not establish general autonomous learning: task semantics and ground-truth applicability labels remain explicit simulator definitions, and procedure candidates are derived by deterministic abstraction.
