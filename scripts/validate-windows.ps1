@@ -216,7 +216,7 @@ Invoke-PrimusCommand -Label "refute-contested-claim" -Arguments (
 $refutedRecord = Invoke-PrimusCommand -Label "show-refuted-claim" -Arguments (
     $dbArguments + @("show", $claimId)
 )
-if (($refutedRecord.Output -join [Environment]::NewLine) -notmatch "support_state: Refuted") {
+if (($refutedRecord.Output -join [Environment]::NewLine) -notmatch "support=refuted") {
     throw "The refuted state should remain inspectable in record history."
 }
 
