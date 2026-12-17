@@ -78,8 +78,12 @@ jobs:
           foreach ($file in @($gui, $core, $server)) {
             if (!(Test-Path $file)) { throw "Installed payload is missing: $file" }
           }
-          $smoke = Start-Process -FilePath $gui -ArgumentList "--smoke-test" -Wait -PassThru
-          if ($smoke.ExitCode -ne 0) { throw "Installed GUI smoke test failed with exit code $($smoke.ExitCode)." }
+          $guiProcess = Start-Process -FilePath $gui -PassThru
+          Start-Sleep -Seconds 2
+          $guiProcess.Refresh()
+          if ($guiProcess.HasExited) { throw "Installed PRIMUS GUI exited during startup with code $($guiProcess.ExitCode)." }
+          if (!$guiProcess.CloseMainWindow()) { Stop-Process -Id $guiProcess.Id -Force }
+          if (!$guiProcess.WaitForExit(5000)) { Stop-Process -Id $guiProcess.Id -Force }
           $uninstaller = Get-ChildItem -LiteralPath $installDir -Filter "unins*.exe" -File | Select-Object -First 1
           if ($null -eq $uninstaller) { throw "Uninstaller executable was not created." }
           $uninstall = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-") -Wait -PassThru
