@@ -955,13 +955,13 @@ pub fn backup_database(conn: &Connection, destination: impl AsRef<Path>) -> Resu
         .with_context(|| format!("creating backup {}", canonical_destination.display()))?;
     destination_connection.busy_timeout(std::time::Duration::from_secs(5))?;
 
-    let backup_result = {
+    let backup_result = (|| -> Result<()> {
         let backup = Backup::new(conn, &mut destination_connection)
             .context("starting SQLite online backup")?;
         backup
             .run_to_completion(64, std::time::Duration::from_millis(5), None)
             .context("copying SQLite database snapshot")
-    };
+    })();
 
     if let Err(error) = backup_result {
         drop(destination_connection);
