@@ -2,7 +2,7 @@
 #define MyAppVersion "0.2.0"
 #define MyAppPublisher "PRIMUS Project"
 [Setup]
-AppId={{A6A0A65B-9F83-4DA8-99D4-PRIMUS000002}
+AppId={{A6A0A65B-9F83-4DA8-99D4-0A0B00000002}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
