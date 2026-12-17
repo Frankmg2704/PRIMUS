@@ -58,4 +58,6 @@ The first test pass after this correction was 9/9.
 - The strict Windows CI smoke test verifies the default `LOCALAPPDATA` path and common commands. This has not yet been repeated on the user's physical PC.
 - Qwen3.5-0.8B, llama.cpp, embeddings, curiosity scheduling, and autonomous learning are not part of this spike and have not been benchmarked.
 
+A repeatable local validation script is now available at `scripts/validate-windows.ps1`. It records system identifiers, executable/database sizes, add/search latency, and SQLite integrity while keeping test data in a temporary directory. It does not sample per-process peak RAM or CPU utilization yet.
+
 A green GitHub-hosted build is a necessary gate, not a substitute for testing on the reference PC.

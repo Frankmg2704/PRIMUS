@@ -137,4 +137,4 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 
 ## 9. Next concrete action
 
-Run `docs/CLI_QUICKSTART.md` on the reference H81M-CT / i3-4170 PC using the Windows x86-64 executable. Capture startup, command latency, CPU, peak memory, database size, and integrity results with a repeatable local validation script. Only after those measurements should the memory schema be expanded into separate episodes, semantic knowledge, and procedures. Do not integrate Qwen, embeddings, background curiosity, GUI, Android, or GPU inference until the model-free PC baseline is understood.
+Run `scripts/validate-windows.ps1` on the reference H81M-CT / i3-4170 PC using the Windows x86-64 executable. Review its JSON report for CPU model, RAM, GPU identification, executable/database size, add/search latency, and integrity. The script does not sample peak process RAM or CPU utilization yet. Only after those measurements should the memory schema be expanded into separate episodes, semantic knowledge, and procedures. Do not integrate Qwen, embeddings, background curiosity, GUI, Android, or GPU inference until the model-free PC baseline is understood.

@@ -62,7 +62,17 @@ Use the previous record ID in `--supersedes`:
 
 This creates a new record and preserves the previous one. The label `verified` is user-supplied in this prototype; it is not automatically validated.
 
-## 5. Important limitations
+## 5. Validate the reference PC
+
+From a PowerShell window in the repository folder, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\validate-windows.ps1 -ExePath "C:\path\to\primus.exe"
+```
+
+The script uses temporary databases, leaves your main PRIMUS database untouched, and writes `primus-local-validation.json`. It records CPU, RAM, GPU names when available, executable/database sizes, add/search timings, and SQLite integrity. Send that JSON report back for analysis. It does not yet sample per-process peak RAM or CPU utilization.
+
+## 6. Important limitations
 
 - This is the model-free memory/CLI foundation, **not the complete PRIMUS learning system**.
 - Qwen3.5-0.8B, llama.cpp, embeddings, curiosity scheduling, reflection, and autonomous action are not included.

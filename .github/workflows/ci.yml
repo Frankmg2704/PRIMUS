@@ -37,38 +37,18 @@ jobs:
       - name: Build release
         run: cargo build --release --locked
 
-      - name: Smoke test Windows CLI
+      - name: Smoke test and benchmark Windows CLI
         shell: pwsh
         run: |
-          $exe = Join-Path $env:GITHUB_WORKSPACE "target/release/primus.exe"
+          ./scripts/validate-windows.ps1 -ExePath "target/release/primus.exe" -ReportPath "$env:RUNNER_TEMP/primus-validation.json" -RecordCount 10
 
-          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "primus-localappdata"
-          & $exe init
-          if ($LASTEXITCODE -ne 0) { throw "Default-path init failed." }
-          $defaultDb = Join-Path $env:LOCALAPPDATA "PRIMUS/primus.db"
-          if (-not (Test-Path $defaultDb)) { throw "Default database was not created under LOCALAPPDATA." }
-
-          $dbDir = Join-Path $env:RUNNER_TEMP "primus-smoke"
-          New-Item -ItemType Directory -Force -Path $dbDir | Out-Null
-          $db = Join-Path $dbDir "smoke.db"
-
-          & $exe --db $db init
-          if ($LASTEXITCODE -ne 0) { throw "Explicit-path init failed." }
-
-          & $exe --db $db add --kind fact --status provisional --source "ci-smoke" "La memoria persistente conserva conocimientos"
-          if ($LASTEXITCODE -ne 0) { throw "Add command failed." }
-
-          $searchOutput = & $exe --db $db search "memoria persistente"
-          if ($LASTEXITCODE -ne 0) { throw "Search command failed." }
-          if (($searchOutput -join "`n") -notmatch "La memoria persistente conserva conocimientos") {
-            throw "Search did not return the saved Spanish record."
-          }
-
-          $doctorOutput = & $exe --db $db doctor
-          if ($LASTEXITCODE -ne 0) { throw "Doctor command failed." }
-          if (($doctorOutput -join "`n") -notmatch "sqlite_integrity=ok") {
-            throw "Doctor did not report a healthy SQLite database."
-          }
+      - name: Upload Windows validation report
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: primus-windows-validation-report
+          path: ${{ runner.temp }}/primus-validation.json
+          retention-days: 14
 
       - name: Upload Windows CLI
         if: success()
