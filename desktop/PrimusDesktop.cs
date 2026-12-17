@@ -6,7 +6,20 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 internal static class Program {
- [STAThread] private static void Main() { Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Application.Run(new MainWindow()); }
+ [STAThread] private static int Main(string[] args) {
+  if (Array.Exists(args, a => String.Equals(a, "--smoke-test", StringComparison.OrdinalIgnoreCase))) {
+   try {
+    using (var window = new MainWindow()) {
+     window.CreateControl();
+     return window.Controls.Count == 1 ? 0 : 2;
+    }
+   } catch (Exception ex) {
+    // A nonzero exit code is consumed by the Windows CI smoke test.
+    return ex is OutOfMemoryException ? 3 : 1;
+   }
+  }
+  Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Application.Run(new MainWindow()); return 0;
+ }
 }
 internal sealed class MainWindow : Form {
  readonly string appDir=AppDomain.CurrentDomain.BaseDirectory;
