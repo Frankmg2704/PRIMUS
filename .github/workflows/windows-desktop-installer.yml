@@ -7,6 +7,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: primus-windows-installer-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   windows-installer:
     runs-on: windows-latest
