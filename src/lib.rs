@@ -638,7 +638,8 @@ pub fn link_evidence(
             entity_id: knowledge_id,
             event_type: "evidence_linked",
             actor: "user_or_host",
-            reason: "Linked a provenance record; untrusted evidence does not promote claim support.",
+            reason:
+                "Linked a provenance record; untrusted evidence does not promote claim support.",
             from_value: None,
             to_value: Some(relation.as_str()),
         },
@@ -825,7 +826,8 @@ fn recompute_claim_support(conn: &Connection, knowledge_id: &str) -> Result<()> 
                 entity_id: knowledge_id,
                 event_type: "claim_support_changed",
                 actor: "deterministic_evidence_policy",
-                reason: "Recomputed claim support from curated evidence and distinct source families.",
+                reason:
+                    "Recomputed claim support from curated evidence and distinct source families.",
                 from_value: Some(previous.as_str()),
                 to_value: Some(next.as_str()),
             },
