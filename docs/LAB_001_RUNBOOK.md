@@ -15,7 +15,18 @@ Build the Windows release CLI and use a new, empty output directory:
     cargo build --release --locked
     python experiments/primus-lab001/runner.py --exe target/release/primus.exe --output .\lab001-results --train-per-family 20 --holdout-per-family 20 --seed 4201
 
-The full development pilot contains 20 training and 20 held-out tasks per family (40 in each split). Repeat it with multiple predeclared seeds before making a substantive transfer claim. CI runs a smaller smoke configuration of 4 training and 6 held-out tasks per family.
+The full development pilot contains 20 training and 20 held-out tasks per family (40 in each split). Repeat it with multiple predeclared seeds before making a substantive transfer claim. The repository's manual Windows workflow can run three predeclared seeds (`4201`, `20261217`, and `8675309`) by dispatching `Rust CI` with `run_full_lab001=true`; the result is uploaded as `primus-lab001-full-multiseed`. CI runs a smaller smoke configuration of 4 training and 6 held-out tasks per family.
+
+For a local three-seed run, use a separate output folder for each seed:
+
+```powershell
+$seeds = @(4201, 20261217, 8675309)
+foreach ($seed in $seeds) {
+    $out = ".\lab001-results\seed-$seed"
+    python .\experiments\primus-lab001\runner.py --exe .\target\release\primus.exe --output $out --train-per-family 20 --holdout-per-family 20 --seed $seed
+    if ($LASTEXITCODE -ne 0) { throw "LAB-001 failed for seed $seed" }
+}
+```
 
 The runner refuses to overwrite a non-empty output directory.
 
