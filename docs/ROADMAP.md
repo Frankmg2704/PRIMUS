@@ -48,7 +48,7 @@
 - [ ] Export/backup/restore and database integrity checks.
 - [ ] Deterministic test adapter and property-based tests where useful.
 
-**Exit criteria:** persistence, recall, abstention, update, and contradiction tests pass.
+**Exit criteria:** v1 data migrates without loss; claim support, lifecycle, and evidence trust remain separate; provenance and state transitions are auditable; recall, abstention, update, contradiction, quarantine, and migration rollback tests pass.
 
 ## Phase 3 — First measurable learning loop
 **Status:** Planned after memory foundation
