@@ -641,6 +641,10 @@ def validate_pilot(summary: dict[str, Any], holdout_tasks: list[Task], results: 
         raise RuntimeError("B4 did not abstain exactly on the declared out-of-scope tasks")
 
 
+def _format_optional_percent(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.0%}"
+
+
 def _format_pair(precision: float | None, recall: float | None) -> str:
     if precision is None and recall is None:
         return "n/a"
@@ -662,8 +666,8 @@ def render_summary(manifest: dict[str, Any], summary: dict[str, Any]) -> str:
         "",
         "## Results by baseline",
         "",
-        "| Baseline | Success | Rate | Applicability P/R | Abstention P/R | Negative transfer | Budget violations | Avg latency (ms) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| Baseline | Success | Rate | Applicability P/R | Abstention P/R | Branch accuracy | Negative transfer | Budget violations | Avg latency (ms) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for baseline, values in summary["by_baseline"].items():
         lines.append(
@@ -671,6 +675,7 @@ def render_summary(manifest: dict[str, Any], summary: dict[str, Any]) -> str:
             f"{values['success_rate']:.1%} | "
             f"{_format_pair(values['applicability_precision'], values['applicability_recall'])} | "
             f"{_format_pair(values['abstention_precision'], values['abstention_recall'])} | "
+            f"{_format_optional_percent(values['branch_selection_accuracy'])} | "
             f"{values['negative_transfer']} | {values['budget_violations']} | "
             f"{values['avg_latency_ms']:.3f} |"
         )
@@ -689,8 +694,9 @@ def render_summary(manifest: dict[str, Any], summary: dict[str, Any]) -> str:
         "- B0 uses fixed no-memory plans.",
         "- B1 reuses bounded recent raw episodes held in process memory.",
         "- B2 retrieves raw episodes through PRIMUS FTS5.",
-        "- B3 retrieves evidence-supported abstract procedures but ignores applicability conditions.",
-        "- B4 selects a learned conditional branch by the minimal context keys extracted from successful examples and abstains on unseen branch values.",
+        "- B3 applies the default branch from the latest training episode without checking the current context.",
+        "- B4 selects a learned conditional branch using the minimal context keys inferred from successful demonstrations and abstains on unseen values.",
+        "- Branch extraction penalizes high-cardinality keys so incidental values do not become memorized lookup keys.",
         "- Raw episodes contain task-specific references; abstract procedures replace them with a parameter slot.",
         "- This small smoke pilot is not statistical proof. A larger multi-seed 40/40 pilot is required before making a substantive transfer claim.",
         "",
@@ -810,11 +816,11 @@ def run_pilot(args: argparse.Namespace) -> Path:
                     task.procedure_supported
                     and task.family in ("order_flow", "recovery")
                 ) if baseline in ("B3", "B4") else None
-                selected_branch_correct = (
-                    outcome.success if baseline in ("B3", "B4") else None
-                )
                 procedure_attempted = (
                     baseline in ("B3", "B4") and decision == "attempt"
+                )
+                selected_branch_correct = (
+                    outcome.success if procedure_attempted else None
                 )
                 results.append({
                     "baseline": baseline,
