@@ -158,6 +158,23 @@ The import/export format preserves schema migrations, knowledge row IDs and IDs,
 
 The checksum detects accidental or unsophisticated file modification; it does **not** authenticate the exporter or prove that imported sources are true. Import always creates a new database path and refuses to overwrite an existing destination.
 
+## Run 50101805796 — FTS5 integrity and repair success
+
+Commit: `06ee9e11ff46fdd141e79b61a0645aff22d33a353cf98c1aa39d79405db9f9b9`
+
+- Strict formatting passed.
+- Unit tests: **30 passed, 0 failed**.
+- Clippy passed with `-D warnings`.
+- Windows x86-64 release build passed.
+- Full PowerShell validation passed, including evidence lifecycle, backup/restore, JSONL export/import, tamper rejection, and the new `rebuild-fts` CLI command followed by `doctor`.
+- FTS5 external-content integrity verification compared the index to canonical `knowledge` content. A dedicated unit test deliberately ran the FTS5 `delete-all` command, verified that the stale index was detected, rebuilt it, and confirmed the original claim became searchable again.
+- `doctor`, backup verification, and JSONL-import verification now check FTS5 consistency. JSONL import rebuilds the derived index before publishing the destination.
+- Executable size: **3,133,952 bytes** (about 2.99 MiB).
+- Runner metrics: default-path initialization **99.29 ms**; average add **50.77 ms**; average search **14.84 ms** (range 12.43–19.50 ms); `doctor` **13.15 ms**; temporary database **94,208 bytes**.
+- Backup: 86,016 bytes. JSONL export: 13,209 bytes. Imported database: 94,208 bytes. SQLite integrity: `ok`.
+- Runner: Windows Server 2025, AMD EPYC 7763 (2 cores / 4 logical processors visible), 15.99 GB RAM, Microsoft Hyper-V Video. **This is a GitHub-hosted runner, not the H81M-CT / i3-4170 reference PC.**
+- Per-process peak working set and CPU utilization were not sampled.
+
 ## What remains unverified
 
 - The executable has not yet been run on the user's physical H81M-CT / i3-4170 PC.
