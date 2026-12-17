@@ -277,6 +277,34 @@ class PrimusProfile:
         if not destination.is_file():
             raise RuntimeError(f"PRIMUS did not create profile export: {destination}")
 
+    @classmethod
+    def import_snapshot(
+        cls, exe: Path, source: Path, destination: Path, timeout: int = 30
+    ) -> "PrimusProfile":
+        command = [str(exe), "import-jsonl", str(source), str(destination)]
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+        output = (completed.stdout or "") + (completed.stderr or "")
+        if completed.returncode != 0:
+            raise RuntimeError(
+                f"PRIMUS JSONL import failed ({completed.returncode}): "
+                f"{' '.join(command)}\\n{output}"
+            )
+        profile = cls(exe, destination, timeout)
+        doctor = profile.run("doctor")
+        if "sqlite_integrity=ok" not in doctor or "fts5_integrity=ok" not in doctor:
+            raise RuntimeError(
+                f"restarted {destination.name} profile failed doctor validation: {doctor}"
+            )
+        return profile
+
 
 def decide_with_procedure(
     procedure: dict[str, Any] | None,
@@ -477,10 +505,10 @@ def run_pilot(args: argparse.Namespace) -> Path:
         "heldout_task_count": len(holdout_tasks),
         "training_episode_count": len(training),
     }
-    write_json(output / "manifest.json", manifest)
-
     results: list[dict[str, Any]] = []
     recent_context = training[-4:]
+    profile_sizes: dict[str, int] = {}
+    profile_snapshot_sha256: dict[str, str] = {}
 
     with tempfile.TemporaryDirectory(prefix="primus-lab001-") as temp_dir:
         temp_root = Path(temp_dir)
@@ -499,6 +527,38 @@ def run_pilot(args: argparse.Namespace) -> Path:
                 if baseline in ("B3", "B4"):
                     procedure = derive_procedure(family, stored_episodes)
                     profiles[baseline].add_procedure(procedure)
+
+        # Export each isolated training profile and import it into a fresh
+        # database before evaluation. This proves persistence across process
+        # and database restarts, rather than reusing the training connection.
+        for baseline, training_profile in list(profiles.items()):
+            export_path = output / "profiles" / f"{baseline}.jsonl"
+            training_profile.export(export_path)
+            profile_sizes[baseline] = export_path.stat().st_size
+            profile_snapshot_sha256[baseline] = hashlib.sha256(
+                export_path.read_bytes()
+            ).hexdigest()
+
+            restarted_db = temp_root / f"{baseline}-after-jsonl-import.db"
+            profiles[baseline] = PrimusProfile.import_snapshot(
+                exe, export_path, restarted_db
+            )
+
+            if baseline in ("B2", "B3", "B4"):
+                for family in families:
+                    if profiles[baseline].find_episode(family) is None:
+                        raise RuntimeError(
+                            f"{baseline} lost {family} episode after JSONL restart"
+                        )
+                    if baseline in ("B3", "B4") and profiles[baseline].find_procedure(family) is None:
+                        raise RuntimeError(
+                            f"{baseline} lost supported {family} procedure after JSONL restart"
+                        )
+
+        manifest["profile_jsonl_bytes"] = profile_sizes
+        manifest["profile_jsonl_sha256"] = profile_snapshot_sha256
+        manifest["profiles_restarted_and_doctor_verified"] = True
+        write_json(output / "manifest.json", manifest)
 
         for baseline in BASELINES:
             for task in holdout_tasks:
@@ -540,11 +600,6 @@ def run_pilot(args: argparse.Namespace) -> Path:
 
         summary = summarize(results)
         validate_pilot(summary, holdout_tasks, results)
-        profile_sizes = {}
-        for baseline, profile in profiles.items():
-            export_path = output / "profiles" / f"{baseline}.jsonl"
-            profile.export(export_path)
-            profile_sizes[baseline] = export_path.stat().st_size
 
     for baseline in BASELINES:
         summary["by_baseline"][baseline]["profile_jsonl_bytes"] = profile_sizes[baseline]
