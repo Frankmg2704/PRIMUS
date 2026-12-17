@@ -18,6 +18,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Windows validation workflow that exercises the evidence lifecycle end to end with isolated temporary data.
 - WAL-safe database backup using rusqlite 0.32.1's SQLite Online Backup API; validates schema, FTS5, integrity, foreign keys, and snapshot contents before reporting success.
 - CLI `backup` command that refuses to overwrite an existing destination.
+- Initial safe `restore` command that reads a validated schema-v2 backup read-only, restores it into a new destination, revalidates the restored database, and refuses to overwrite existing files.
 
 ### Storage and recovery
 - Backup strategy and safe restore policy are specified in [ADR-0007](docs/DECISIONS/ADR-0007-backup-recovery.md).
@@ -46,7 +47,7 @@ This file records user-visible and architectural changes. Detailed implementatio
 - Automated source authenticity checks or independent publisher lineage discovery.
 - Episodic/procedural learning and held-out task transfer.
 - Curiosity scheduler, bounded reflection/consolidation jobs, or autonomous network/tool use.
-- Restore tooling, versioned JSONL export/import, encryption, desktop GUI, and installer.
+- Automatic replacement of the active database, versioned JSONL export/import, encryption, desktop GUI, and installer.
 
 ## Earlier feasibility baseline
 
