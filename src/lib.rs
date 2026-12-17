@@ -691,8 +691,14 @@ pub fn add_record(
     if text.trim().is_empty() {
         return Err(anyhow!("knowledge text cannot be empty"));
     }
+    if text.trim().chars().count() > 100_000 {
+        return Err(anyhow!("knowledge text exceeds 100000 characters"));
+    }
     if source.trim().is_empty() {
         return Err(anyhow!("knowledge source cannot be empty"));
+    }
+    if source.trim().chars().count() > 4_096 {
+        return Err(anyhow!("knowledge source exceeds 4096 characters"));
     }
 
     let tx = conn.unchecked_transaction()?;
@@ -823,6 +829,20 @@ pub fn add_evidence(conn: &Connection, input: &EvidenceInput) -> Result<Evidence
     if source_family.is_empty() {
         return Err(anyhow!("evidence source_family cannot be empty"));
     }
+    if source_family.chars().count() > 4_096 {
+        return Err(anyhow!("evidence source_family exceeds 4096 characters"));
+    }
+    if input
+        .title
+        .as_ref()
+        .is_some_and(|title| title.chars().count() > 8_192)
+        || input
+            .locator
+            .as_ref()
+            .is_some_and(|locator| locator.chars().count() > 16_384)
+    {
+        return Err(anyhow!("evidence title or locator exceeds its size limit"));
+    }
     if input
         .excerpt
         .as_ref()
@@ -935,6 +955,9 @@ pub fn review_evidence(
     if reason.trim().is_empty() {
         return Err(anyhow!("evidence review reason cannot be empty"));
     }
+    if reason.trim().chars().count() > 8_192 {
+        return Err(anyhow!("evidence review reason exceeds 8192 characters"));
+    }
 
     let tx = conn.unchecked_transaction()?;
     let previous: EvidenceTrustZone = tx
@@ -1004,6 +1027,9 @@ pub fn list_evidence_for_claim(
 pub fn set_claim_refuted(conn: &Connection, knowledge_id: &str, reason: &str) -> Result<()> {
     if reason.trim().is_empty() {
         return Err(anyhow!("refutation reason cannot be empty"));
+    }
+    if reason.trim().chars().count() > 16_384 {
+        return Err(anyhow!("refutation reason exceeds 16384 characters"));
     }
 
     let tx = conn.unchecked_transaction()?;
@@ -1392,6 +1418,9 @@ fn write_jsonl_line<W: Write>(
     digest: Option<&mut Sha256State>,
 ) -> Result<()> {
     let encoded = serde_json::to_vec(line).context("serializing JSONL record")?;
+    if encoded.len().saturating_add(1) > MAX_JSONL_LINE_BYTES {
+        return Err(anyhow!("JSONL record exceeds the 2 MiB line limit"));
+    }
     writer.write_all(&encoded).context("writing JSONL record")?;
     writer
         .write_all(b"\n")
@@ -1620,6 +1649,13 @@ pub fn export_jsonl_database(conn: &Connection, destination: impl AsRef<Path>) -
             .get_ref()
             .sync_all()
             .context("syncing JSONL export to disk")?;
+        let export_size = writer.get_ref().metadata()?.len();
+        if export_size > MAX_JSONL_FILE_BYTES {
+            return Err(anyhow!(
+                "JSONL export exceeds the {} MiB file limit",
+                MAX_JSONL_FILE_BYTES / (1024 * 1024)
+            ));
+        }
         drop(writer);
         tx.commit().context("closing JSONL export read snapshot")?;
         publish_new_file(&temporary_path, destination)?;
@@ -1869,6 +1905,11 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
             JsonlLine::Evidence(record) => {
                 validate_jsonl_text(&record.id, "evidence.id", 256)?;
                 validate_jsonl_text(&record.source_family, "evidence.source_family", 4_096)?;
+                if record.source_family != record.source_family.trim().to_lowercase() {
+                    return Err(anyhow!(
+                        "JSONL evidence source_family must be trimmed and lowercase"
+                    ));
+                }
                 if !valid_evidence_origin(&record.origin_type)
                     || !valid_trust_zone(&record.trust_zone)
                 {
