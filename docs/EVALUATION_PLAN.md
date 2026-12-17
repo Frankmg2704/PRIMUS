@@ -8,6 +8,8 @@
 - **AFTER (2026):** procedural memory transfer across tasks/roles/models. https://arxiv.org/abs/2606.23127
 - **MPBench / MemSecBench:** memory-poisoning lifecycle and downstream effects. https://arxiv.org/abs/2606.04329 · https://arxiv.org/abs/2607.27080
 
+The implementation contract for the first deterministic, model-free procedure-transfer simulator is defined in [ADR-0009](DECISIONS/ADR-0009-model-free-procedure-evaluation.md). This remains a proposed evaluation design; no learning or transfer results exist yet.
+
 ## PRIMUS-LAB-001: controlled workflow transfer
 Create a deterministic isolated workflow world with typed operations, state observations, preconditions and postconditions. Tasks combine operations with varying names, values and constraints; no real files, network, shell, or accounts.
 
