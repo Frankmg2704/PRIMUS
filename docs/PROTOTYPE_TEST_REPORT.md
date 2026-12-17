@@ -23,6 +23,20 @@ Commit: `3ae198a6e13b389e8ae964c3fe7821d75f7f0e0154fb41dfeefb842f7c6b4764`
 - Committed canonical rustfmt output as `0bd1aa1`.
 - Uploaded `primus-windows-x86_64` release executable artifact.
 
+### Run 50079376240 — strict CI success
+Commit: `06e305677a736451c1cb07170b63f998f85d93a0e013cddb01be53b1029d80e5`
+
+- Strict formatting check passed against committed source; CI did not rewrite files.
+- Unit tests: **9 passed, 0 failed**, using committed `Cargo.lock` and `--locked`.
+- Clippy passed with `-D warnings`.
+- Windows release build passed.
+- End-to-end CLI smoke passed:
+  - default database created under `%LOCALAPPDATA%\PRIMUS\primus.db`;
+  - explicit database path opened successfully;
+  - a Spanish fact was added and retrieved by FTS5 search;
+  - `doctor` reported `sqlite_integrity=ok`.
+- Windows x86-64 executable uploaded as `primus-windows-x86_64`; extracted file size: 2,433,536 bytes (about 2.32 MiB).
+
 ## Defect found and corrected
 
 The first real test run compiled the crate but seven database tests failed during connection setup. The common error was rusqlite's `ExecuteReturnedResults`: `PRAGMA journal_mode = WAL` returns a row, while `pragma_update` uses the execute path. The implementation now reads the resulting journal mode through `query_row` and explicitly verifies that SQLite selected WAL. A test also verifies foreign-key enforcement.
@@ -41,7 +55,7 @@ The first test pass after this correction was 9/9.
 
 - The executable has not yet been run on the user's physical H81M-CT / i3-4170 PC.
 - CPU usage, resident memory, startup time, query latency, and database growth have not been measured on that machine.
-- The next strict CI run adds a command-line end-to-end smoke test and verifies the Windows `LOCALAPPDATA` default path.
+- The strict Windows CI smoke test verifies the default `LOCALAPPDATA` path and common commands. This has not yet been repeated on the user's physical PC.
 - Qwen3.5-0.8B, llama.cpp, embeddings, curiosity scheduling, and autonomous learning are not part of this spike and have not been benchmarked.
 
 A green GitHub-hosted build is a necessary gate, not a substitute for testing on the reference PC.

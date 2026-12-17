@@ -32,9 +32,9 @@ Build an adaptable intelligence system that can:
 
 ## Project status
 
-PRIMUS is in its initial research and architecture phase. The programming language, runtime, storage strategy, and component boundaries will be selected after comparative evaluation and documented design work.
+PRIMUS has a working Windows desktop feasibility prototype on the `prototype/desktop-core` branch. The initial Rust + SQLite/FTS5 CLI passes nine automated tests, Clippy, a Windows release build, and an end-to-end Windows CLI smoke test. Rust remains the provisional core language until it is measured on the reference PC.
 
-No claim of autonomous learning will be considered validated without reproducible tests showing what was learned, how it was retained, and whether it can be used correctly later.
+This prototype is a persistent-memory foundation, **not yet an autonomous learning AI**. It does not include Qwen, llama.cpp, embeddings, autonomous curiosity, or a reflection loop. Those features will be considered only after the core is measured on the target PC and the learning design is implemented with reproducible tests.
 
 ## Roadmap
 
@@ -67,4 +67,9 @@ Qwen3.5-0.8B (0.8 billion parameters), GGUF Q4_K_M, through llama.cpp. This is a
 
 ## First desktop prototype
 
-The `prototype/desktop-core` branch contains the initial Rust CLI and SQLite/FTS5 memory spike. It is intentionally model-free: Qwen integration comes only after this foundation passes its Windows build and persistence tests. See [the feasibility spike](docs/FEASIBILITY_SPIKE.md) and [the Rust CI workflow](.github/workflows/ci.yml).
+The `prototype/desktop-core` branch contains the initial Rust CLI and SQLite/FTS5 memory spike. It is intentionally model-free: Qwen integration comes only after this foundation has been measured on the reference PC.
+
+- [CLI quickstart](docs/CLI_QUICKSTART.md)
+- [Windows feasibility test report](docs/PROTOTYPE_TEST_REPORT.md)
+- [Feasibility spike specification](docs/FEASIBILITY_SPIKE.md)
+- [Rust CI workflow](.github/workflows/ci.yml)

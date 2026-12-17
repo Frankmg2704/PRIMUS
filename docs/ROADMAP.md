@@ -24,15 +24,15 @@
 **Exit criteria:** research log contains comparable evidence, limitations, license notes, and explicit choices; core domain model and safety requirements are reviewable.
 
 ## Phase 1 — Feasibility spike
-**Status:** First Windows CI validation is green; strict CI with CLI smoke test and reference-PC measurements remain.
+**Status:** Strict Windows CI and CLI smoke test are green; only reference-PC measurements remain in this phase.
 
 - [x] Rust desktop CLI builds in release mode on Windows CI.
 - [x] SQLite create/open/migrate/query works without loading any model in Windows CI.
 - [x] FTS5 lexical retrieval passes Spanish and English tests, including operator/punctuation inputs.
 - [x] Persistence across database close/reopen passes in Windows CI.
 - [x] Cargo.lock is committed and Rust checks use `--locked`.
-- [ ] Strict CI checks the committed files without rewriting them and runs a CLI smoke test.
-- [ ] Run the CLI on the reference PC and capture release size, startup, idle RSS, query latency, and storage growth.
+- [x] Strict CI checks committed files without rewriting them and runs the CLI smoke test.
+- [ ] Run the CLI on the reference PC and capture release size, startup, idle RSS, query latency, CPU, and storage growth.
 
 **Exit criteria:** Rust recommendation either confirmed or replaced by a documented ADR backed by Windows desktop measurements.
 

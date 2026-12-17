@@ -1,7 +1,7 @@
 # Desktop feasibility spike — Windows v0
 
 **Branch:** prototype/desktop-core  
-**Status:** Specification for the first implementation slice  
+**Status:** Windows CI validated; reference-PC measurements pending  
 **Target:** Windows desktop, CPU-only, no model required
 
 ## Purpose
@@ -56,7 +56,7 @@ These labels do not create truth automatically. Source credibility and corrobora
 - Release binary builds on Windows CI.
 - CLI smoke test executes init, add, Spanish search, and doctor against a temporary Windows database.
 - Windows default database path is verified under `%LOCALAPPDATA%\\PRIMUS\\primus.db`.
-- Resource report captures binary size, startup, peak working set/RSS where measurable, and query latency. No performance target is claimed before measurement.
+- Resource report captures binary size, startup, peak working set/RSS where measurable, CPU, and query latency on the reference PC. No performance target is claimed before measurement.
 
 ## Implementation rules
 

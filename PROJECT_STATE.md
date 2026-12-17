@@ -54,7 +54,10 @@ Reference development machine reported by the user: H81M-CT motherboard, Intel C
 - Windows CI run `50077720177` completed successfully: Rust formatting, 9 unit tests, Clippy with `-D warnings`, and the release build all passed.
 - Windows CI run `50078345734` repeated the green checks, generated the lockfile, and built a Windows x86-64 release executable. Its successful post-build step committed the canonical rustfmt output and `Cargo.lock` as `0bd1aa1`; the Windows executable was uploaded as the `primus-windows-x86_64` artifact.
 - `Cargo.lock` is now tracked. Rust checks use `--locked`.
-- The current work is adding a strict non-mutating CI workflow and an end-to-end CLI smoke test. The CI run for that final workflow is still pending.
+- Strict, non-mutating Windows CI run `50079376240` passed on commit `06e3056`: format check, 9/9 tests, Clippy with `-D warnings`, release build, and CLI smoke test.
+- The CLI smoke test verified the default Windows path under `%LOCALAPPDATA%\PRIMUS\primus.db`, explicit database paths, init, add, Spanish FTS5 search, and `doctor` integrity.
+- The run uploaded the Windows x86-64 executable artifact `primus-windows-x86_64`. The extracted executable is 2,433,536 bytes (about 2.32 MiB).
+- The current CI workflow is read-only and checks already-formatted source with a committed `Cargo.lock`; it does not rewrite or commit source files.
 - The README on `main` remains the original project overview; implementation work stays on `prototype/desktop-core`.
 
 ## 5. Working technical direction (provisional, not a final implementation commitment)
@@ -89,7 +92,7 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 - [x] Pass Windows CI formatting, all 9 unit tests, Clippy, and release build.
 - [x] Retrieve and commit the generated Cargo.lock.
 - [x] Build and upload a Windows x86-64 release executable.
-- [ ] Pass strict CI using the committed source and lockfile, including the new CLI smoke test.
+- [x] Pass strict CI against committed source and `Cargo.lock`, including the Windows CLI smoke test.
 - [ ] Run the executable on the reference PC and collect resource measurements. Android cross-compilation and bindings are out of scope.
 
 ### Architecture gates before implementation
@@ -104,7 +107,7 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 ### Prototype and validation
 - [x] Create a minimal Rust CLI/core for the feasibility spike; keep scope deliberately narrow.
 - [x] Add and pass the automated persistence test across database close/reopen in Windows CI.
-- [ ] Verify persistence on the reference PC.
+- [ ] Verify persistence on the reference PC using the downloadable Windows CLI.
 - [ ] Prove source-backed recall and explicit abstention on unknown facts.
 - [ ] Prove contradictory knowledge is versioned rather than silently overwritten.
 - [ ] Prove experience can create a candidate procedure and improve a held-out task.
@@ -134,4 +137,4 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 
 ## 9. Next concrete action
 
-Run the strict Windows CI with the committed `Cargo.lock` and source unchanged. It must pass format check, all tests, Clippy, release build, and the command-line smoke test (default LOCALAPPDATA database path, init, add, Spanish search, doctor). Then make the Windows executable available for a controlled test on the reference PC and measure binary size, startup, RAM, CPU, database size, and retrieval latency. Do not integrate Qwen, embeddings, background curiosity, GUI, Android, or GPU inference until the model-free CLI gate is complete.
+Run `docs/CLI_QUICKSTART.md` on the reference H81M-CT / i3-4170 PC using the Windows x86-64 executable. Capture startup, command latency, CPU, peak memory, database size, and integrity results with a repeatable local validation script. Only after those measurements should the memory schema be expanded into separate episodes, semantic knowledge, and procedures. Do not integrate Qwen, embeddings, background curiosity, GUI, Android, or GPU inference until the model-free PC baseline is understood.
