@@ -4,13 +4,53 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-18  
-**Current work branch:** `integration/next`  
+**Current work branch:** `integration/develop-desktop-memory`  
 **Validated memory-core baseline:** `stable/v0.1.0-memory-core`  
 **Memory implementation branch:** `prototype/desktop-core`  
-**Integration branch:** `integration/next` (staged consolidation)  
+**Integration branch:** `develop` (staged consolidation; only validated work is merged here)  
 **Main branch:** `main` (release-only; keep stable)
 
 > This file is the project's durable working memory. Read it at the start of every new work session. Update it before ending a meaningful task. Conversation history is not the source of truth.
+
+## 0. Current integration checkpoint — 2026-12-18
+
+**Working branch:** `integration/develop-desktop-memory`, created from `develop` so the current work is based on the latest integrated scheduler/reflection foundation. `main` remains untouched. This branch consolidates the desktop stop/restart control, Qwen UTF-8/template ordering fix, episodic retrieval improvements, request-only curiosity handoff, contributor skills, and CI triggers.
+
+### Conversational memory / retrieval
+
+- Each chat turn is persisted as a provisional, unverified SQLite episode. Episode recall is not the same as factual verification.
+- Retrieval now prioritizes exact alphanumeric identifiers, searches meaningful terms individually through FTS5, retrieves related older episodes for ordinary topic questions, and has a fallback for referential prompts such as “¿Eso ya lo hablamos?”.
+- Tests were added for same-session retrieval, prior-conversation recall, referential follow-up with no useful topic terms, matching an earlier topic after an unrelated exchange, and retrieval after closing/reopening SQLite.
+- These tests verify that context reaches the chat request. They do not guarantee that a small model will always interpret every paraphrase correctly.
+- Current retrieval is lexical FTS5 plus temporal/referential cues; there is no semantic embedding index yet. Paraphrases with no shared meaningful terms or reference cues can still be missed.
+- The system prompt instructs Qwen to acknowledge relevant prior discussions, repeat user-provided names/codes literally when asked, and distinguish “what the user said” from verified truth.
+
+### Curiosity boundary
+
+- Added a bounded, in-memory `ResearchRequest` handoff with pending/supplied/declined/expired states and expiry validation.
+- The request is not an executable job. No browser, HTTP, search, shell, or external-tool executor is introduced. User-supplied content remains untrusted pending evidence review.
+- SQLite persistence of research requests, append-only decisions, and a pending-request UI/CLI are still outstanding.
+
+### Desktop / installer
+
+- Added the **Detener modelo** control. It requests graceful CLI shutdown, waits a bounded interval, and falls back to process-tree termination only if necessary.
+- Threads, context, and model selection are re-enabled after stopping the model; desktop code is split across partial class files to comply with the 500-line source gate.
+- The Windows installer workflow checks Rust format/tests/lint/release, desktop compilation/smoke, llama.cpp packaging, installer compile, and silent install/launch/uninstall.
+
+### Validation evidence and current blocker
+
+- Source branch CI on commit `01634538cc72f7ff095221213df89b2dd10625875378fc9639f9b63c0446068e`: Rust CI passed formatting, all tests, Clippy, release build, Windows CLI smoke, and LAB-001 smoke pilot.
+- The corresponding Windows desktop installer job passed its Rust gate, GUI compile/smoke, payload assembly, Inno Setup compile, install/launch/uninstall, and installer artifact upload.
+- The real Qwen two-turn recall test did **not** pass on that source-branch run: the second request exceeded the 1,024-token context (1,152 prompt tokens). This was a test configuration failure, not a successful recall result. The integration branch raises the Qwen regression context to 2,048 tokens and must rerun real inference before the candidate can be approved.
+- The new integration branch has its CI triggers enabled for `integration/**`; no merge into `develop` or `main` is authorized until its exact commit passes the full suite and Qwen inference. User-PC acceptance is still required after that.
+
+### Next actions
+
+1. Run full CI on `integration/develop-desktop-memory`, including real Qwen recall at 2,048 context.
+2. Fix any model-response or integration failures; do not waive the end-to-end recall assertion.
+3. Review/merge the integration PR into `develop` only when all automated checks pass.
+4. Continue SQLite persistence and UI/CLI for research requests, then improve semantic topic recall only if measured need warrants an optional, CPU/storage-bounded solution.
+5. Prepare one Windows test installer; request a single focused user validation round only after this candidate is ready.
 
 ## 1. Mission
 
