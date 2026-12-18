@@ -29,6 +29,9 @@ fn validate_curiosity_session_record(record: &JsonlCuriositySession) -> Result<(
     }
     let policy: CuriosityPolicy = serde_json::from_str(&record.policy_json)?;
     policy.validate().map_err(anyhow)?;
+    if record.policy_version != 1 {
+        return Err(anyhow!("unsupported curiosity scoring policy version"));
+    }
     if usize::try_from(record.max_queue)? != policy.max_queue
         || usize::try_from(record.max_jobs)? != policy.max_jobs_per_session
         || u8::try_from(record.max_depth)? != policy.max_depth
