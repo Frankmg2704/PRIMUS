@@ -31,7 +31,9 @@ fn exact_duplicate_proposal_is_deterministic_and_does_not_mutate_memory() {
     assert_eq!(first_report.proposals.len(), 1);
     let proposal = &first_report.proposals[0];
     assert_eq!(proposal.kind, ReflectionProposalKind::ExactDuplicate);
-    assert_eq!(proposal.subject_ids, vec![first.id.clone(), second.id.clone()]);
+    let mut expected_ids = vec![first.id.clone(), second.id.clone()];
+    expected_ids.sort();
+    assert_eq!(proposal.subject_ids, expected_ids);
     assert!(proposal.confidence <= 1.0 && proposal.confidence >= 0.0);
     assert_eq!(get_record(&conn, &first.id).unwrap().unwrap().support_state, ClaimSupport::Candidate);
     assert_eq!(get_record(&conn, &second.id).unwrap().unwrap().support_state, ClaimSupport::Candidate);
