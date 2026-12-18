@@ -4,7 +4,7 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-18  
-**Current work branch:** `fix/conversation-provenance-attribution`  
+**Current work branch:** `docs/provenance-validation-checkpoint`  
 **Validated memory-core baseline:** `stable/v0.1.0-memory-core`  
 **Memory implementation branch:** `prototype/desktop-core`  
 **Integration branch:** `develop` (staged consolidation; only validated work is merged here)  
