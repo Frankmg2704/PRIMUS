@@ -1,6 +1,6 @@
 # ADR-0014: Curiosity requests information; it does not search
 
-**Status:** Request-domain prototype implemented on `feature/curiosity-research-requests`; integration and runtime UI remain pending.  
+**Status:** Request-only handoff and durable SQLite/JSONL persistence implemented in `develop` through PR #11; CLI/desktop presentation and supplied-content intake remain pending.  
 **Date:** 2026-12-18  
 **Depends on:** ADR-0006 epistemic/provenance model, ADR-0011 bounded curiosity scheduler, ADR-0012 durable curiosity persistence
 
@@ -29,10 +29,22 @@ Curiosity may formulate a bounded, explainable research request and hand it to t
 - Chat instructions explicitly tell the model to ask the user for external information and prohibit autonomous browsing/search/tool use.
 - No network/browser/search executor is introduced by the curiosity request module.
 
-## Next stages
+## Durable persistence implementation — 2026-12-18
 
-1. Persist requests and append-only decision events in SQLite.
-2. Expose pending requests in the desktop UI/CLI without adding a search action.
-3. Accept user-provided material as untrusted evidence, with source metadata.
-4. Add adversarial tests proving model-generated requests cannot invoke tools or bypass host permissions.
-5. Consider any external research integration only as a separate, explicitly user-authorized host capability; never enable it implicitly from curiosity.
+Implemented in `develop` through PR #11 (squash commit `de08cbc5c5804e2bed033af0bca64184c1b73cc3ddd5515b4bccd6f287de2115`):
+
+- SQLite schema v4 persists requests with immutable identity/question/rationale/candidate/timestamps, status, update time and version.
+- A separate append-only event table records creation, supplied, declined and expired decisions, including actor and timestamp. SQLite triggers prevent request deletion, request-content mutation, and event edits/deletes.
+- Only one transition from pending to a terminal state is allowed. Expiry is inclusive (`now_ms >= expires_at_ms`) and materialized during reads/list operations or explicitly by the caller.
+- Create is idempotent for an identical ID/payload; conflicting reuse is rejected.
+- SQLite backup/restore preserves requests and all decision events.
+- JSONL v3/schema v4 exports/imports both tables. Legacy JSONL v1/schema2 and v2/schema3 remain importable and are upgraded to v4 with audit events.
+- JSONL validation checks state/event correspondence and decision-actor provenance; forged state or actor changes are rejected even if the digest is recomputed.
+- This persistence layer does not create timers, workers, search, HTTP, browser or external-tool execution.
+
+## Remaining stages
+
+1. Expose pending requests in desktop UI/CLI without adding a search action.
+2. Accept a bounded user response as a separate **untrusted** content object with source metadata and append-only provenance. A `supplied` status alone does not mean that content has been ingested or accepted as evidence.
+3. Add adversarial tests proving model-generated requests cannot invoke tools or bypass host permissions.
+4. Consider any external research integration only as a separate, explicitly user-authorized host capability; never enable it implicitly from curiosity.
