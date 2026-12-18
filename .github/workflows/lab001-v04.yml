@@ -1,5 +1,9 @@
 name: PRIMUS LAB-001 v0.4 graph and persistence validation
 
+concurrency:
+  group: lab001-v04-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: ["feature/lab001-v04-typed-graph"]
