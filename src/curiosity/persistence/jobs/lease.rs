@@ -19,7 +19,7 @@ pub fn lease_next_curiosity_job(
     let Some(session) = load_session(&tx, session_id)? else {
         return Err(anyhow!("curiosity session does not exist"));
     };
-    if session.state != super::super::persistence_types::PersistedSessionState::Active
+    if session.state != PersistedSessionState::Active
         || session.dispatched_jobs >= session.max_jobs
     {
         tx.commit()?;
