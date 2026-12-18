@@ -56,8 +56,19 @@ impl JsonlResearchRequestAccumulator {
             let response = response.as_str().ok_or_else(|| {
                 anyhow!("JSONL research request response_text must be a string")
             })?;
-            if !matches!(record.event_type.as_str(), "request_supplied" | "request_expired")
+            let expected_target = match record.event_type.as_str() {
+                "request_supplied" => Some("supplied"),
+                "request_expired" => Some("expired"),
+                _ => None,
+            };
+            if expected_target.is_none()
                 || record.actor != "user"
+                || details.get("from").and_then(serde_json::Value::as_str) != Some("pending")
+                || details.get("to").and_then(serde_json::Value::as_str) != expected_target
+                || details
+                    .get("requested_transition")
+                    .and_then(serde_json::Value::as_str)
+                    != Some("supplied")
                 || response.trim().is_empty()
                 || response.len() > 8_000
                 || response.chars().count() > 5_000
