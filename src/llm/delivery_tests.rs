@@ -58,11 +58,13 @@
         let mut delivered = Vec::new();
         let result = generate_bounded_response(
             &initial,
-            100,
-            200,
-            128,
-            Duration::from_secs(10),
-            Duration::from_secs(20),
+            DeliveryConfig {
+                delivery_words: 100,
+                max_response_words: 200,
+                max_tokens_per_call: 128,
+                per_call_timeout: Duration::from_secs(10),
+                overall_timeout: Duration::from_secs(20),
+            },
             &AtomicBool::new(false),
             |_, _, _| {
                 calls += 1;
@@ -92,11 +94,13 @@
         let mut second_prompt = Vec::new();
         let result = generate_bounded_response(
             &initial,
-            100,
-            300,
-            128,
-            Duration::from_secs(10),
-            Duration::from_secs(20),
+            DeliveryConfig {
+                delivery_words: 100,
+                max_response_words: 300,
+                max_tokens_per_call: 128,
+                per_call_timeout: Duration::from_secs(10),
+                overall_timeout: Duration::from_secs(20),
+            },
             &AtomicBool::new(false),
             |messages, _, _| {
                 calls += 1;
@@ -133,11 +137,13 @@
         let text = (0..240).map(|index| format!("palabra{index}")).collect::<Vec<_>>().join(" ");
         let result = generate_bounded_response(
             &initial,
-            100,
-            150,
-            512,
-            Duration::from_secs(10),
-            Duration::from_secs(20),
+            DeliveryConfig {
+                delivery_words: 100,
+                max_response_words: 150,
+                max_tokens_per_call: 512,
+                per_call_timeout: Duration::from_secs(10),
+                overall_timeout: Duration::from_secs(20),
+            },
             &AtomicBool::new(false),
             |_, _, _| Ok(ChatCompletion {
                 content: text.clone(),
@@ -155,11 +161,13 @@
         let mut calls = 0usize;
         let result = generate_bounded_response(
             &initial,
-            100,
-            300,
-            128,
-            Duration::from_secs(10),
-            Duration::from_secs(20),
+            DeliveryConfig {
+                delivery_words: 100,
+                max_response_words: 300,
+                max_tokens_per_call: 128,
+                per_call_timeout: Duration::from_secs(10),
+                overall_timeout: Duration::from_secs(20),
+            },
             &AtomicBool::new(false),
             |_, _, _| {
                 calls += 1;
@@ -180,11 +188,13 @@
         let mut calls = 0usize;
         let result = generate_bounded_response(
             &initial,
-            100,
-            1200,
-            128,
-            Duration::from_secs(10),
-            Duration::from_secs(20),
+            DeliveryConfig {
+                delivery_words: 100,
+                max_response_words: 1200,
+                max_tokens_per_call: 128,
+                per_call_timeout: Duration::from_secs(10),
+                overall_timeout: Duration::from_secs(20),
+            },
             &AtomicBool::new(false),
             |_, _, _| {
                 calls += 1;
@@ -205,11 +215,13 @@
         let mut calls = 0usize;
         let result = generate_bounded_response(
             &initial,
-            100,
-            300,
-            128,
-            Duration::from_secs(10),
-            Duration::ZERO,
+            DeliveryConfig {
+                delivery_words: 100,
+                max_response_words: 300,
+                max_tokens_per_call: 128,
+                per_call_timeout: Duration::from_secs(10),
+                overall_timeout: Duration::ZERO,
+            },
             &AtomicBool::new(false),
             |_, _, _| {
                 calls += 1;
@@ -233,11 +245,13 @@
         let mut calls = 0usize;
         let result = generate_bounded_response(
             &initial,
-            100,
-            300,
-            128,
-            Duration::from_secs(10),
-            Duration::from_secs(20),
+            DeliveryConfig {
+                delivery_words: 100,
+                max_response_words: 300,
+                max_tokens_per_call: 128,
+                per_call_timeout: Duration::from_secs(10),
+                overall_timeout: Duration::from_secs(20),
+            },
             &cancel,
             |_, _, _| {
                 calls += 1;
@@ -260,11 +274,13 @@
         let mut calls = 0usize;
         let result = generate_bounded_response(
             &initial,
-            100,
-            300,
-            128,
-            Duration::from_secs(10),
-            Duration::from_secs(20),
+            DeliveryConfig {
+                delivery_words: 100,
+                max_response_words: 300,
+                max_tokens_per_call: 128,
+                per_call_timeout: Duration::from_secs(10),
+                overall_timeout: Duration::from_secs(20),
+            },
             &cancel,
             |_, _, _| {
                 calls += 1;
