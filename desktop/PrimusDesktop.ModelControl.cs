@@ -75,6 +75,21 @@ internal sealed partial class MainWindow
                     SetStatus("Generando respuesta...", true);
                     continue;
                 }
+                if (line.Contains("[PRIMUS_EVENT:GENERATION_SEGMENT]"))
+                {
+                    SetStatus("Entrega progresiva recibida.", false);
+                    continue;
+                }
+                if (line.Contains("[PRIMUS_EVENT:GENERATION_CONTINUING]"))
+                {
+                    SetStatus("Preparando la siguiente entrega...", true);
+                    continue;
+                }
+                if (line.Contains("[PRIMUS_EVENT:GENERATION_LIMIT_REACHED]"))
+                {
+                    SetStatus("Se alcanzó el límite de respuesta configurado.", false);
+                    continue;
+                }
                 if (line.Contains("[PRIMUS_EVENT:GENERATION_FINISHED]"))
                 {
                     SetGenerating(false);
