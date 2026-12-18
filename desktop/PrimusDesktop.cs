@@ -53,7 +53,6 @@ internal sealed class MainWindow : Form
     private Process chat;
     private bool closing;
     private bool modelReady;
-    private bool engineRunning;
     public MainWindow()
     {
         modelDir = Path.Combine(dataDir, "models");
@@ -505,7 +504,6 @@ internal sealed class MainWindow : Form
     }
     private void SetEngineRunning(bool active)
     {
-        engineRunning = active;
         start.Enabled = !active;
         stop.Enabled = active;
         models.Enabled = !active;
