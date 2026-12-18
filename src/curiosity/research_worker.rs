@@ -10,7 +10,6 @@ use super::{
 use crate::research::{run_local_research_cancellable, LocalResearchPolicy, LocalResearchReport};
 use anyhow::{anyhow, Result};
 use rusqlite::Connection;
-use serde::Serialize;
 use std::time::Instant;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,7 +55,7 @@ impl LocalResearchWorkerPolicy {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct LocalResearchJobReport {
     pub job_id: String,
     pub outcome: String,
