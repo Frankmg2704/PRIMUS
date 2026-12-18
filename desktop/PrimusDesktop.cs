@@ -108,6 +108,14 @@ internal sealed partial class MainWindow : Form
         refresh.AutoSize = true;
         refresh.Click += delegate { RefreshModels(); };
         toolbar.Controls.Add(refresh);
+        var researchRequests = new Button { Text = "Solicitudes de investigación", AutoSize = true };
+        researchRequests.Click += delegate
+        {
+            string core = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "primus-core.exe");
+            using (var dialog = new ResearchRequestsWindow(core))
+                dialog.ShowDialog(this);
+        };
+        toolbar.Controls.Add(researchRequests);
         toolbar.Controls.Add(new Label
         {
             Text = "Hilos:",
