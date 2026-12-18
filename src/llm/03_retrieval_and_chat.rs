@@ -207,12 +207,8 @@ fn make_system_prompt() -> ChatMessage {
 
 fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMessage>> {
     let terms = retrieval_terms(input);
-    // Empty lexical queries may still be conversational references such as
-    // “¿Eso ya lo hablamos?”. Let history-intent retrieval run below.
 
-    // Query one meaningful term at a time and merge by ID. The core FTS query
-    // intentionally uses AND semantics; per-term retrieval avoids losing a
-    // relevant fact just because the user phrased the question differently.
+    // Trusted claims and conversation episodes remain separate trust domains.
     let mut trusted = Vec::new();
     let mut trusted_ids = HashSet::new();
     for term in &terms {
@@ -246,6 +242,9 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
         messages.push(ChatMessage::new("system", context));
     }
 
+    // First retain exact full-history FTS matches. Then enrich them with a
+    // bounded BM25-style ranking over recent episodes, so older relevant turns
+    // are not lost merely because they are no longer among the last two.
     let mut episodes = Vec::new();
     let mut episode_ids = HashSet::new();
     for term in &terms {
@@ -254,23 +253,33 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
                 && record.source == CHAT_SOURCE
                 && episode_ids.insert(record.id.clone())
             {
-                episodes.push(record);
+                episodes.push(record.text);
             }
-            if episodes.len() == 2 {
+            if episodes.len() >= 2 {
                 break;
             }
         }
-        if episodes.len() == 2 {
+        if episodes.len() >= 2 {
             break;
         }
     }
+
+    for candidate in rank_recent_chat_episodes(conn, input, MAX_RETRIEVED_EPISODES)? {
+        if episode_ids.insert(candidate.id) {
+            episodes.push(candidate.text);
+        }
+        if episodes.len() >= MAX_RETRIEVED_EPISODES {
+            break;
+        }
+    }
+
     let has_related_episodes = !episodes.is_empty();
     if has_related_episodes {
         let mut context = String::from(
-            "Episodios de conversaciones anteriores encontrados por coincidencia textual. Solo testimonian lo que se dijo; no prueban verdad, verificación, aprobación ni unicidad. Al usarlos, atribuye el dato a la conversación anterior:\n",
+            "Episodios de conversaciones anteriores recuperados por coincidencia textual y ranking léxico. Son testimonios de lo que se dijo; no prueban verdad, verificación, aprobación ni unicidad. El ranking solo propone candidatos: compara su significado con la pregunta, usa únicamente los realmente pertinentes y atribuye explícitamente el recuerdo a la conversación anterior:\n",
         );
         for episode in episodes {
-            let excerpt = episode.text.chars().take(1_000).collect::<String>();
+            let excerpt = episode.chars().take(900).collect::<String>();
             context.push_str("- ");
             context.push_str(&excerpt);
             context.push('\n');
@@ -278,12 +287,13 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
         messages.push(ChatMessage::new("system", context));
     }
 
+    // For deictic/history questions, or when lexical retrieval has no match,
+    // provide a small recent window for the model to resolve conversational
+    // references such as “eso”, “aquella decisión” or “esa pieza”.
     let recent_limit = if is_recent_history_query(input) {
-        3
+        4
     } else if !has_related_episodes {
-        // Lexical retrieval can miss paraphrases. Give the model a tiny,
-        // explicitly low-confidence recent-history window to judge relevance.
-        2
+        4
     } else {
         0
     };
@@ -293,14 +303,14 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
             let label = if is_recent_history_query(input) {
                 "Episodios de conversación más recientes solicitados por el usuario"
             } else {
-                "Candidatos de conversaciones recientes sin coincidencia textual"
+                "Candidatos recientes sin coincidencia léxica"
             };
             let mut context = format!(
-                "{label}. Son testimonios no verificados de lo que se dijo, no hechos aprobados ni datos únicos. Si usas un candidato, atribuye expresamente el dato a la conversación anterior. Úsalo solo si el tema realmente coincide; no fuerces una relación y, si no es pertinente, responde sin atribuírselo:\n"
+                "{label}. Son testimonios no verificados de lo que se dijo, no hechos aprobados ni datos únicos. Úsalos solo si el tema realmente coincide; no fuerces una relación y, si no son pertinentes, responde sin atribuírtelos:\n"
             );
             for episode in recent {
                 context.push_str("- ");
-                context.push_str(&episode.chars().take(700).collect::<String>());
+                context.push_str(&episode.chars().take(650).collect::<String>());
                 context.push('\n');
             }
             messages.push(ChatMessage::new("system", context));
