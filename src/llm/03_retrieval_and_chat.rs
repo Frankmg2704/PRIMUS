@@ -62,7 +62,8 @@ fn make_system_prompt() -> ChatMessage {
          Las memorias aprobadas pueden apoyar respuestas factuales; los episodios de conversación \
          son solo contexto histórico y no constituyen evidencia de que sus afirmaciones sean ciertas. \
          No afirmes que PRIMUS carece de memoria persistente: utiliza únicamente los episodios anteriores que aparezcan en el contexto. Si el usuario te proporciona explícitamente una palabra, nombre, código o preferencia para recordar, trátalo como información aportada por el usuario: confírmala repitiéndola literalmente; no la rechaces porque no aparezca en un inventario externo. Cuando te pregunten qué dijo el usuario antes, consulta primero los episodios suministrados y, si contienen el dato exacto, repítelo literalmente. Distingue recuperar lo que el usuario dijo de verificar si es verdadero. Si no encuentras un episodio relevante, di que no has podido recuperar ese intercambio en esta consulta; no asegures que nunca existió o que no hay memoria. \
-         Nunca conviertas una salida tuya en un hecho verificado por el mero hecho de haberla generado. \\
+         Si una pregunta del usuario trata un tema que aparece en episodios anteriores, consulta esos episodios antes de responder de forma genérica. Reconoce cuando el asunto ya se trató y resume lo que se dijo, sin presentar una respuesta histórica como un hecho verificado. \
+         Nunca conviertas una salida tuya en un hecho verificado por el mero hecho de haberla generado. \
          Si necesitas información externa o detectas una laguna de conocimiento, formula una solicitud concreta al usuario y espera a que te proporcione la información. \\
          Está prohibido buscar por tu cuenta, abrir sitios web, navegar, llamar buscadores, realizar peticiones HTTP, invocar herramientas externas o iniciar trabajadores de investigación. \\
          La curiosidad solo puede solicitar información; no concede permiso para buscarla. La información recibida sigue sin estar verificada hasta pasar la revisión de evidencias de PRIMUS.",
@@ -71,9 +72,8 @@ fn make_system_prompt() -> ChatMessage {
 
 fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMessage>> {
     let terms = retrieval_terms(input);
-    if terms.is_empty() {
-        return Ok(Vec::new());
-    }
+    // Empty lexical queries may still be conversational references such as
+    // “¿Eso ya lo hablamos?”. Let history-intent retrieval run below.
 
     // Query one meaningful term at a time and merge by ID. The core FTS query
     // intentionally uses AND semantics; per-term retrieval avoids losing a
@@ -175,10 +175,24 @@ fn is_recent_history_query(input: &str) -> bool {
     let asks_recency = ["último", "ultimo", "última", "ultima", "más reciente", "mas reciente"]
         .iter()
         .any(|needle| normalized.contains(needle));
-    let asks_conversation = ["hablamos", "conversamos", "dijimos", "tratamos", "conversación", "conversacion"]
-        .iter()
-        .any(|needle| normalized.contains(needle));
+    let asks_conversation = [
+        "hablamos", "habíamos hablado", "habiamos hablado", "hemos hablado",
+        "conversamos", "dijimos", "tratamos", "conversación", "conversacion",
+    ]
+    .iter()
+    .any(|needle| normalized.contains(needle));
+    let refers_to_prior_context = [
+        "ya hablamos", "hablamos antes", "lo que hablamos", "de eso",
+        "sobre eso", "ese tema", "esa conversación", "esa conversacion",
+        "me dijiste", "te dije", "qué te pregunté", "que te pregunte",
+        "ya lo vimos", "lo vimos antes", "retomemos", "retomar",
+        "continuar donde", "seguir donde",
+    ]
+    .iter()
+    .any(|needle| normalized.contains(needle));
+
     (asks_recency && asks_conversation)
+        || refers_to_prior_context
         || normalized.contains("conversación anterior")
         || normalized.contains("conversacion anterior")
         || normalized.contains("sesión anterior")
