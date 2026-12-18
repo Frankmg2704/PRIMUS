@@ -13,4 +13,5 @@ pub use types::*;
 mod tests {
     use super::*;
     include!("curiosity/tests.rs");
+    include!("curiosity/persistence_tests.rs");
 }
