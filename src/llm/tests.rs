@@ -34,3 +34,318 @@
             vec!["idioma", "usar", "responderme", "español"]
         );
     }
+    #[test]
+    fn retrieval_terms_keep_late_exact_identifiers_for_memory_lookup() {
+        let terms = retrieval_terms(
+            "¿Qué significa memoria persistente? Repite literalmente MEMORYPROBE2026 y explica por qué se relaciona con la pregunta anterior."
+        );
+        assert!(terms.iter().any(|term| term == "MEMORYPROBE2026"));
+        assert!(terms.len() > 5);
+    }
+
+    #[test]
+    fn recent_history_intent_detects_last_conversation_questions() {
+        assert!(is_recent_history_query("¿Qué fue lo último que hablamos?"));
+        assert!(is_recent_history_query("Recuerda nuestra conversación anterior"));
+        assert!(!is_recent_history_query("Explícame qué es memoria persistente"));
+    }
+
+    #[test]
+    fn retrieval_terms_prioritize_exact_alphanumeric_identifiers() {
+        let terms = retrieval_terms(
+            "¿Qué significa memoria persistente? Repite literalmente MEMORYPROBE2026 y COBALTO731."
+        );
+        assert_eq!(terms.first().map(String::as_str), Some("MEMORYPROBE2026"));
+        assert!(terms.iter().any(|term| term == "COBALTO731"));
+        assert!(terms.iter().any(|term| term == "COBALTO-731"));
+        assert!(terms.len() > 5);
+    }
+
+    #[test]
+    fn chat_assembly_keeps_exactly_one_system_message_at_the_beginning() {
+        let history = vec![
+            ChatMessage::new("user", "Hola"),
+            ChatMessage::new("assistant", "Hola, ¿qué tal?"),
+        ];
+        let messages = assemble_chat_messages(
+            ChatMessage::new("system", "Instrucciones principales"),
+            vec![
+                ChatMessage::new("system", "Memoria verificada"),
+                ChatMessage::new("system", "Episodios no verificados"),
+            ],
+            &history,
+            "¿Qué recuerdas?",
+        )
+        .unwrap();
+
+        assert_eq!(messages.first().unwrap().role, "system");
+        assert_eq!(messages.iter().filter(|message| message.role == "system").count(), 1);
+        assert!(messages[0].content.contains("Instrucciones principales"));
+        assert!(messages[0].content.contains("Memoria verificada"));
+        assert!(messages[0].content.contains("Episodios no verificados"));
+        assert_eq!(messages[1].role, "user");
+        assert_eq!(messages[2].role, "assistant");
+        assert_eq!(messages[3].role, "user");
+        assert_eq!(messages[3].content, "¿Qué recuerdas?");
+    }
+
+    #[test]
+    fn chat_assembly_rejects_non_system_retrieval_context() {
+        let result = assemble_chat_messages(
+            ChatMessage::new("system", "Instrucciones"),
+            vec![ChatMessage::new("user", "unexpected role")],
+            &[],
+            "Hola",
+        );
+        assert!(result.is_err());
+    }
+
+
+    #[test]
+    fn retrieves_same_session_episode_with_natural_language_question() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("primus-test.db");
+        let conn = primus::open_database(database).unwrap();
+
+        persist_chat_turn(
+            &conn,
+            "Recuerda esta palabra de prueba: NARANJA-731.",
+            "La palabra de prueba es NARANJA-731.",
+        );
+
+        let context = build_context_messages(
+            &conn,
+            "¿Qué palabra te dije que recordaras?",
+        )
+        .unwrap();
+        assert!(
+            context.iter().any(|message| message.content.contains("NARANJA-731")),
+            "same-session retrieval context must include the saved test marker"
+        );
+    }
+
+    #[test]
+    fn retrieves_previous_conversation_episode_by_temporal_intent() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("primus-test.db");
+        let conn = primus::open_database(database).unwrap();
+
+        persist_chat_turn(
+            &conn,
+            "Recuerda esta palabra de prueba: NARANJA-731.",
+            "La palabra de prueba es NARANJA-731.",
+        );
+
+        let context = build_context_messages(
+            &conn,
+            "¿Qué palabra de prueba te dije en la conversación anterior?",
+        )
+        .unwrap();
+        assert!(
+            context.iter().any(|message| message.content.contains("NARANJA-731")),
+            "previous-conversation retrieval must include the most recent saved episode"
+        );
+    }
+
+
+    #[test]
+    fn system_prompt_requires_user_supplied_research_and_forbids_autonomous_search() {
+        let prompt = make_system_prompt().content;
+        assert!(prompt.contains("solicita la información al usuario y espera"));
+        assert!(prompt.contains("Está prohibido buscar por tu cuenta"));
+        assert!(prompt.contains("La curiosidad solo puede solicitar información"));
+        assert!(prompt.contains("No accedes directamente a SQLite"));
+        assert!(prompt.contains("guarda cada intercambio como episodio en SQLite"));
+        assert!(prompt.contains("episodios de conversación solo son testimonios"));
+        assert!(prompt.contains("Nunca transformes un recuerdo conversacional en una afirmación factual"));
+    }
+
+    #[test]
+    fn retrieves_recent_episodes_for_referential_questions_without_topic_terms() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("primus-test.db");
+        let conn = primus::open_database(database).unwrap();
+
+        persist_chat_turn(
+            &conn,
+            "Acordamos conservar la memoria local de PRIMUS en SQLite: REFERENCIA-PRIMUS-204.",
+            "Sí, mantendremos esa memoria local. REFERENCIA-PRIMUS-204.",
+        );
+
+        let context = build_context_messages(&conn, "¿Eso ya lo hablamos?").unwrap();
+        assert!(
+            context.iter().any(|message| message.content.contains("REFERENCIA-PRIMUS-204")),
+            "a referential question must receive recent conversation context even without topic keywords"
+        );
+    }
+
+    #[test]
+    fn automatically_checks_related_history_for_an_ordinary_topic_question() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("primus-test.db");
+        let conn = primus::open_database(database).unwrap();
+
+        persist_chat_turn(
+            &conn,
+            "Configuramos el instalador de PRIMUS para Windows y acordamos incluir el botón Detener modelo.",
+            "El instalador incluirá el botón Detener modelo para poder cambiar hilos y contexto.",
+        );
+        persist_chat_turn(
+            &conn,
+            "Hoy hablamos de otra cosa completamente distinta: recetas de cocina.",
+            "La conversación de hoy fue sobre recetas.",
+        );
+
+        let context = build_context_messages(
+            &conn,
+            "¿Cómo dejamos el instalador de PRIMUS para Windows?",
+        )
+        .unwrap();
+        assert!(
+            context.iter().any(|message| message.content.contains("botón Detener modelo")),
+            "ordinary topic questions must search earlier matching episodes, not only the latest turn"
+        );
+    }
+
+    #[test]
+    fn recalls_persisted_user_information_after_database_reopen() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("primus-test.db");
+
+        {
+            let conn = primus::open_database(&database).unwrap();
+            persist_chat_turn(
+                &conn,
+                "Recuerda este código personal de prueba: RECUERDO-8842.",
+                "He guardado en el episodio el código RECUERDO-8842.",
+            );
+        }
+
+        let reopened = primus::open_database(&database).unwrap();
+        let context = build_context_messages(
+            &reopened,
+            "¿Qué código de prueba te pedí que recordaras?",
+        )
+        .unwrap();
+        assert!(
+            context.iter().any(|message| message.content.contains("RECUERDO-8842")),
+            "a new database connection must retrieve the previous session's saved conversation"
+        );
+    }
+
+    #[test]
+    fn history_intent_recognizes_deictic_and_recall_phrases() {
+        assert!(is_recent_history_query("¿Eso ya lo hablamos?"));
+        assert!(is_recent_history_query("¿Qué me dijiste anteriormente?"));
+        assert!(is_recent_history_query("Retomemos lo que hablamos sobre PRIMUS."));
+        assert!(!is_recent_history_query("Explícame cómo funciona SQLite."));
+    }
+
+    #[test]
+    fn retrieves_recent_candidate_episode_for_a_paraphrase_without_shared_terms() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("primus-test.db");
+        let conn = primus::open_database(database).unwrap();
+
+        persist_chat_turn(
+            &conn,
+            "El identificador asignado a la rutina de archivado es LUMBRE-9.",
+            "Queda registrado el identificador LUMBRE-9 para la rutina de archivado.",
+        );
+
+        let context = build_context_messages(&conn, "¿Cómo bautizamos esa pieza?").unwrap();
+        assert!(
+            context.iter().any(|message| message.content.contains("LUMBRE-9")),
+            "when lexical search has no shared terms, recent episodes should be supplied as bounded candidates"
+        );
+        assert!(
+            context.iter().any(|message| message.content.contains("Candidatos de conversaciones recientes sin coincidencia textual")),
+            "the model must be told this is candidate context, not a confirmed topic match"
+        );
+    }
+
+    #[test]
+    fn matching_old_topic_does_not_add_unrelated_recent_candidate_context() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("primus-test.db");
+        let conn = primus::open_database(database).unwrap();
+
+        persist_chat_turn(
+            &conn,
+            "Configuramos el instalador de PRIMUS para Windows y acordamos incluir el botón Detener modelo.",
+            "El instalador incluirá el botón Detener modelo para poder cambiar hilos y contexto.",
+        );
+        persist_chat_turn(
+            &conn,
+            "Hoy hablamos de recetas de cocina y postres.",
+            "La conversación reciente fue sobre recetas.",
+        );
+
+        let context = build_context_messages(
+            &conn,
+            "¿Cómo dejamos el instalador de PRIMUS para Windows?",
+        )
+        .unwrap();
+        assert!(
+            context.iter().any(|message| message.content.contains("botón Detener modelo")),
+            "the older topic should be found by lexical retrieval"
+        );
+        assert!(
+            !context.iter().any(|message| message.content.contains("Candidatos de conversaciones recientes sin coincidencia textual")),
+            "a lexical match should avoid injecting unrelated recent episodes"
+        );
+    }
+
+    #[test]
+    fn explicit_memory_command_returns_exact_backend_confirmation() {
+        let answer = build_memory_confirmation(
+            "Memoriza exactamente este código: NARANJA-731. Es el identificador de prueba.",
+        )
+        .unwrap();
+
+        assert_eq!(
+            answer,
+            "Entendido. Guardaré este dato en la memoria de conversación: «NARANJA-731»."
+        );
+    }
+
+    #[test]
+    fn remember_fact_command_preserves_the_user_supplied_statement() {
+        let answer = build_memory_confirmation("Recuerda que mi perro se llama Rex.").unwrap();
+        assert!(answer.contains("mi perro se llama Rex"));
+    }
+
+    #[test]
+    fn recall_questions_are_not_misclassified_as_save_commands() {
+        assert!(build_memory_confirmation("¿Recuerdas la palabra NARANJA-731?").is_none());
+        assert!(build_memory_confirmation("Recuerda la palabra que te dije para el instalador.").is_none());
+        assert!(build_memory_confirmation("¿Recuerda la palabra NARANJA-731?").is_none());
+        assert!(build_memory_confirmation("Recuerda nuestra conversación anterior.").is_none());
+        assert!(build_memory_confirmation("Recuerda lo que hablamos sobre PRIMUS.").is_none());
+        assert!(build_memory_confirmation("Ten presente lo que hablamos de la instalación.").is_none());
+        assert!(build_memory_confirmation("Guarda el archivo del instalador en Descargas.").is_none());
+        assert!(build_memory_confirmation("En la nota aparece la palabra recuerda, seguida de un código.").is_none());
+        assert!(build_memory_confirmation("Por favor, memoriza este código: NARANJA-731.").is_some());
+    }
+
+    #[test]
+    fn deterministic_memory_confirmation_is_persisted_and_retrievable() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("primus-test.db");
+        let conn = primus::open_database(database).unwrap();
+        let input = "Memoriza exactamente este código: NARANJA-731.";
+        let answer = build_memory_confirmation(input).unwrap();
+
+        assert!(persist_chat_turn(&conn, input, &answer));
+        let context = build_context_messages(
+            &conn,
+            "¿Qué código me pediste que recordara?",
+        )
+        .unwrap();
+
+        assert!(
+            context.iter().any(|message| message.content.contains("NARANJA-731")),
+            "the backend-confirmed value must be present in retrieved SQLite episode context"
+        );
+    }
+

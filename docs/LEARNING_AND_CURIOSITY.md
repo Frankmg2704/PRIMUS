@@ -44,3 +44,21 @@ A first deterministic, read-only proposal engine is under development on `featur
 Consolidation is manual/event-triggered by default: select a small page; exclude quarantined/private/leased records; propose changes; validate against evidence/conflicts; write new versions; preserve parents and decision ledger; record cost/outcome; make jobs resumable and idempotent with backoff. Never silently delete or overwrite durable knowledge.
 
 A procedure is candidate until tested on held-out tasks. If it helps one scope but harms another, narrow/split it. Retrieval uses relevance AND applicability, not semantic similarity alone. Failed application becomes counter-evidence. Archive from default recall while retaining history; deletion is a separate retention action.
+
+## 2026-12-18 — request-only research handoff and conversational recall
+
+The request-only boundary is now represented by an initial `ResearchRequest` model. It converts a curiosity candidate into a bounded user handoff with an expiry and pending/supplied/declined/expired states. It contains no network, browser, search, shell, or external-tool executor. **Current limitation:** this first model is in-memory only; persistence in SQLite, append-only decision history, CLI/desktop presentation, and intake of user-supplied material as untrusted evidence remain unimplemented. See [ADR-0014](DECISIONS/ADR-0014-curiosity-request-only-research.md).
+
+The Qwen chat adapter now has a tested conversational-recall path:
+- Every user/assistant exchange is persisted as a provisional, unverified `episode` in SQLite by the Rust backend. The model does not write to SQLite directly; retrieved episodes are supplied in its context.
+- Explicit remember/save commands are handled deterministically before model inference: Rust extracts the user-supplied value, writes the full exchange as a provisional episode, and confirms the exact value only after SQLite returns success. A failed insert produces an explicit failure message; Qwen cannot falsely claim it saved something.
+- Recall questions (“¿Recuerdas...?”) are not treated as save commands. Qwen remains responsible for interpreting retrieved prior discussions and answering semantic follow-ups.
+- Retrieval searches prior episodes through FTS5, prioritizes exact alphanumeric identifiers, and searches meaningful terms individually so one unhelpful word does not hide an older matching topic.
+- Explicit referential questions such as “¿Eso ya lo hablamos?” receive up to the three most recent episodes.
+- If lexical retrieval finds no matching episode for an ordinary question, the backend provides at most two recent episodes labelled as **low-confidence candidates**. Qwen is instructed to use them only when the meaning really fits and not to force a relationship.
+- When lexical retrieval does find an older relevant topic, unrelated recent candidates are not added.
+- The system prompt explains that PRIMUS's backend saves every chat turn and retrieves prior episodes; Qwen must not confuse the lack of direct SQLite access with absence of persistent memory. It must also distinguish remembering what was said from verifying whether it is true.
+
+Regression tests cover same-session retrieval, prior-session retrieval, referential follow-up, older-topic retrieval after an unrelated later exchange, SQLite reopen, and paraphrase fallback without shared lexical terms. The Windows CI model-backed test launches a first Qwen process to memorize `NARANJA-731`, exits it, launches a **fresh second process** using the same database, and asks “¿Cómo bautizamos esa pieza?”—without repeating the original search terms. Qwen returned the exact identifier; SQLite doctor reported `schema_version=3`, `sqlite_integrity=ok`, and `fts5_integrity=ok`.
+
+**Known limit:** this is bounded conversational recall, not full semantic search over the entire archive. The fallback only exposes the two most recent episodes when lexical retrieval misses; an older discussion phrased with completely different words can still be missed if it is not among those candidates. A future optional model-independent embedding/topic index needs its own measured CPU/RAM/storage/quality gate; it is not a mandatory dependency for the current lightweight baseline.

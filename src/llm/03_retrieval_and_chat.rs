@@ -1,3 +1,125 @@
+fn build_memory_confirmation(input: &str) -> Option<String> {
+    // A question asks for retrieval; it must never be turned into a save
+    // command merely because it contains the word "recuerda".
+    let trimmed_input = input.trim();
+    if trimmed_input.starts_with('¿') || trimmed_input.contains('?') {
+        return None;
+    }
+
+    // Only treat a leading imperative as a memory command. A quoted command
+    // elsewhere in a sentence is ordinary conversation, not an instruction.
+    let mut command_input = trimmed_input;
+    let mut normalized = command_input.to_lowercase();
+    for polite_prefix in ["por favor, ", "por favor "] {
+        if normalized.starts_with(polite_prefix) {
+            command_input = command_input.get(polite_prefix.len()..)?;
+            normalized = normalized.get(polite_prefix.len()..)?.to_owned();
+            break;
+        }
+    }
+
+    const COMMANDS: &[&str] = &[
+        "no olvides",
+        "ten presente",
+        "acuérdate",
+        "acuerdate",
+        "recuerda",
+        "memoriza",
+        "registra",
+        "anota",
+        "apunta",
+    ];
+    let command = COMMANDS.iter().find(|command| {
+        normalized.strip_prefix(**command).is_some_and(|tail| {
+            tail.chars()
+                .next()
+                .is_none_or(|character| !character.is_alphanumeric())
+        })
+    })?;
+    let mut value = command_input.get(command.len()..)?.trim();
+    let normalized_value = value.to_lowercase();
+
+    // These are references to conversation history, not instructions to save
+    // a new fact. Keep them on the normal retrieval path.
+    const RECALL_PREFIXES: &[&str] = &[
+        "nuestra conversación",
+        "nuestra conversacion",
+        "la conversación anterior",
+        "la conversacion anterior",
+        "la palabra que te dije",
+        "el código que te di",
+        "el codigo que te di",
+        "el dato que te dije",
+        "la decisión que tomamos",
+        "la decision que tomamos",
+        "el tema que tratamos",
+        "el tema que hablamos",
+        "lo que hablamos",
+        "lo que hemos hablado",
+        "de lo que hablamos",
+        "de lo que hemos hablado",
+        "lo que dijimos",
+        "qué hablamos",
+        "que hablamos",
+        "qué dijimos",
+        "que dijimos",
+        "qué fue",
+        "que fue",
+        "cuál fue",
+        "cual fue",
+    ];
+    if RECALL_PREFIXES
+        .iter()
+        .any(|prefix| normalized_value.starts_with(prefix))
+    {
+        return None;
+    }
+
+    const FILLER_PREFIXES: &[&str] = &[
+        "exactamente este código de prueba:",
+        "exactamente este codigo de prueba:",
+        "exactamente esta palabra de prueba:",
+        "exactamente este código:",
+        "exactamente este codigo:",
+        "exactamente esta palabra:",
+        "esta palabra de prueba:",
+        "este código de prueba:",
+        "este codigo de prueba:",
+        "este código:",
+        "este codigo:",
+        "el código:",
+        "el codigo:",
+        "esta palabra:",
+        "la palabra:",
+        "este dato:",
+        "lo siguiente:",
+        "que:",
+        "que ",
+    ];
+    for prefix in FILLER_PREFIXES {
+        if normalized_value.starts_with(prefix) {
+            value = value.get(prefix.len()..)?.trim();
+            break;
+        }
+    }
+
+    let value = value
+        .split(['.', '!', '?', '\n'])
+        .next()?
+        .trim_matches(|character: char| {
+            matches!(character, ':' | ';' | ',' | '"' | '\'' | '«' | '»')
+        })
+        .trim();
+    if value.is_empty() {
+        return None;
+    }
+
+    let bounded_value = value.chars().take(180).collect::<String>();
+    Some(format!(
+        "Entendido. Guardaré este dato en la memoria de conversación: «{bounded_value}»."
+    ))
+}
+
 fn retrieval_terms(input: &str) -> Vec<String> {
     const STOP_WORDS: &[&str] = &[
         "que", "qué", "como", "cómo", "cuando", "cuándo", "donde", "dónde", "debo", "puedo",
@@ -6,33 +128,87 @@ fn retrieval_terms(input: &str) -> Vec<String> {
         "tus", "nos", "the", "and", "for", "with", "from", "what", "when", "where", "which", "how",
         "can", "could", "would", "should", "your", "you", "my",
     ];
-    input
+    let terms = input
         .split(|character: char| !character.is_alphanumeric())
         .filter(|term| term.chars().count() >= 3)
         .filter(|term| !STOP_WORDS.contains(&term.to_ascii_lowercase().as_str()))
-        .take(5)
         .map(str::to_owned)
+        .collect::<Vec<_>>();
+
+    // Exact identifiers (e.g. COBALTO731 or MEMORYPROBE2026) must be
+    // searched before broad natural-language terms, otherwise common words
+    // can fill the episode limit before the unique marker is examined.
+    let mut identifiers = terms
+        .iter()
+        .filter(|term| {
+            term.chars().any(|ch| ch.is_ascii_digit())
+                && term.chars().any(|ch| ch.is_ascii_alphabetic())
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+
+    // Also normalize identifiers written without a separator (COBALTO731)
+    // to a hyphenated search alternative (COBALTO-731).
+    for term in &terms {
+        let digit_start = term
+            .char_indices()
+            .find(|(_, character)| character.is_ascii_digit())
+            .map(|(index, _)| index);
+        if let Some(index) = digit_start {
+            let (prefix, suffix) = term.split_at(index);
+            if prefix.len() >= 3
+                && prefix.chars().all(|character| character.is_ascii_uppercase())
+                && suffix.chars().all(|character| character.is_ascii_digit())
+            {
+                identifiers.push(format!("{prefix}-{suffix}"));
+            }
+        }
+    }
+
+    // Preserve hyphenated test codes such as COBALTO-731 as a compound FTS
+    // query (the FTS builder will safely split it into both required terms).
+    let words = input
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>();
+    for pair in words.windows(2) {
+        if pair[0].len() >= 3
+            && pair[0].chars().all(|ch| ch.is_ascii_uppercase())
+            && pair[1].chars().all(|ch| ch.is_ascii_digit())
+        {
+            identifiers.push(format!("{}-{}", pair[0], pair[1]));
+        }
+    }
+    // Keep the exact user-written identifier ahead of normalized variants.
+    // The later case-insensitive deduplication preserves this priority.
+
+    let mut prioritized = identifiers;
+    prioritized.extend(terms);
+    let mut seen = HashSet::new();
+    prioritized
+        .into_iter()
+        .filter(|term| seen.insert(term.to_ascii_lowercase()))
+        .take(16)
         .collect()
 }
 
 fn make_system_prompt() -> ChatMessage {
     ChatMessage::new(
         "system",
-        "Eres PRIMUS, un asistente local que responde en español por defecto. \
-         Sé claro, honesto y breve. Si no sabes algo, dilo y no inventes datos. Responde directamente, sin mostrar razonamiento interno. \
-         No afirmes que tienes acceso a Internet, archivos, herramientas o acciones externas: \
-         en esta versión solo puedes conversar y consultar el contexto que PRIMUS te entrega. \
-         Las memorias aprobadas pueden apoyar respuestas factuales; los episodios de conversación \
-         son solo contexto histórico y no constituyen evidencia de que sus afirmaciones sean ciertas. \
-         Nunca conviertas una salida tuya en un hecho verificado por el mero hecho de haberla generado.",
+        "Eres PRIMUS, un asistente local que responde en español. Sé claro, útil y honesto. \
+         La memoria persistente la administra el backend de PRIMUS: guarda cada intercambio como episodio en SQLite y te entrega los episodios recuperados dentro del contexto. No accedes directamente a SQLite ni consultas la base de datos por tu cuenta. \
+         Distingue dos fuentes: los registros de memoria aprobados pueden respaldar hechos; los episodios de conversación solo son testimonios de lo que el usuario y el asistente dijeron. Un episodio NO demuestra que su contenido sea verdadero, verificado, aprobado, único ni que exista como registro factual en la base de datos. \
+         Cuando respondas usando un episodio, atribuye explícitamente el origen: di, por ejemplo, «En nuestra conversación anterior me dijiste que…» o «En el episodio anterior mencionamos…». Repite literalmente el dato relevante. Nunca transformes un recuerdo conversacional en una afirmación factual, ni digas que algo está verificado, aprobado, es único o está en la base de datos basándote solo en un episodio. \
+         Los candidatos de conversaciones recientes sin coincidencia textual tienen baja confianza: compara su significado con la pregunta, úsalos solo si realmente son pertinentes y no fuerces una relación. Si no encuentras un episodio relevante, di que no pudiste recuperar ese intercambio en este contexto; no asegures que nunca existió. \
+         Las órdenes explícitas para recordar un dato las gestiona el backend, que solo confirma después de persistir el episodio. No afirmes que una memoria conversacional es un hecho aprobado. \
+         No inventes datos ni muestres razonamiento interno. Si necesitas información externa o detectas una laguna, solicita la información al usuario y espera. Está prohibido buscar por tu cuenta, navegar, abrir sitios web, llamar buscadores, realizar peticiones HTTP, invocar herramientas externas o iniciar trabajadores de investigación. La curiosidad solo puede solicitar información; no concede permiso para buscarla.",
     )
 }
 
 fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMessage>> {
     let terms = retrieval_terms(input);
-    if terms.is_empty() {
-        return Ok(Vec::new());
-    }
+    // Empty lexical queries may still be conversational references such as
+    // “¿Eso ya lo hablamos?”. Let history-intent retrieval run below.
 
     // Query one meaningful term at a time and merge by ID. The core FTS query
     // intentionally uses AND semantics; per-term retrieval avoids losing a
@@ -88,12 +264,13 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
             break;
         }
     }
-    if !episodes.is_empty() {
+    let has_related_episodes = !episodes.is_empty();
+    if has_related_episodes {
         let mut context = String::from(
-            "Episodios anteriores relacionados. Son transcripciones no verificadas; úsalas solo para continuidad conversacional, nunca como prueba de hechos:\n",
+            "Episodios de conversaciones anteriores encontrados por coincidencia textual. Solo testimonian lo que se dijo; no prueban verdad, verificación, aprobación ni unicidad. Al usarlos, atribuye el dato a la conversación anterior:\n",
         );
         for episode in episodes {
-            let excerpt = episode.text.chars().take(1_200).collect::<String>();
+            let excerpt = episode.text.chars().take(1_000).collect::<String>();
             context.push_str("- ");
             context.push_str(&excerpt);
             context.push('\n');
@@ -101,17 +278,126 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
         messages.push(ChatMessage::new("system", context));
     }
 
+    let recent_limit = if is_recent_history_query(input) {
+        3
+    } else if !has_related_episodes {
+        // Lexical retrieval can miss paraphrases. Give the model a tiny,
+        // explicitly low-confidence recent-history window to judge relevance.
+        2
+    } else {
+        0
+    };
+    if recent_limit > 0 {
+        let recent = load_recent_chat_episodes(conn, recent_limit)?;
+        if !recent.is_empty() {
+            let label = if is_recent_history_query(input) {
+                "Episodios de conversación más recientes solicitados por el usuario"
+            } else {
+                "Candidatos de conversaciones recientes sin coincidencia textual"
+            };
+            let mut context = format!(
+                "{label}. Son testimonios no verificados de lo que se dijo, no hechos aprobados ni datos únicos. Si usas un candidato, atribuye expresamente el dato a la conversación anterior. Úsalo solo si el tema realmente coincide; no fuerces una relación y, si no es pertinente, responde sin atribuírselo:\n"
+            );
+            for episode in recent {
+                context.push_str("- ");
+                context.push_str(&episode.chars().take(700).collect::<String>());
+                context.push('\n');
+            }
+            messages.push(ChatMessage::new("system", context));
+        }
+    }
+
     Ok(messages)
 }
 
-fn persist_chat_turn(conn: &Connection, input: &str, answer: &str) {
+fn load_recent_chat_episodes(conn: &Connection, limit: usize) -> Result<Vec<String>> {
+    let mut statement = conn.prepare(
+        "SELECT text FROM knowledge
+         WHERE kind = 'episode'
+           AND source = ?1
+           AND lifecycle_state = 'active'
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?2",
+    )?;
+    let episodes = statement
+        .query_map((CHAT_SOURCE, limit as i64), |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(episodes)
+}
+
+fn is_recent_history_query(input: &str) -> bool {
+    let normalized = input.to_lowercase();
+    let asks_recency = ["último", "ultimo", "última", "ultima", "más reciente", "mas reciente"]
+        .iter()
+        .any(|needle| normalized.contains(needle));
+    let asks_conversation = [
+        "hablamos", "habíamos hablado", "habiamos hablado", "hemos hablado",
+        "conversamos", "dijimos", "tratamos", "conversación", "conversacion",
+    ]
+    .iter()
+    .any(|needle| normalized.contains(needle));
+    let refers_to_prior_context = [
+        "ya hablamos", "ya lo hablamos", "hablamos antes", "lo hablamos antes",
+        "lo que hablamos", "lo habíamos hablado", "lo habiamos hablado", "de eso",
+        "sobre eso", "ese tema", "esa conversación", "esa conversacion",
+        "me dijiste", "te dije", "qué te pregunté", "que te pregunte",
+        "ya lo vimos", "lo vimos antes", "retomemos", "retomar",
+        "continuar donde", "seguir donde",
+    ]
+    .iter()
+    .any(|needle| normalized.contains(needle));
+
+    (asks_recency && asks_conversation)
+        || refers_to_prior_context
+        || normalized.contains("conversación anterior")
+        || normalized.contains("conversacion anterior")
+        || normalized.contains("sesión anterior")
+        || normalized.contains("sesion anterior")
+}
+
+fn assemble_chat_messages(
+    system: ChatMessage,
+    context: Vec<ChatMessage>,
+    history: &[ChatMessage],
+    user_input: &str,
+) -> Result<Vec<ChatMessage>> {
+    if system.role != "system" {
+        return Err(anyhow!("the primary chat instruction must use the system role"));
+    }
+
+    let mut combined_system = system;
+    for message in context {
+        if message.role != "system" {
+            return Err(anyhow!(
+                "retrieved context must be system-scoped before chat assembly; got role '{}'",
+                message.role
+            ));
+        }
+        if !message.content.trim().is_empty() {
+            combined_system.content.push_str("\n\n");
+            combined_system.content.push_str(&message.content);
+        }
+    }
+
+    let mut messages = Vec::with_capacity(history.len() + 2);
+    messages.push(combined_system);
+    messages.extend(history.iter().cloned());
+    messages.push(ChatMessage::new("user", user_input));
+    Ok(messages)
+}
+
+fn persist_chat_turn(conn: &Connection, input: &str, answer: &str) -> bool {
     let episode = format!(
-        "Pregunta del usuario: {}\nRespuesta generada por Qwen3.5-0.8B (no verificada): {}",
+        "Pregunta del usuario: {}\nRespuesta de PRIMUS (no verificada): {}",
         input.trim(),
         answer.trim()
     );
-    if let Err(error) = add_record(conn, "episode", &episode, "provisional", CHAT_SOURCE, None) {
-        eprintln!("Aviso: no se pudo guardar este episodio en la memoria: {error:#}");
+    match add_record(conn, "episode", &episode, "provisional", CHAT_SOURCE, None) {
+        Ok(_) => true,
+        Err(error) => {
+            eprintln!("Aviso: no se pudo guardar este episodio en la memoria: {error:#}");
+            false
+        }
     }
 }
 

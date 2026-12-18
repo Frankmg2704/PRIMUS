@@ -1,11 +1,13 @@
 //! Bounded, model-independent curiosity candidate scheduling.
 mod persistence;
 mod persistence_types;
+mod research_request;
 mod scheduler;
 mod types;
 
 pub use persistence::*;
 pub use persistence_types::*;
+pub use research_request::*;
 pub use scheduler::CuriosityScheduler;
 pub use types::*;
 
@@ -13,5 +15,6 @@ pub use types::*;
 mod tests {
     use super::*;
     include!("curiosity/tests.rs");
+    include!("curiosity/research_request_tests.rs");
     include!("curiosity/persistence_tests.rs");
 }

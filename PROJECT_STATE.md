@@ -4,13 +4,61 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-18  
-**Current work branch:** `integration/next`  
+**Current work branch:** `integration/develop-desktop-memory`  
 **Validated memory-core baseline:** `stable/v0.1.0-memory-core`  
 **Memory implementation branch:** `prototype/desktop-core`  
-**Integration branch:** `integration/next` (staged consolidation)  
+**Integration branch:** `develop` (staged consolidation; only validated work is merged here)  
 **Main branch:** `main` (release-only; keep stable)
 
 > This file is the project's durable working memory. Read it at the start of every new work session. Update it before ending a meaningful task. Conversation history is not the source of truth.
+
+## 0. Current integration checkpoint — 2026-12-18
+
+**Working branch:** `integration/develop-desktop-memory`, created from `develop` so the current work is based on the latest integrated scheduler/reflection foundation. `main` remains untouched. This branch consolidates the desktop stop/restart control, Qwen UTF-8/template ordering fix, episodic retrieval improvements, request-only curiosity handoff, contributor skills, and CI triggers.
+
+### Conversational memory / retrieval
+
+- Every user/assistant exchange is persisted by the Rust backend as a provisional, unverified SQLite episode. Qwen does not write to SQLite directly; PRIMUS retrieves relevant episodes and supplies them in the model context.
+- Retrieval prioritizes exact alphanumeric identifiers and searches meaningful terms individually through FTS5, so an irrelevant query word does not hide an older matching topic.
+- Explicit referential questions such as “¿Eso ya lo hablamos?” receive up to the three most recent episodes.
+- If an ordinary question has no lexical episode match, the backend supplies at most two recent episodes as low-confidence candidates. Qwen is told to use them only when meaningfully relevant and not to force a connection.
+- If lexical retrieval does find an older related episode, unrelated recent candidates are not added.
+- Explicit user commands such as “recuerda”, “memoriza”, “guarda”, “registra” and “anota” are handled deterministically by the Rust backend. It extracts the supplied value, stores the complete turn as a provisional episode, and confirms the exact value only when SQLite reports a successful insert. Qwen is bypassed for this acknowledgement; recall and topic interpretation remain model-assisted.
+- Recall questions such as “¿Recuerdas...?” and explicit references to a previous conversation stay on the normal retrieval path rather than being misclassified as save requests.
+- The system prompt describes backend-managed persistence and asks Qwen to acknowledge earlier discussion, repeat user-supplied names/codes, and distinguish recall from factual verification.
+- Regression tests cover explicit remember-command capture, recall-question false-positive protection, successful SQLite persistence, same-session retrieval, previous-conversation recall, referential follow-up, older-topic lookup after unrelated turns, SQLite reopen, and no-shared-term paraphrase fallback.
+
+### Curiosity boundary
+
+- Added a bounded, in-memory ResearchRequest handoff with pending/supplied/declined/expired states and expiry validation.
+- It is a user handoff, not an executable job. No browser, HTTP, search, shell, or external-tool executor is introduced. User-supplied content remains untrusted pending evidence review.
+- SQLite persistence of research requests, append-only decisions, and a pending-request UI/CLI remain outstanding.
+
+### Desktop / installer
+
+- Added the **Detener modelo** control. It requests graceful CLI shutdown, waits a bounded interval, and falls back to process-tree termination only if necessary.
+- Threads, context, and model selection are re-enabled after stopping the model; desktop code is split across partial class files to comply with the 500-line source gate.
+- Windows GUI and Inno Setup installer include the PRIMUS core plus pinned CPU llama.cpp runtime. The installer test performs silent install, application launch/smoke, and uninstall.
+
+### Validation evidence — integration candidate
+
+- **Current code/CI head:** ba9492d51abbb58db32b53358c33e06379647e3d90c457bfe0e47c190c08f853 on integration/develop-desktop-memory.
+- **Rust CI run 50333585351 — success:** format, all Rust tests (including deterministic memory-command capture and retrieval tests), Clippy with warnings denied, release build, Windows CLI smoke/benchmark, LAB-001 simulator tests and smoke pilot.
+- **Rust PR validation run 50333594555 — success** on the same head.
+- **Windows installer job, run 50333594532 — success:** Rust gate, desktop GUI build/smoke, pinned llama.cpp CPU payload, Inno Setup compile, silent install/launch/uninstall, and installer upload.
+- **Real Qwen memory test:** in push run 50333585406, the real-inference step completed successfully. First session used the deterministic Rust capture path and confirmed the stored marker; a fresh second process reopened the same SQLite DB and Qwen answered the no-shared-terms paraphrase “¿Cómo bautizamos esa pieza?” with NARANJA-731. Logs report REAL QWEN FIRST SESSION: PASS, REAL QWEN CROSS-SESSION RECALL: PASS, sqlite_integrity=ok, and fts5_integrity=ok. The Qwen step and its log-artifact upload passed, although the overall workflow job was later marked cancelled during run cleanup; do not describe the entire run as green.
+- **Installer artifact:** primus-windows-desktop-installer, artifact ID 17242359042, 14,234,359 bytes; generated by the successful installer job in workflow run https://github.com/Frankmg2704/PRIMUS/actions/runs/50333594532.
+- **Qwen inference log artifact:** 17243822277; its step log confirms both session checks and SQLite/FTS5 integrity.
+- **Integration PR:** PR #8, targets develop. main remains untouched.
+- **Not yet verified on the user's actual PC:** changing context/threads after pressing Detener modelo, GUI behavior during an active generation, persistence in the packaged application across a full close/reopen, and CPU/RAM performance on the i3/16 GB system and the older i3/8 GB system.
+
+### Next actions
+
+1. Finish the checkpoint/documentation commit and confirm the integration PR still has no divergence from develop.
+2. Merge PR #8 into develop only after final PR review; do not merge to main.
+3. Close PR #5 and PR #7 as superseded by the clean integration PR after the merge.
+4. Prepare the single candidate installer test round. The user should test stop/restart with changed context, exact recall across app close/reopen, and ordinary topic recall.
+5. Continue SQLite persistence and UI/CLI for research requests. Semantic recall beyond lexical matches and the last two recent candidates remains a future, resource-bounded research item.
 
 ## 1. Mission
 

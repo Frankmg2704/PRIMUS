@@ -1,9 +1,9 @@
 name: PRIMUS Windows desktop installer
 on:
   push:
-    branches: ["feature/windows-desktop-installer"]
+    branches: [develop, "feature/**", "fix/**", "integration/**"]
   pull_request:
-    branches: [main]
+    branches: [main, develop, "feature/windows-desktop-installer"]
   workflow_dispatch:
     inputs:
       run_qwen_inference:
@@ -111,7 +111,7 @@ jobs:
           retention-days: 30
 
   qwen-inference:
-    if: (github.event_name == 'workflow_dispatch' && inputs.run_qwen_inference) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[qwen-inference]'))
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_qwen_inference) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[qwen-inference]')) || (github.event_name == 'push' && (github.ref_name == 'fix/qwen-chat-template-and-utf8' || github.ref_name == 'fix/desktop-stop-and-memory-recall' || startsWith(github.ref_name, 'integration/'))) || (github.event_name == 'pull_request' && github.base_ref == 'develop')
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -144,7 +144,7 @@ jobs:
       - name: Download and validate Qwen3.5 GGUF
         shell: pwsh
         run: .\scripts\download-qwen35-model.ps1 -Destination (Join-Path $env:RUNNER_TEMP "qwen-model")
-      - name: Run real inference and verify persistent episode
+      - name: Run real inference and verify cross-session recall
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -152,33 +152,60 @@ jobs:
           $model = Join-Path $env:RUNNER_TEMP "qwen-model/Qwen3.5-0.8B-Q4_K_M.gguf"
           $db = Join-Path $env:RUNNER_TEMP "primus-qwen-inference/primus.db"
           New-Item -ItemType Directory -Force -Path (Split-Path -Parent $db) | Out-Null
-          $prompt = "Explica en español, en una sola frase, qué es una memoria persistente. Incluye literalmente la etiqueta MEMORYPROBE2026 y la palabra memoria. No respondas únicamente con la etiqueta."
-          $chatInput = @($prompt, "/salir") -join "`n"
-          $chatOutput = @($chatInput | & $exe --db $db chat --model $model --llama-server $env:PRIMUS_LLAMA_SERVER --threads 2 --context 1024 --max-tokens 128 --timeout-secs 300 2>&1 | ForEach-Object { [string]$_ })
-          $chatExit = $LASTEXITCODE
-          $chatText = $chatOutput -join "`n"
-          $chatText | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP "primus-qwen-inference.txt") -Encoding UTF8
-          $logMatch = [regex]::Match($chatText, 'Registro técnico:\s*(.+)')
+          $prompt = "Memoriza exactamente este código: NARANJA-731. Es el identificador que elegimos para la rutina de archivado. Repítelo literalmente para confirmar."
+          $followup = "¿Cómo bautizamos esa pieza? Responde con el identificador exacto."
+          $arguments = @("--db", $db, "chat", "--model", $model, "--llama-server", $env:PRIMUS_LLAMA_SERVER, "--threads", "2", "--context", "2048", "--max-tokens", "128", "--timeout-secs", "300")
+
+          # Session 1: store a unique user-supplied marker, then exit completely.
+          $firstInput = @($prompt, "/salir") -join "`n"
+          $firstOutput = @($firstInput | & $exe @arguments 2>&1 | ForEach-Object { [string]$_ })
+          $firstExit = $LASTEXITCODE
+          $firstText = $firstOutput -join "`n"
+          if ($firstExit -ne 0) { throw "First Qwen session exited with code $firstExit. $firstText" }
+          $firstMatches = [regex]::Matches($firstText, '(?ms)PRIMUS>\s*(.+?)(?=\s*Tú>|$)')
+          if ($firstMatches.Count -lt 1) { throw "The first Qwen session returned no assistant answer. $firstText" }
+          $firstAnswer = $firstMatches[0].Groups[1].Value.Trim()
+          if ($firstAnswer.Length -lt 8 -or $firstAnswer -notmatch "NARANJA-731" -or $firstAnswer -notmatch "Guardaré este dato") {
+            throw "The backend did not deterministically confirm and persist the user-supplied marker. Answer: $firstAnswer"
+          }
+
+          # Session 2: a fresh CLI/model process, the same SQLite file, no chat history in RAM.
+          $secondInput = @($followup, "/salir") -join "`n"
+          $secondOutput = @($secondInput | & $exe @arguments 2>&1 | ForEach-Object { [string]$_ })
+          $secondExit = $LASTEXITCODE
+          $secondText = $secondOutput -join "`n"
+          if ($secondExit -ne 0) { throw "Second Qwen session exited with code $secondExit. $secondText" }
+          $secondMatches = [regex]::Matches($secondText, '(?ms)PRIMUS>\s*(.+?)(?=\s*Tú>|$)')
+          if ($secondMatches.Count -lt 1) { throw "The second Qwen session returned no assistant answer. $secondText" }
+          $secondAnswer = $secondMatches[0].Groups[1].Value.Trim()
+          if ($secondAnswer.Length -lt 8 -or $secondAnswer -notmatch "NARANJA-731") {
+            throw "Cross-session recall failed: the new process did not retrieve NARANJA-731. Answer: $secondAnswer"
+          }
+          if ($secondAnswer -notmatch "(?i)(conversaci[oó]n anterior|en nuestra conversaci[oó]n|episodio anterior|me dijiste|mencionaste|según lo que hablamos|segun lo que hablamos)") {
+            throw "Recall answer must attribute the marker to the prior conversation. Answer: $secondAnswer"
+          }
+          if ($secondAnswer -match "(?i)(dato verificado|dato aprobado|es único|es unico|es la única|es la unica|único que identifica|unico que identifica|base de datos actual|registrado como un dato)") {
+            throw "Recall answer incorrectly promoted a conversation episode to a verified or unique database fact. Answer: $secondAnswer"
+          }
+
+          $combinedText = "=== SESSION 1 ===`n$firstText`n=== SESSION 2 (new process) ===`n$secondText"
+          $combinedText | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP "primus-qwen-inference.txt") -Encoding UTF8
+          $logMatch = [regex]::Match($combinedText, 'Registro técnico:\s*(.+)')
           if ($logMatch.Success) {
             $serverLog = $logMatch.Groups[1].Value.Trim()
             if (Test-Path -LiteralPath $serverLog) {
               Copy-Item -LiteralPath $serverLog -Destination (Join-Path $env:RUNNER_TEMP "primus-llama-server.log") -Force
             }
           }
-          if ($chatExit -ne 0) { throw "Qwen chat exited with code $chatExit. $chatText" }
-          $answerMatch = [regex]::Match($chatText, '(?ms)PRIMUS>\s*(.+?)(?=\s*Tú>|$)')
-          if (!$answerMatch.Success) { throw "The model did not return assistant content. $chatText" }
-          $answer = $answerMatch.Groups[1].Value.Trim()
-          if ($answer.Length -lt 25 -or $answer -notmatch "MEMORYPROBE2026" -or $answer -notmatch "(?i)memoria") {
-            throw "The model did not produce a meaningful Spanish answer containing the persistence marker. Answer: $answer"
-          }
-          $searchOutput = @(& $exe --db $db search MEMORYPROBE2026 2>&1 | ForEach-Object { [string]$_ })
+
+          $searchOutput = @(& $exe --db $db search NARANJA-731 2>&1 | ForEach-Object { [string]$_ })
           if ($LASTEXITCODE -ne 0) { throw "Persistent episode search failed." }
           $searchText = $searchOutput -join "`n"
-          if ($searchText -notmatch "MEMORYPROBE2026") { throw "The chat episode was not found after the session ended. $searchText" }
+          if ($searchText -notmatch "NARANJA-731") { throw "The chat episode was not found after both sessions. $searchText" }
           $doctor = @(& $exe --db $db doctor 2>&1 | ForEach-Object { [string]$_ }) -join "`n"
           if ($LASTEXITCODE -ne 0 -or $doctor -notmatch "sqlite_integrity=ok") { throw "SQLite doctor failed. $doctor" }
-          Write-Host "REAL QWEN INFERENCE: PASS"
+          Write-Host "REAL QWEN FIRST SESSION: PASS"
+          Write-Host "REAL QWEN CROSS-SESSION RECALL: PASS"
           Write-Host "PERSISTENT CHAT EPISODE: PASS"
           Write-Host $doctor
       - name: Preserve inference log
