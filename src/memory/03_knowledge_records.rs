@@ -157,7 +157,7 @@ pub fn list_records_for_review(conn: &Connection, limit: usize) -> Result<Vec<Kn
          ORDER BY created_at DESC, id ASC
          LIMIT ?1",
     )?;
-    let rows = statement.query_map([limit.min(500) as i64], row_to_record)?;
+    let rows = statement.query_map([limit.min(501) as i64], row_to_record)?;
     rows.collect::<rusqlite::Result<Vec<_>>>()
         .context("listing active records for review")
 }
