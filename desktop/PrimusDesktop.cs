@@ -49,6 +49,7 @@ internal sealed partial class MainWindow : Form
     private readonly Button send = new Button();
     private readonly Button start = new Button();
     private readonly Button stop = new Button();
+    private readonly Button cancelResponse = new Button();
     private readonly Button refresh = new Button();
     private readonly Label status = new Label();
     private readonly ProgressBar activity = new ProgressBar();
@@ -172,6 +173,11 @@ internal sealed partial class MainWindow : Form
         stop.Enabled = false;
         stop.Click += async delegate { await StopChat(); };
         toolbar.Controls.Add(stop);
+        cancelResponse.Text = "Detener respuesta";
+        cancelResponse.AutoSize = true;
+        cancelResponse.Enabled = false;
+        cancelResponse.Click += delegate { CancelResponse(); };
+        toolbar.Controls.Add(cancelResponse);
         root.Controls.Add(toolbar, 0, 0);
         transcript.Dock = DockStyle.Fill;
         transcript.Multiline = true;
