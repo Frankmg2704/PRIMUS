@@ -282,3 +282,33 @@
         let text = "¡Hola, mundo! ¿Qué tal estás? Café, acción y memoria.";
         assert_eq!(count_response_words(text), 9);
     }
+
+    #[test]
+    fn in_flight_http_generation_can_be_cancelled_without_waiting_for_timeout() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let server = thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let mut request = [0u8; 1024];
+            let _ = socket.read(&mut request);
+            thread::sleep(Duration::from_millis(500));
+        });
+
+        let cancel = Arc::new(AtomicBool::new(false));
+        let cancel_writer = Arc::clone(&cancel);
+        let canceller = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(100));
+            cancel_writer.store(true, Ordering::SeqCst);
+        });
+        let result = http_request_with_cancel(
+            &address,
+            "POST",
+            "/v1/chat/completions",
+            b"{}",
+            Duration::from_secs(3),
+            Some(&cancel),
+        );
+        assert!(result.unwrap_err().to_string().contains("cancelled"));
+        canceller.join().unwrap();
+        server.join().unwrap();
+    }
