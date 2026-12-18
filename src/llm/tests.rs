@@ -598,6 +598,7 @@
             100,
             300,
             128,
+            Duration::from_secs(10),
             |_, _| {
                 calls += 1;
                 Ok(ChatCompletion {
@@ -621,6 +622,7 @@
             100,
             1200,
             128,
+            Duration::from_secs(10),
             |_, _| {
                 calls += 1;
                 Ok(ChatCompletion {
