@@ -1,5 +1,6 @@
 import unittest
 
+from applicability import ConservativeDecisionTree
 from baseline_comparison import evaluate_baseline, fit_baselines, run_comparison
 from graph_lab import (
     derive_candidate,
@@ -51,6 +52,47 @@ class BaselineComparisonTests(unittest.TestCase):
             "B3_exact_feature_lookup",
             "B4_conservative_decision_tree",
         ])
+
+
+    def test_conflicting_noisy_labels_force_abstention(self):
+        model = ConservativeDecisionTree.fit([
+            ({"risk_score": 4, "region": "standard"}, True),
+            ({"risk_score": 4, "region": "standard"}, False),
+            ({"risk_score": 9, "region": "standard"}, False),
+            ({"risk_score": 9, "region": "standard"}, False),
+        ])
+        self.assertIsNone(model.predict({"risk_score": 4, "region": "standard"}))
+
+    def test_incomplete_training_and_missing_query_features_are_not_guessed(self):
+        model = ConservativeDecisionTree.fit([
+            ({"risk_score": 1, "region": "standard"}, True),
+            ({"risk_score": 2, "region": "standard"}, True),
+            ({"risk_score": 8}, False),
+            ({"risk_score": 9, "region": "restricted"}, False),
+        ])
+        self.assertIsNone(model.predict({"region": "standard"}))
+
+    def test_out_of_distribution_categories_and_schema_versions_are_rejected(self):
+        examples = [
+            ({"environment": "sandbox", "severity": 1}, True),
+            ({"environment": "sandbox", "severity": 2}, True),
+            ({"environment": "production", "severity": 1}, False),
+            ({"environment": "production", "severity": 2}, False),
+        ]
+        model = ConservativeDecisionTree.fit(examples)
+        self.assertIsNone(model.predict({"environment": "unseen-region", "severity": 1}))
+        stale = make_incident_task(
+            "holdout", 1, 9901, schema_version=2,
+            severity=2, environment="sandbox",
+        )
+        training = [make_incident_task("train", i, 9900) for i in range(100)]
+        labels = [is_task_in_scope(task) for task in training]
+        candidate = derive_candidate([
+            task for task, label in zip(training, labels) if label
+        ][:8])
+        with self.assertRaisesRegex(ValueError, "schema version is stale"):
+            from graph_lab import bind_procedure
+            bind_procedure(candidate, stale)
 
 
 if __name__ == "__main__":
