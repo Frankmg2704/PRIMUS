@@ -1,0 +1,129 @@
+use anyhow::{anyhow, Result};
+use std::collections::HashSet;
+
+#[derive(Default)]
+struct JsonlResearchRequestAccumulator {
+    requests: Vec<JsonlResearchRequest>,
+    events: Vec<JsonlResearchRequestEvent>,
+    request_ids: HashSet<String>,
+    event_ids: HashSet<String>,
+}
+
+impl JsonlResearchRequestAccumulator {
+    fn push_request(&mut self, record: JsonlResearchRequest) -> Result<()> {
+        validate_jsonl_text(&record.id, "research_request.id", 128)?;
+        validate_jsonl_text(&record.candidate_id, "research_request.candidate_id", 128)?;
+        validate_jsonl_text(&record.question, "research_request.question", 2_000)?;
+        validate_jsonl_text(&record.rationale, "research_request.rationale", 2_000)?;
+        if record.requested_at_ms < 0
+            || record.expires_at_ms <= record.requested_at_ms
+            || record.updated_at_ms < record.requested_at_ms
+            || record.version <= 0
+        {
+            return Err(anyhow!("invalid research request timestamps or version"));
+        }
+        let lifetime = u64::try_from(record.expires_at_ms - record.requested_at_ms)?;
+        if lifetime > crate::curiosity::MAX_RESEARCH_REQUEST_LIFETIME_MS {
+            return Err(anyhow!("JSONL research request exceeds the 30-day lifetime limit"));
+        }
+        if !matches!(record.status.as_str(), "pending" | "supplied" | "declined" | "expired") {
+            return Err(anyhow!("invalid JSONL research request status"));
+        }
+        if !self.request_ids.insert(record.id.clone()) {
+            return Err(anyhow!("duplicate JSONL research request ID"));
+        }
+        self.requests.push(record);
+        Ok(())
+    }
+
+    fn push_event(&mut self, record: JsonlResearchRequestEvent) -> Result<()> {
+        validate_jsonl_text(&record.event_id, "research_request_event.event_id", 128)?;
+        validate_jsonl_text(&record.request_id, "research_request_event.request_id", 128)?;
+        validate_jsonl_text(&record.event_type, "research_request_event.event_type", 128)?;
+        validate_jsonl_text(&record.actor, "research_request_event.actor", 128)?;
+        if !matches!(
+            record.event_type.as_str(),
+            "request_created" | "request_supplied" | "request_declined" | "request_expired"
+        ) {
+            return Err(anyhow!("invalid JSONL research request event type"));
+        }
+        if !matches!(record.actor.as_str(), "host" | "user" | "system") {
+            return Err(anyhow!("invalid JSONL research request event actor"));
+        }
+        if record.occurred_at_ms < 0 || record.details_json.len() > 16_384 {
+            return Err(anyhow!("invalid JSONL research request event timestamp or size"));
+        }
+        serde_json::from_str::<serde_json::Value>(&record.details_json)?;
+        if !self.event_ids.insert(record.event_id.clone()) {
+            return Err(anyhow!("duplicate JSONL research request event ID"));
+        }
+        self.events.push(record);
+        Ok(())
+    }
+
+    fn validate_references(&self) -> Result<()> {
+        for event in &self.events {
+            if !self.request_ids.contains(&event.request_id) {
+                return Err(anyhow!("research request event references a missing request"));
+            }
+        }
+
+        for request in &self.requests {
+            let events = self
+                .events
+                .iter()
+                .filter(|event| event.request_id == request.id)
+                .collect::<Vec<_>>();
+            if events.is_empty()
+                || events[0].event_type != "request_created"
+                || events[0].actor != "host"
+                || events[0].occurred_at_ms != request.requested_at_ms
+            {
+                return Err(anyhow!("research request must begin with a matching creation event"));
+            }
+
+            match request.status.as_str() {
+                "pending" => {
+                    if events.len() != 1
+                        || request.version != 1
+                        || request.updated_at_ms != request.requested_at_ms
+                    {
+                        return Err(anyhow!("pending research request has terminal history"));
+                    }
+                }
+                "supplied" | "declined" | "expired" => {
+                    if events.len() != 2 || request.version != 2 {
+                        return Err(anyhow!("terminal research request must have one decision event"));
+                    }
+                    let transition = events[1];
+                    if transition.occurred_at_ms != request.updated_at_ms
+                        || transition.occurred_at_ms < events[0].occurred_at_ms
+                    {
+                        return Err(anyhow!("research request decision timestamp is inconsistent"));
+                    }
+                    let expected_event = match request.status.as_str() {
+                        "supplied" => "request_supplied",
+                        "declined" => "request_declined",
+                        "expired" => "request_expired",
+                        _ => unreachable!(),
+                    };
+                    if transition.event_type != expected_event {
+                        return Err(anyhow!("research request status does not match its decision event"));
+                    }
+                    if request.status != "expired"
+                        && transition.occurred_at_ms >= request.expires_at_ms
+                    {
+                        return Err(anyhow!("late research request decision was not marked expired"));
+                    }
+                    if request.status == "expired"
+                        && transition.occurred_at_ms < request.expires_at_ms
+                    {
+                        return Err(anyhow!("research request expired before its expiry timestamp"));
+                    }
+                }
+                _ => unreachable!(),
+            }
+        }
+        Ok(())
+    }
+}
