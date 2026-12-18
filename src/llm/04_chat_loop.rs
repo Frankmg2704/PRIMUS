@@ -48,21 +48,61 @@ pub fn run_chat(
     println!("Registro técnico: {}", log_path.display());
 
     let mut history = Vec::<ChatMessage>::new();
-    let stdin = io::stdin();
-    let mut input = String::new();
+    let cancel_requested = Arc::new(AtomicBool::new(false));
+    let exit_requested = Arc::new(AtomicBool::new(false));
+    let (input_sender, input_receiver) = mpsc::channel::<String>();
+    let reader_cancel = Arc::clone(&cancel_requested);
+    let reader_exit = Arc::clone(&exit_requested);
+    thread::spawn(move || {
+        let stdin = io::stdin();
+        let mut reader = stdin.lock();
+        let mut line = String::new();
+        loop {
+            line.clear();
+            let bytes = match reader.read_line(&mut line) {
+                Ok(bytes) => bytes,
+                Err(_) => break,
+            };
+            if bytes == 0 {
+                break;
+            }
+            let command = line.trim().to_owned();
+            match command.to_ascii_lowercase().as_str() {
+                "/cancel" | "/cancelar" => {
+                    reader_cancel.store(true, Ordering::SeqCst);
+                }
+                "/salir" | "/exit" | "/quit" => {
+                    reader_exit.store(true, Ordering::SeqCst);
+                    reader_cancel.store(true, Ordering::SeqCst);
+                    break;
+                }
+                _ => {
+                    if input_sender.send(command).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    });
 
     loop {
+        if exit_requested.load(Ordering::SeqCst) {
+            break;
+        }
         print!("\nTú> ");
         io::stdout().flush()?;
-        input.clear();
-        let bytes = stdin.lock().read_line(&mut input)?;
-        if bytes == 0 {
+        let input = match input_receiver.recv() {
+            Ok(input) => input,
+            Err(_) => break,
+        };
+        if exit_requested.load(Ordering::SeqCst) {
             break;
         }
         let prompt = input.trim();
         if prompt.is_empty() {
             continue;
         }
+        cancel_requested.store(false, Ordering::SeqCst);
         match prompt.to_ascii_lowercase().as_str() {
             "/salir" | "/exit" | "/quit" => break,
             "/ayuda" | "/help" => {
@@ -119,12 +159,14 @@ pub fn run_chat(
             max_response_words,
             max_tokens,
             Duration::from_secs(timeout_secs.saturating_mul(3).min(900)),
+            &cancel_requested,
             |request_messages, token_limit| {
                 let mut completion = call_chat(
                     &address,
                     request_messages,
                     token_limit,
                     Duration::from_secs(timeout_secs),
+                    &cancel_requested,
                 )?;
                 if first_completion {
                     completion.content = attribute_recalled_episode(
@@ -147,6 +189,10 @@ pub fn run_chat(
 
         match delivery_result {
             Ok(result) => {
+                if result.cancelled {
+                    emit_desktop_event("GENERATION_CANCELLED");
+                    println!("\\n[PRIMUS] Respuesta detenida por el usuario.");
+                }
                 if result.limit_reached {
                     emit_desktop_event("GENERATION_LIMIT_REACHED");
                     println!("\n[PRIMUS] Se alcanzó el límite de longitud configurado.");
@@ -170,6 +216,10 @@ pub fn run_chat(
             }
         }
         emit_desktop_event("GENERATION_FINISHED");
+        cancel_requested.store(false, Ordering::SeqCst);
+        if exit_requested.load(Ordering::SeqCst) {
+            break;
+        }
     }
 
     println!("\nCerrando el motor local de PRIMUS...");
