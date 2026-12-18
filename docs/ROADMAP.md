@@ -82,8 +82,9 @@
 - [x] Complete three-seed persistent integration and inspect per-seed reports (run 50275322002; see [CI artifact](https://github.com/Frankmg2704/PRIMUS/actions/runs/50275322002)).
 - [x] Add the first simulator-level slice of a second structurally distinct task family (`incident_flow`), with distinct dependency structure, typed parameters, and observable forensic branch; persistent integration and broader variants remain open.
 - [x] Complete persistent integration for both task families across seeds `4201`, `20261217`, and `8675309` (six independent runs; [CI run 50279834005](https://github.com/Frankmg2704/PRIMUS/actions/runs/50279834005)).
-- [ ] Complete the predeclared C0–C4 classifier-control comparison across six blind holdouts; preserve the original v0.3 B0–B4 definitions unchanged.
-- [ ] Finish CI validation of noisy, incomplete, contradictory, and out-of-distribution tests; extend adversarial checks into the persistent lifecycle.
+- [x] Complete the predeclared C0–C4 classifier-control comparison across six blind holdouts (1,200 tasks total; [run 50281299148](https://github.com/Frankmg2704/PRIMUS/actions/runs/50281299148)); original v0.3 B0–B4 definitions remain unchanged.
+- [x] Pass simulator-level noisy, incomplete, contradictory, missing-field, stale-schema, and out-of-distribution tests in the same CI run.
+- [ ] Extend adversarial poisoning and recovery checks into the persistent evidence lifecycle.
 
 ## Phase 4 — Curiosity and reflection
 **Status:** Not implemented; the v0.4 procedure lifecycle now supplies a base for later bounded learning.
