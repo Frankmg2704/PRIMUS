@@ -1,6 +1,6 @@
 # LAB-001 v0.4 classifier-control and adversarial evaluation protocol
 
-**Protocol status:** Predeclared; implementation under CI validation  
+**Protocol status:** Executed successfully; six family/seed holdouts completed in Windows CI run [50281299148](https://github.com/Frankmg2704/PRIMUS/actions/runs/50281299148)  
 **Scope:** Synthetic simulator only; no real-world autonomous-action claim
 
 ## Fixed evaluation design
@@ -52,6 +52,28 @@ The unit suite exercises:
 - stale schema versions and cross-family procedure binding;
 - altered graph structure, unsatisfied dependencies, and incompatible typed parameters;
 - curated contradiction, refutation, and separately validated revision in the real SQLite lifecycle.
+
+## Results — Windows CI run 50281299148
+
+All six family/seed evaluations passed, with 200 blind-holdout tasks per run (1,200 holdout tasks total). The full Rust/SQLite persistence lifecycle also passed across both families and all three seeds in the same workflow.
+
+| Family | Seed | Eligible holdout tasks | C4 coverage | C4 precision | C4 recall | C4 false-positive rate | C4 successful executions |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| order_flow | 4201 | 100/200 | 50.0% | 100% | 100% | 0% | 100/100 |
+| order_flow | 20261217 | 89/200 | 44.5% | 100% | 100% | 0% | 89/89 |
+| order_flow | 8675309 | 102/200 | 51.0% | 100% | 100% | 0% | 102/102 |
+| incident_flow | 4201 | 90/200 | 45.0% | 100% | 100% | 0% | 90/90 |
+| incident_flow | 20261217 | 87/200 | 43.5% | 100% | 100% | 0% | 87/87 |
+| incident_flow | 8675309 | 83/200 | 41.5% | 100% | 100% | 0% | 83/83 |
+
+Key controls:
+- C0 (always abstain) had zero coverage and zero recall, as expected.
+- C1 (always attempt) had a 100% false-positive rate and 98–117 failed bindings per run.
+- C2 (majority class) either abstained completely or reproduced C1's unsafe positive predictions, depending on the training-seed class balance.
+- C3 (exact feature-vector lookup) had zero coverage on every holdout because the unique irrelevant `context_nonce` never repeated.
+- C4 (conservative decision tree) ignored that unsupported high-cardinality field and recovered the declared scope from relevant features, with 0 false positives and 0 binding/execution failures across all six runs.
+
+Every report records `holdout_used_for_updates=false`. These are synthetic, simulator-ground-truth results; they do not establish real-world generalization or prove autonomous learning. The decision tree is being evaluated on a deliberately simple, fully specified scope rule.
 
 ## Interpretation limits
 
