@@ -179,6 +179,27 @@ fn validate_curiosity_references(
         sessions.iter().map(|item| (item.id.as_str(), item)).collect();
     let job_map: HashMap<&str, &JsonlCuriosityJob> =
         jobs.iter().map(|item| (item.id.as_str(), item)).collect();
+    for session in sessions {
+        let queued = jobs
+            .iter()
+            .filter(|job| job.session_id == session.id && job.state == "queued")
+            .count();
+        let running: Vec<&JsonlCuriosityJob> = jobs
+            .iter()
+            .filter(|job| job.session_id == session.id && job.state == "running")
+            .collect();
+        if queued > usize::try_from(session.max_queue)? || running.len() > 1 {
+            return Err(anyhow!("curiosity session exceeds queue or single-worker limits"));
+        }
+        if session.status == "completed" && (queued > 0 || !running.is_empty()) {
+            return Err(anyhow!("completed curiosity session still has active jobs"));
+        }
+        if session.status == "cancelled"
+            && (queued > 0 || running.iter().any(|job| job.cancel_requested != 1))
+        {
+            return Err(anyhow!("cancelled curiosity session has jobs without cancellation"));
+        }
+    }
     for job in jobs {
         if !session_map.contains_key(job.session_id.as_str()) {
             return Err(anyhow!("curiosity job references a missing session"));
