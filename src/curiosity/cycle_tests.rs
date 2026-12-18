@@ -71,6 +71,9 @@ fn one_cycle_generates_enqueues_and_executes_at_most_one_local_job() {
     let evidence_before: i64 = conn
         .query_row("SELECT COUNT(*) FROM evidence", [], |row| row.get(0))
         .unwrap();
+    let audit_before: i64 = conn
+        .query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))
+        .unwrap();
 
     let policy = CuriosityCyclePolicy::default();
     let first_cycle =
@@ -116,8 +119,12 @@ fn one_cycle_generates_enqueues_and_executes_at_most_one_local_job() {
     let evidence_after: i64 = conn
         .query_row("SELECT COUNT(*) FROM evidence", [], |row| row.get(0))
         .unwrap();
+    let audit_after: i64 = conn
+        .query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))
+        .unwrap();
     assert_eq!(knowledge_before, knowledge_after);
     assert_eq!(evidence_before, evidence_after);
+    assert_eq!(audit_before, audit_after);
 
     for job in list_curiosity_jobs(&conn, "cycle-session").unwrap() {
         let persisted = get_curiosity_job(&conn, &job.id).unwrap().unwrap();
@@ -178,4 +185,16 @@ fn cycle_requires_an_active_session_and_a_model_free_worker_estimate() {
     let mut invalid = CuriosityCyclePolicy::default();
     invalid.questions.estimated_cost.model_calls = 1;
     assert!(invalid.validate().is_err());
+
+    let mut under_budgeted = CuriosityCyclePolicy::default();
+    under_budgeted.questions.estimated_cost.compute_units = 1;
+    assert!(under_budgeted.validate().is_err());
+
+    let mut short_history = CuriosityCyclePolicy::default();
+    short_history.max_recent_jobs = 10;
+    assert!(short_history.validate().is_err());
+
+    let mut short_lease = CuriosityCyclePolicy::default();
+    short_lease.worker.lease_duration_ms = 1_000;
+    assert!(short_lease.validate().is_err());
 }
