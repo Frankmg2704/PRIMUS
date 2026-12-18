@@ -477,28 +477,4 @@ fn persist_chat_turn(conn: &Connection, input: &str, answer: &str) -> bool {
     }
 }
 
-fn call_chat(
-    address: &str,
-    messages: &[ChatMessage],
-    max_tokens: usize,
-    timeout: Duration,
-) -> Result<String> {
-    let request = ChatRequest {
-        model: "qwen3.5-0.8b",
-        messages,
-        temperature: 0.2,
-        max_tokens,
-        stream: false,
-    };
-    let body = serde_json::to_vec(&request)?;
-    let (status, response) = http_request(address, "POST", "/v1/chat/completions", &body, timeout)?;
-    if !(200..300).contains(&status) {
-        let message = String::from_utf8_lossy(&response);
-        return Err(anyhow!(
-            "llama.cpp returned HTTP {status}: {}",
-            message.chars().take(2_000).collect::<String>()
-        ));
-    }
-    extract_assistant_content(&response)
-}
 

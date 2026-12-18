@@ -128,6 +128,10 @@ enum Command {
         max_tokens: usize,
         #[arg(long, default_value_t = 180)]
         timeout_secs: u64,
+        #[arg(long, default_value_t = 400)]
+        delivery_words: usize,
+        #[arg(long, default_value_t = 1_200)]
+        max_response_words: usize,
     },
     /// Manage user-mediated curiosity requests; supplied text remains untrusted.
     ResearchRequests {
@@ -259,6 +263,8 @@ fn main() -> Result<()> {
             context,
             max_tokens,
             timeout_secs,
+            delivery_words,
+            max_response_words,
         } => {
             let conn = open_database(&db_path)
                 .with_context(|| format!("database: {}", db_path.display()))?;
@@ -266,10 +272,14 @@ fn main() -> Result<()> {
                 &conn,
                 &model,
                 llama_server.as_deref(),
-                threads,
-                context,
-                max_tokens,
-                timeout_secs,
+                llm::ChatOptions {
+                    threads,
+                    context,
+                    max_tokens,
+                    timeout_secs,
+                    delivery_words,
+                    max_response_words,
+                },
             )?;
             return Ok(());
         }

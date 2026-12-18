@@ -144,6 +144,7 @@ jobs:
       - name: Download and validate Qwen3.5 GGUF
         shell: pwsh
         run: .\scripts\download-qwen35-model.ps1 -Destination (Join-Path $env:RUNNER_TEMP "qwen-model")
+# [qwen-inference] Keep the real-model integration test enabled for this validation commit.
       - name: Run real inference and verify cross-session recall
         shell: pwsh
         run: |
@@ -156,8 +157,9 @@ jobs:
           $followup = "¿Cómo bautizamos esa pieza? Responde con el identificador exacto."
           $arguments = @("--db", $db, "chat", "--model", $model, "--llama-server", $env:PRIMUS_LLAMA_SERVER, "--threads", "2", "--context", "2048", "--max-tokens", "128", "--timeout-secs", "300")
 
-          # Session 1: store a unique user-supplied marker, then exit completely.
-          $firstInput = @($prompt, "/salir") -join "`n"
+          # Session 1: send one request and close stdin. EOF ends the input reader,
+          # but does not set exit_requested, so the main loop finishes the response first.
+          $firstInput = $prompt
           $firstOutput = @($firstInput | & $exe @arguments 2>&1 | ForEach-Object { [string]$_ })
           $firstExit = $LASTEXITCODE
           $firstText = $firstOutput -join "`n"
@@ -169,8 +171,9 @@ jobs:
             throw "The backend did not deterministically confirm and persist the user-supplied marker. Answer: $firstAnswer"
           }
 
-          # Session 2: a fresh CLI/model process, the same SQLite file, no chat history in RAM.
-          $secondInput = @($followup, "/salir") -join "`n"
+          # Session 2: fresh CLI/model process, same SQLite file, no chat history in RAM.
+          # As above, EOF lets the in-flight generation complete before the loop exits.
+          $secondInput = $followup
           $secondOutput = @($secondInput | & $exe @arguments 2>&1 | ForEach-Object { [string]$_ })
           $secondExit = $LASTEXITCODE
           $secondText = $secondOutput -join "`n"

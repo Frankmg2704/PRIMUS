@@ -42,11 +42,14 @@ internal sealed partial class MainWindow : Form
     private readonly ComboBox models = new ComboBox();
     private readonly NumericUpDown threads = new NumericUpDown();
     private readonly NumericUpDown context = new NumericUpDown();
+    private readonly NumericUpDown deliveryWords = new NumericUpDown();
+    private readonly NumericUpDown maxResponseWords = new NumericUpDown();
     private readonly TextBox transcript = new TextBox();
     private readonly TextBox message = new TextBox();
     private readonly Button send = new Button();
     private readonly Button start = new Button();
     private readonly Button stop = new Button();
+    private readonly Button cancelResponse = new Button();
     private readonly Button refresh = new Button();
     private readonly Label status = new Label();
     private readonly ProgressBar activity = new ProgressBar();
@@ -137,6 +140,30 @@ internal sealed partial class MainWindow : Form
         context.Increment = 512;
         context.Width = 72;
         toolbar.Controls.Add(context);
+        toolbar.Controls.Add(new Label
+        {
+            Text = "Entrega (~palabras):",
+            AutoSize = true,
+            Margin = new Padding(8, 9, 2, 2)
+        });
+        deliveryWords.Minimum = 50;
+        deliveryWords.Maximum = 1000;
+        deliveryWords.Increment = 50;
+        deliveryWords.Value = 400;
+        deliveryWords.Width = 60;
+        toolbar.Controls.Add(deliveryWords);
+        toolbar.Controls.Add(new Label
+        {
+            Text = "Máximo total:",
+            AutoSize = true,
+            Margin = new Padding(8, 9, 2, 2)
+        });
+        maxResponseWords.Minimum = 100;
+        maxResponseWords.Maximum = 3000;
+        maxResponseWords.Increment = 100;
+        maxResponseWords.Value = 1200;
+        maxResponseWords.Width = 65;
+        toolbar.Controls.Add(maxResponseWords);
         start.Text = "Iniciar modelo";
         start.AutoSize = true;
         start.Click += async delegate { await StartChat(); };
@@ -146,6 +173,11 @@ internal sealed partial class MainWindow : Form
         stop.Enabled = false;
         stop.Click += async delegate { await StopChat(); };
         toolbar.Controls.Add(stop);
+        cancelResponse.Text = "Detener respuesta";
+        cancelResponse.AutoSize = true;
+        cancelResponse.Enabled = false;
+        cancelResponse.Click += delegate { CancelResponse(); };
+        toolbar.Controls.Add(cancelResponse);
         root.Controls.Add(toolbar, 0, 0);
         transcript.Dock = DockStyle.Fill;
         transcript.Multiline = true;
@@ -211,6 +243,8 @@ internal sealed partial class MainWindow : Form
     {
         threads.Value = 2;
         context.Value = 2048;
+        deliveryWords.Value = 400;
+        maxResponseWords.Value = 1200;
         string file = Path.Combine(dataDir, "desktop.conf");
         if (!File.Exists(file))
             return;
@@ -224,14 +258,22 @@ internal sealed partial class MainWindow : Form
                 threads.Value = Math.Max(1, Math.Min(4, value));
             if (parts[0] == "context")
                 context.Value = Math.Max(512, Math.Min(8192, value));
+            if (parts[0] == "delivery_words")
+                deliveryWords.Value = Math.Max(50, Math.Min(1000, value));
+            if (parts[0] == "max_response_words")
+                maxResponseWords.Value = Math.Max(100, Math.Min(3000, value));
         }
+        if (maxResponseWords.Value < deliveryWords.Value)
+            maxResponseWords.Value = deliveryWords.Value;
     }
     private void SaveSettings()
     {
         File.WriteAllLines(Path.Combine(dataDir, "desktop.conf"), new[]
         {
             "threads=" + threads.Value,
-            "context=" + context.Value
+            "context=" + context.Value,
+            "delivery_words=" + deliveryWords.Value,
+            "max_response_words=" + maxResponseWords.Value
         });
     }
     private static string QuoteArgument(string value)
@@ -289,6 +331,13 @@ internal sealed partial class MainWindow : Form
                 "PRIMUS");
             return;
         }
+        if (maxResponseWords.Value < deliveryWords.Value)
+        {
+            MessageBox.Show(
+                "El máximo total de palabras debe ser igual o superior al tamaño de cada entrega.",
+                "PRIMUS");
+            return;
+        }
         string appDir = AppDomain.CurrentDomain.BaseDirectory;
         string core = Path.Combine(appDir, "primus-core.exe");
         string server = Path.Combine(appDir, "llama-server.exe");
@@ -314,7 +363,9 @@ internal sealed partial class MainWindow : Form
             " --llama-server " + QuoteArgument(server) +
             " --threads " + threads.Value +
             " --context " + context.Value +
-            " --max-tokens 384";
+            " --max-tokens 384" +
+            " --delivery-words " + deliveryWords.Value +
+            " --max-response-words " + maxResponseWords.Value;
         info.EnvironmentVariables["PRIMUS_DESKTOP_EVENTS"] = "1";
         chat = new Process { StartInfo = info, EnableRaisingEvents = true };
         try
