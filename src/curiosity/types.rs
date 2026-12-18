@@ -20,6 +20,20 @@ pub enum CandidateOrigin {
     UserRequested,
 }
 
+impl CandidateOrigin {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::BlockingUnknown => "blocking_unknown",
+            Self::Contradiction => "contradiction",
+            Self::StaleClaim => "stale_claim",
+            Self::RecurringFailure => "recurring_failure",
+            Self::ProcedureUncertainty => "procedure_uncertainty",
+            Self::DiscriminatingExperiment => "discriminating_experiment",
+            Self::UserRequested => "user_requested",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CuriosityCost {
     pub compute_units: u64,
