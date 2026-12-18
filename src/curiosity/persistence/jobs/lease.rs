@@ -1,4 +1,6 @@
-use super::super::super::persistence_types::{PersistedCuriosityJob, PersistedSessionState};
+use super::super::super::persistence_types::{
+    PersistedCuriosityJob, PersistedCuriositySession, PersistedSessionState,
+};
 use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection};
@@ -19,8 +21,7 @@ pub fn lease_next_curiosity_job(
     let Some(session) = load_session(&tx, session_id)? else {
         return Err(anyhow!("curiosity session does not exist"));
     };
-    if session.state != PersistedSessionState::Active || session.dispatched_jobs >= session.max_jobs
-    {
+    if session.state != PersistedSessionState::Active {
         tx.commit()?;
         return Ok(None);
     }
@@ -60,6 +61,21 @@ pub fn lease_next_curiosity_job(
         )?;
     }
 
+    let running_count: i64 = tx.query_row(
+        "SELECT COUNT(*) FROM curiosity_jobs WHERE session_id = ?1 AND state = 'running'",
+        [session_id],
+        |row| row.get(0),
+    )?;
+    if running_count > 0 {
+        tx.commit()?;
+        return Ok(None);
+    }
+    if session.dispatched_jobs >= session.max_jobs {
+        reject_queued_jobs(&tx, &session, now_ms, "session_job_limit")?;
+        tx.commit()?;
+        return Ok(None);
+    }
+
     let queued_ids: Vec<String> = {
         let mut statement = tx.prepare(
             "SELECT id FROM curiosity_jobs
@@ -81,6 +97,7 @@ pub fn lease_next_curiosity_job(
         }
     }
     let Some(job) = selected else {
+        reject_queued_jobs(&tx, &session, now_ms, "budget_exhausted")?;
         tx.commit()?;
         return Ok(None);
     };
@@ -134,4 +151,46 @@ pub fn lease_next_curiosity_job(
     )?;
     tx.commit()?;
     load_job(conn, &job.id).map(|job| job)
+}
+
+
+fn reject_queued_jobs(
+    conn: &Connection,
+    session: &PersistedCuriositySession,
+    now_ms: u64,
+    reason: &str,
+) -> Result<()> {
+    let queued: Vec<(String, String)> = {
+        let mut statement = conn.prepare(
+            "SELECT id, dedupe_key FROM curiosity_jobs
+             WHERE session_id = ?1 AND state = 'queued'",
+        )?;
+        statement
+            .query_map([&session.id], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    for (job_id, dedupe_key) in queued {
+        conn.execute(
+            "UPDATE curiosity_jobs SET state = 'rejected', error_code = ?1, updated_at_ms = ?2
+             WHERE id = ?3 AND state = 'queued'",
+            params![reason, i64::try_from(now_ms)?, job_id],
+        )?;
+        apply_cooldown(
+            conn,
+            &session.id,
+            &dedupe_key,
+            now_ms.saturating_add(session.policy.cooldown_ms),
+            reason,
+            &job_id,
+        )?;
+        insert_job_event(
+            conn,
+            &job_id,
+            "job_rejected",
+            "scheduler",
+            now_ms,
+            json!({ "reason": reason }),
+        )?;
+    }
+    Ok(())
 }
