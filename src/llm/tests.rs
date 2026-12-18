@@ -1,5 +1,3 @@
-mod tests {
-    use super::*;
 
     #[test]
     fn parses_http_content_length_response() {
@@ -31,4 +29,3 @@ mod tests {
         );
     }
 }
-
