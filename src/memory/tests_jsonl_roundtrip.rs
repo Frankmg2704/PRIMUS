@@ -1,3 +1,4 @@
+    #[test]
     fn jsonl_line_reader_enforces_limit_before_extending_buffer() {
         let oversized = vec![b'x'; MAX_JSONL_LINE_BYTES + 1];
         let mut reader = std::io::Cursor::new(oversized);
@@ -317,4 +318,3 @@
         assert_eq!(audit_count as u64, before_counts.audit_events);
     }
 
-    #[test]
