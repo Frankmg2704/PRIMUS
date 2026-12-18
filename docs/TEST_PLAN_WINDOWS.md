@@ -143,3 +143,5 @@ Resultado: ______
 - [ ] Registrar RAM máxima, tiempo de carga y tiempo de respuesta.
 
 **Importante:** CI verifica compilación, instalador y smoke tests. No sustituye la ejecución real del modelo en el equipo de referencia.
+
+CI can run the full GGUF inference job on demand: the workflow_dispatch input `run_qwen_inference` enables it, or a push commit message containing `[qwen-inference]` triggers the same test once.
