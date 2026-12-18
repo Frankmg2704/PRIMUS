@@ -65,37 +65,38 @@ pub(super) fn load_session(
     conn: &Connection,
     session_id: &str,
 ) -> Result<Option<PersistedCuriositySession>> {
-    let raw = conn.query_row(
-        "SELECT id, status, created_at_ms, updated_at_ms,
+    let raw = conn
+        .query_row(
+            "SELECT id, status, created_at_ms, updated_at_ms,
                 max_compute_units, max_wall_time_ms, max_model_calls, max_evidence_items,
                 used_compute_units, used_wall_time_ms, used_model_calls, used_evidence_items,
                 max_queue, max_jobs, dispatched_jobs, max_depth, version, policy_json
-         FROM curiosity_sessions WHERE id = ?1",
-        [session_id],
-        |row| {
-            Ok(RawSession {
-                id: row.get(0)?,
-                state: row.get(1)?,
-                created_at_ms: row.get(2)?,
-                updated_at_ms: row.get(3)?,
-                max_compute_units: row.get(4)?,
-                max_wall_time_ms: row.get(5)?,
-                max_model_calls: row.get(6)?,
-                max_evidence_items: row.get(7)?,
-                used_compute_units: row.get(8)?,
-                used_wall_time_ms: row.get(9)?,
-                used_model_calls: row.get(10)?,
-                used_evidence_items: row.get(11)?,
-                max_queue: row.get(12)?,
-                max_jobs: row.get(13)?,
-                dispatched_jobs: row.get(14)?,
-                max_depth: row.get(15)?,
-                version: row.get(16)?,
-                policy_json: row.get(17)?,
-            })
-        },
-    )
-    .optional()?;
+             FROM curiosity_sessions WHERE id = ?1",
+            [session_id],
+            |row| {
+                Ok(RawSession {
+                    id: row.get(0)?,
+                    state: row.get(1)?,
+                    created_at_ms: row.get(2)?,
+                    updated_at_ms: row.get(3)?,
+                    max_compute_units: row.get(4)?,
+                    max_wall_time_ms: row.get(5)?,
+                    max_model_calls: row.get(6)?,
+                    max_evidence_items: row.get(7)?,
+                    used_compute_units: row.get(8)?,
+                    used_wall_time_ms: row.get(9)?,
+                    used_model_calls: row.get(10)?,
+                    used_evidence_items: row.get(11)?,
+                    max_queue: row.get(12)?,
+                    max_jobs: row.get(13)?,
+                    dispatched_jobs: row.get(14)?,
+                    max_depth: row.get(15)?,
+                    version: row.get(16)?,
+                    policy_json: row.get(17)?,
+                })
+            },
+        )
+        .optional()?;
     raw.map(raw_to_session).transpose()
 }
 
@@ -129,11 +130,9 @@ fn raw_to_session(raw: RawSession) -> Result<PersistedCuriositySession> {
     })
 }
 
-pub(super) fn load_job(
-    conn: &Connection,
-    job_id: &str,
-) -> Result<Option<PersistedCuriosityJob>> {
-    let raw = conn.query_row(
+pub(super) fn load_job(conn: &Connection, job_id: &str) -> Result<Option<PersistedCuriosityJob>> {
+    let raw = conn
+        .query_row(
         "SELECT id, session_id, parent_job_id, idempotency_key, candidate_json, score, state,
                 estimated_compute_units, estimated_wall_time_ms, estimated_model_calls,
                 estimated_evidence_items, actual_compute_units, actual_wall_time_ms,
@@ -210,7 +209,10 @@ fn raw_to_job(raw: RawJob) -> Result<PersistedCuriosityJob> {
         updated_at_ms: as_u64(raw.updated_at_ms, "updated_at_ms")?,
         deadline_ms: as_u64(raw.deadline_ms, "deadline_ms")?,
         lease_token: raw.lease_token,
-        lease_expires_at_ms: raw.lease_expires_at_ms.map(|value| as_u64(value, "lease_expires_at_ms")).transpose()?,
+        lease_expires_at_ms: raw
+            .lease_expires_at_ms
+            .map(|value| as_u64(value, "lease_expires_at_ms"))
+            .transpose()?,
         cancel_requested: raw.cancel_requested != 0,
         result_json: raw.result_json,
         error_code: raw.error_code,
@@ -288,4 +290,3 @@ pub(super) fn apply_cooldown(
     )?;
     Ok(())
 }
-
