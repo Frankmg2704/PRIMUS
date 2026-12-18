@@ -1,5 +1,3 @@
-mod tests {
-    use super::*;
 
     fn db() -> (tempfile::TempDir, Connection) {
         let dir = tempfile::tempdir().unwrap();
@@ -382,4 +380,3 @@ mod tests {
         );
     }
 
-    #[test]
