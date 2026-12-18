@@ -147,45 +147,65 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
             break;
         }
     }
-    if !episodes.is_empty() {
+    let has_related_episodes = !episodes.is_empty();
+    if has_related_episodes {
         let mut context = String::from(
-            "Episodios anteriores relacionados. Son transcripciones no verificadas; úsalas solo para continuidad conversacional, nunca como prueba de hechos:\n",
+            "Episodios anteriores relacionados por coincidencia textual. Son transcripciones no verificadas; úsalas solo para continuidad conversacional, nunca como prueba de hechos:\\n",
         );
         for episode in episodes {
-            let excerpt = episode.text.chars().take(1_200).collect::<String>();
+            let excerpt = episode.text.chars().take(1_000).collect::<String>();
             context.push_str("- ");
             context.push_str(&excerpt);
-            context.push('\n');
+            context.push('\\n');
         }
         messages.push(ChatMessage::new("system", context));
     }
 
-    if is_recent_history_query(input) {
-        let mut statement = conn.prepare(
-            "SELECT text FROM knowledge
-             WHERE kind = 'episode'
-               AND source = ?1
-               AND lifecycle_state = 'active'
-             ORDER BY created_at DESC, id DESC
-             LIMIT 3",
-        )?;
-        let recent = statement
-            .query_map([CHAT_SOURCE], |row| row.get::<_, String>(0))?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+    let recent_limit = if is_recent_history_query(input) {
+        3
+    } else if !has_related_episodes {
+        // Lexical retrieval can miss paraphrases. Give the model a tiny,
+        // explicitly low-confidence recent-history window to judge relevance.
+        2
+    } else {
+        0
+    };
+    if recent_limit > 0 {
+        let recent = load_recent_chat_episodes(conn, recent_limit)?;
         if !recent.is_empty() {
-            let mut context = String::from(
-                "Episodios de conversación más recientes guardados (ordenados del más nuevo al más antiguo; son contexto histórico no verificado):\n",
+            let label = if is_recent_history_query(input) {
+                "Episodios de conversación más recientes solicitados por el usuario"
+            } else {
+                "Candidatos de conversaciones recientes sin coincidencia textual"
+            };
+            let mut context = format!(
+                "{label}. Son transcripciones no verificadas. En los candidatos sin coincidencia textual, úsalos solo si el tema realmente coincide con la pregunta; no fuerces una relación y, si no son pertinentes, responde sin atribuirles el tema:\\n"
             );
             for episode in recent {
                 context.push_str("- ");
-                context.push_str(&episode.chars().take(1_200).collect::<String>());
-                context.push('\n');
+                context.push_str(&episode.chars().take(700).collect::<String>());
+                context.push('\\n');
             }
             messages.push(ChatMessage::new("system", context));
         }
     }
 
     Ok(messages)
+}
+
+fn load_recent_chat_episodes(conn: &Connection, limit: usize) -> Result<Vec<String>> {
+    let mut statement = conn.prepare(
+        "SELECT text FROM knowledge
+         WHERE kind = 'episode'
+           AND source = ?1
+           AND lifecycle_state = 'active'
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?2",
+    )?;
+    let episodes = statement
+        .query_map((CHAT_SOURCE, limit as i64), |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(episodes)
 }
 
 fn is_recent_history_query(input: &str) -> bool {
