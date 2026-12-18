@@ -238,58 +238,58 @@
         assert!(!is_recent_history_query("Explícame cómo funciona SQLite."));
     }
 
-#[test]
-    fn retrieves_recent_candidate_episode_for_a_paraphrase_without_shared_terms() {
-        let directory = tempfile::tempdir().unwrap();
-        let database = directory.path().join("primus-test.db");
-        let conn = primus::open_database(database).unwrap();
-
-        persist_chat_turn(
-            &conn,
-            "El identificador asignado a la rutina de archivado es LUMBRE-9.",
-            "Queda registrado el identificador LUMBRE-9 para la rutina de archivado.",
-        );
-
-        let context = build_context_messages(&conn, "¿Cómo bautizamos esa pieza?").unwrap();
-        assert!(
-            context.iter().any(|message| message.content.contains("LUMBRE-9")),
-            "when lexical search has no shared terms, recent episodes should be supplied as bounded candidates"
-        );
-        assert!(
-            context.iter().any(|message| message.content.contains("Candidatos de conversaciones recientes sin coincidencia textual")),
-            "the model must be told this is candidate context, not a confirmed topic match"
-        );
-    }
-
     #[test]
-    fn matching_old_topic_does_not_add_unrelated_recent_candidate_context() {
-        let directory = tempfile::tempdir().unwrap();
-        let database = directory.path().join("primus-test.db");
-        let conn = primus::open_database(database).unwrap();
+        fn retrieves_recent_candidate_episode_for_a_paraphrase_without_shared_terms() {
+            let directory = tempfile::tempdir().unwrap();
+            let database = directory.path().join("primus-test.db");
+            let conn = primus::open_database(database).unwrap();
 
-        persist_chat_turn(
-            &conn,
-            "Configuramos el instalador de PRIMUS para Windows y acordamos incluir el botón Detener modelo.",
-            "El instalador incluirá el botón Detener modelo para poder cambiar hilos y contexto.",
-        );
-        persist_chat_turn(
-            &conn,
-            "Hoy hablamos de recetas de cocina y postres.",
-            "La conversación reciente fue sobre recetas.",
-        );
+            persist_chat_turn(
+                &conn,
+                "El identificador asignado a la rutina de archivado es LUMBRE-9.",
+                "Queda registrado el identificador LUMBRE-9 para la rutina de archivado.",
+            );
 
-        let context = build_context_messages(
-            &conn,
-            "¿Cómo dejamos el instalador de PRIMUS para Windows?",
-        )
-        .unwrap();
-        assert!(
-            context.iter().any(|message| message.content.contains("botón Detener modelo")),
-            "the older topic should be found by lexical retrieval"
-        );
-        assert!(
-            !context.iter().any(|message| message.content.contains("Candidatos de conversaciones recientes sin coincidencia textual")),
-            "a lexical match should avoid injecting unrelated recent episodes"
-        );
-    }
+            let context = build_context_messages(&conn, "¿Cómo bautizamos esa pieza?").unwrap();
+            assert!(
+                context.iter().any(|message| message.content.contains("LUMBRE-9")),
+                "when lexical search has no shared terms, recent episodes should be supplied as bounded candidates"
+            );
+            assert!(
+                context.iter().any(|message| message.content.contains("Candidatos de conversaciones recientes sin coincidencia textual")),
+                "the model must be told this is candidate context, not a confirmed topic match"
+            );
+        }
+
+        #[test]
+        fn matching_old_topic_does_not_add_unrelated_recent_candidate_context() {
+            let directory = tempfile::tempdir().unwrap();
+            let database = directory.path().join("primus-test.db");
+            let conn = primus::open_database(database).unwrap();
+
+            persist_chat_turn(
+                &conn,
+                "Configuramos el instalador de PRIMUS para Windows y acordamos incluir el botón Detener modelo.",
+                "El instalador incluirá el botón Detener modelo para poder cambiar hilos y contexto.",
+            );
+            persist_chat_turn(
+                &conn,
+                "Hoy hablamos de recetas de cocina y postres.",
+                "La conversación reciente fue sobre recetas.",
+            );
+
+            let context = build_context_messages(
+                &conn,
+                "¿Cómo dejamos el instalador de PRIMUS para Windows?",
+            )
+            .unwrap();
+            assert!(
+                context.iter().any(|message| message.content.contains("botón Detener modelo")),
+                "the older topic should be found by lexical retrieval"
+            );
+            assert!(
+                !context.iter().any(|message| message.content.contains("Candidatos de conversaciones recientes sin coincidencia textual")),
+                "a lexical match should avoid injecting unrelated recent episodes"
+            );
+        }
 
