@@ -151,3 +151,42 @@ fn persistent_queue_capacity_is_enforced_by_session_and_sqlite() {
     assert_eq!(second.status, PersistentEnqueueStatus::QueueFull);
     assert_eq!(list_curiosity_jobs(&conn, "session-queue-cap").unwrap().len(), 1);
 }
+
+
+#[test]
+fn persistent_curiosity_survives_portable_jsonl_export_and_import() {
+    let temp = tempfile::tempdir().unwrap();
+    let source_path = temp.path().join("curiosity-jsonl-source.db");
+    let jsonl_path = temp.path().join("curiosity-portable.jsonl");
+    let imported_path = temp.path().join("curiosity-jsonl-imported.db");
+    let source = crate::open_database(&source_path).unwrap();
+    create_curiosity_session(&source, &persisted_session_config("session-jsonl")).unwrap();
+    let queued = enqueue_curiosity_job(
+        &source, "session-jsonl", "jsonl-idem", candidate("jsonl-job", "jsonl-key"), 20,
+    ).unwrap().job.unwrap();
+    let lease = lease_next_curiosity_job(&source, "session-jsonl", 21, 500).unwrap().unwrap();
+    finish_curiosity_job(
+        &source,
+        &queued.id,
+        lease.lease_token.as_deref().unwrap(),
+        CuriosityOutcome::UsefulResult,
+        lease.estimated_cost,
+        Some(r#"{"summary":"portable curiosity result"}"#),
+        30,
+    ).unwrap();
+    crate::export_jsonl_database(&source, &jsonl_path).unwrap();
+    drop(source);
+
+    crate::import_jsonl_database(&jsonl_path, &imported_path).unwrap();
+    let imported = crate::open_database(&imported_path).unwrap();
+    let session = get_curiosity_session(&imported, "session-jsonl").unwrap().unwrap();
+    assert_eq!(session.state, PersistedSessionState::Active);
+    assert_eq!(session.policy_version, 1);
+    let job = get_curiosity_job(&imported, &queued.id).unwrap().unwrap();
+    assert_eq!(job.state, PersistedJobState::Completed);
+    assert_eq!(
+        job.result_json.as_deref(),
+        Some(r#"{"summary":"portable curiosity result"}"#)
+    );
+    assert!(job.lease_token.is_none());
+}
