@@ -324,6 +324,8 @@
         assert!(build_memory_confirmation("Recuerda lo que hablamos sobre PRIMUS.").is_none());
         assert!(build_memory_confirmation("Ten presente lo que hablamos de la instalación.").is_none());
         assert!(build_memory_confirmation("Guarda el archivo del instalador en Descargas.").is_none());
+        assert!(build_memory_confirmation("En la nota aparece la palabra recuerda, seguida de un código.").is_none());
+        assert!(build_memory_confirmation("Por favor, memoriza este código: NARANJA-731.").is_some());
     }
 
     #[test]
