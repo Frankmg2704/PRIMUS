@@ -6,6 +6,22 @@ using System.Windows.Forms;
 
 internal sealed partial class MainWindow
 {
+    private void CancelResponse()
+    {
+        Process process = chat;
+        if (process == null || process.HasExited || !cancelResponse.Enabled)
+            return;
+        try
+        {
+            WriteUtf8Line(process, "/cancelar");
+            cancelResponse.Enabled = false;
+            SetStatus("Cancelando la respuesta...", true);
+        }
+        catch (Exception error)
+        {
+            Append("No se pudo cancelar la respuesta: " + error.Message + Environment.NewLine);
+        }
+    }
     private async Task StopChat()
     {
         Process process = chat;
@@ -83,6 +99,11 @@ internal sealed partial class MainWindow
                 if (line.Contains("[PRIMUS_EVENT:GENERATION_CONTINUING]"))
                 {
                     SetStatus("Preparando la siguiente entrega...", true);
+                    continue;
+                }
+                if (line.Contains("[PRIMUS_EVENT:GENERATION_CANCELLED]"))
+                {
+                    SetStatus("Respuesta detenida. El modelo sigue disponible.", false);
                     continue;
                 }
                 if (line.Contains("[PRIMUS_EVENT:GENERATION_LIMIT_REACHED]"))
@@ -189,6 +210,7 @@ internal sealed partial class MainWindow
     {
         send.Enabled = modelReady && !busy;
         message.Enabled = modelReady && !busy;
+        cancelResponse.Enabled = modelReady && busy;
     }
     private void SetEngineRunning(bool active)
     {
