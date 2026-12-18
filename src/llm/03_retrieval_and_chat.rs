@@ -139,9 +139,48 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
         messages.push(ChatMessage::new("system", context));
     }
 
+    if is_recent_history_query(input) {
+        let mut statement = conn.prepare(
+            "SELECT text FROM knowledge
+             WHERE kind = 'episode'
+               AND source = ?1
+               AND lifecycle_state = 'active'
+             ORDER BY created_at DESC, id DESC
+             LIMIT 3",
+        )?;
+        let recent = statement
+            .query_map([CHAT_SOURCE], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        if !recent.is_empty() {
+            let mut context = String::from(
+                "Episodios de conversación más recientes guardados (ordenados del más nuevo al más antiguo; son contexto histórico no verificado):\\n",
+            );
+            for episode in recent {
+                context.push_str("- ");
+                context.push_str(&episode.chars().take(1_200).collect::<String>());
+                context.push('\\n');
+            }
+            messages.push(ChatMessage::new("system", context));
+        }
+    }
+
     Ok(messages)
 }
 
+fn is_recent_history_query(input: &str) -> bool {
+    let normalized = input.to_lowercase();
+    let asks_recency = ["último", "ultimo", "última", "ultima", "más reciente", "mas reciente"]
+        .iter()
+        .any(|needle| normalized.contains(needle));
+    let asks_conversation = ["hablamos", "conversamos", "dijimos", "tratamos", "conversación", "conversacion"]
+        .iter()
+        .any(|needle| normalized.contains(needle));
+    (asks_recency && asks_conversation)
+        || normalized.contains("conversación anterior")
+        || normalized.contains("conversacion anterior")
+        || normalized.contains("sesión anterior")
+        || normalized.contains("sesion anterior")
+}
 
 fn assemble_chat_messages(
     system: ChatMessage,
