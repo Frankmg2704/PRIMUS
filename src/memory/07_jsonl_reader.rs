@@ -119,35 +119,35 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                 actual_counts.schema_migrations += 1;
                 schema_migrations.push(record);
             }
-                        JsonlLine::CuriositySession(record) => {
+            JsonlLine::CuriositySession(record) => {
                 if format_version != 2 {
                     return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
                 }
                 curiosity_records.push_session(record)?;
                 actual_counts.curiosity_sessions += 1;
             }
-                        JsonlLine::CuriosityJob(record) => {
+            JsonlLine::CuriosityJob(record) => {
                 if format_version != 2 {
                     return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
                 }
                 curiosity_records.push_job(record)?;
                 actual_counts.curiosity_jobs += 1;
             }
-                        JsonlLine::CuriosityCooldown(record) => {
+            JsonlLine::CuriosityCooldown(record) => {
                 if format_version != 2 {
                     return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
                 }
                 curiosity_records.push_cooldown(record)?;
                 actual_counts.curiosity_cooldowns += 1;
             }
-                        JsonlLine::CuriosityJobEvent(record) => {
+            JsonlLine::CuriosityJobEvent(record) => {
                 if format_version != 2 {
                     return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
                 }
                 curiosity_records.push_job_event(record)?;
                 actual_counts.curiosity_job_events += 1;
             }
-                        JsonlLine::CuriositySessionEvent(record) => {
+            JsonlLine::CuriositySessionEvent(record) => {
                 if format_version != 2 {
                     return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
                 }
