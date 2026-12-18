@@ -1,3 +1,8 @@
+use crate::curiosity::{
+    create_research_request, mark_research_request_supplied, CandidateOrigin,
+    CuriosityCandidate, CuriosityCost, ResearchRequest,
+};
+
 #[test]
 fn legacy_jsonl_v2_schema_v3_imports_into_current_schema_v4() {
     let temp = tempfile::tempdir().unwrap();
