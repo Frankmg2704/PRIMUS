@@ -225,7 +225,7 @@
         let imported = open_database(&imported_path).unwrap();
 
         assert_eq!(jsonl_counts(&imported).unwrap(), before_counts);
-        assert_eq!(schema_version(&imported).unwrap(), 2);
+        assert_eq!(schema_version(&imported).unwrap(), 3);
         assert_eq!(integrity_check(&imported).unwrap(), "ok");
 
         assert_eq!(
