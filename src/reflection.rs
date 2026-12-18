@@ -193,7 +193,10 @@ fn collect_record_proposals(
     if policy.include_evidence_gaps
         && record.kind != "episode"
         && record.support_state == ClaimSupport::Candidate
-        && evidence.is_empty()
+        && !evidence.iter().any(|linked| {
+            linked.relation == EvidenceRelation::Supports
+                && linked.evidence.trust_zone == EvidenceTrustZone::Curated
+        })
     {
         push_proposal(
             proposals,
@@ -281,25 +284,20 @@ fn collect_duplicate_proposals(
             continue;
         }
         ids.sort();
-        for left in 0..ids.len() {
-            for right in (left + 1)..ids.len() {
-                let pair = vec![ids[left].clone(), ids[right].clone()];
-                push_proposal(
-                    proposals,
-                    keys,
-                    proposal(
-                        ReflectionProposalKind::ExactDuplicate,
-                        pair,
-                        Vec::new(),
-                        3,
-                        0.95,
-                        &format!("Two active {kind} records have identical normalized text; review provenance before merging."),
-                    ),
-                );
-                if proposals.len() > policy.max_proposals {
-                    return;
-                }
-            }
+        push_proposal(
+            proposals,
+            keys,
+            proposal(
+                ReflectionProposalKind::ExactDuplicate,
+                ids,
+                Vec::new(),
+                3,
+                0.95,
+                &format!("Multiple active {kind} records have identical normalized text; review provenance before merging."),
+            ),
+        );
+        if proposals.len() > policy.max_proposals {
+            return;
         }
     }
 }
