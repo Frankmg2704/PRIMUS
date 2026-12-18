@@ -3,7 +3,7 @@ on:
   push:
     branches: ["feature/windows-desktop-installer", "fix/qwen-chat-template-and-utf8"]
   pull_request:
-    branches: [main]
+    branches: [main, "feature/windows-desktop-installer"]
   workflow_dispatch:
     inputs:
       run_qwen_inference:
