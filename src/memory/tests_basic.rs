@@ -249,7 +249,7 @@
         }
 
         let conn = open_database(&path).unwrap();
-        assert_eq!(schema_version(&conn).unwrap(), 2);
+        assert_eq!(schema_version(&conn).unwrap(), 3);
 
         let old = get_record(&conn, "old").unwrap().unwrap();
         assert_eq!(old.text, "Old memory");
