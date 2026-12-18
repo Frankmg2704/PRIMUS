@@ -3,7 +3,8 @@ fn persisted_local_research_worker_stores_provenance_without_promoting_memory() 
     use super::*;
     use crate::{
         add_evidence, add_record, create_curiosity_session, enqueue_curiosity_job,
-        get_curiosity_job, link_evidence, open_database, CuriosityBudget, CuriosityCandidate,
+        get_curiosity_job, link_evidence, open_database, CandidateOrigin, CuriosityBudget,
+        CuriosityCandidate,
         CuriosityCost, CuriosityPolicy, CuriositySessionConfig, EvidenceInput, EvidenceOrigin,
         EvidenceRelation, PersistedJobState,
     };
