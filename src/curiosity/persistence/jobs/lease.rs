@@ -160,7 +160,6 @@ pub fn lease_next_curiosity_job(
     load_job(conn, &job.id).map(|job| job)
 }
 
-
 fn reject_queued_jobs(
     conn: &Connection,
     session: &PersistedCuriositySession,
