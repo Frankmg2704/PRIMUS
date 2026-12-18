@@ -350,7 +350,9 @@ internal sealed partial class MainWindow : Form
             " --llama-server " + QuoteArgument(server) +
             " --threads " + threads.Value +
             " --context " + context.Value +
-            " --max-tokens 384";
+            " --max-tokens 384" +
+            " --delivery-words " + deliveryWords.Value +
+            " --max-response-words " + maxResponseWords.Value;
         info.EnvironmentVariables["PRIMUS_DESKTOP_EVENTS"] = "1";
         chat = new Process { StartInfo = info, EnableRaisingEvents = true };
         try
