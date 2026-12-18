@@ -4,7 +4,7 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-18  
-**Current work branch:** `integration/next`  
+**Current work branch:** `feature/curiosity-research-requests`  
 **Validated memory-core baseline:** `stable/v0.1.0-memory-core`  
 **Memory implementation branch:** `prototype/desktop-core`  
 **Integration branch:** `integration/next` (staged consolidation)  
@@ -136,8 +136,7 @@ See `docs/LANGUAGE_EVALUATION.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS/A
 1. Several current open-source projects demonstrate useful pieces of persistent memory, but their claims do not by themselves demonstrate general learning.
 2. SQLite with lexical search is a strong simple baseline. Embeddings and graph expansion should be optional additions justified by measured retrieval gains.
 3. Memory must retain provenance, timestamps, version history, and epistemic status; a flat text blob is not enough for contradiction handling or reliable learning.
-4. Sleep-time or idle consolidation is promising, but PRIMUS must implement it as a bounded, resumable job, not an always-running loop.
-5. LongMemEval and LoCoMo can test long-term conversational memory; LongMemEval-V2 adds environment/workflow experience questions. These benchmarks are useful but do not replace PRIMUS-specific tests for skill transfer, curiosity, and safe action.
+4. Sleep-time or idle consolidation is promising, but PRIMUS must implement it as a bounded, resumable job, not an always-running loop.5. LongMemEval and LoCoMo can test long-term conversational memory; LongMemEval-V2 adds environment/workflow experience questions. These benchmarks are useful but do not replace PRIMUS-specific tests for skill transfer, curiosity, and safe action.
 6. Rust is the provisional runtime-core choice because it provides native desktop binaries, memory safety without a tracing garbage collector, predictable resource control, and straightforward native integration. Its key risk remains the steeper development curve and smaller AI research ecosystem compared with Python.
 7. Qwen3.5-0.8B Q4_K_M is a plausible initial model for the 8 GB PC, but not yet benchmarked on the target machine. Use it as a bounded language component, not as the authority for memory integrity, safety, or deterministic reasoning.
 
@@ -182,3 +181,15 @@ The memory foundation and the first three-seed LAB-001 evaluation are green in W
 - CI workflow: `.github/workflows/curiosity-engine.yml`; [run 50284274424](https://github.com/Frankmg2704/PRIMUS/actions/runs/50284274424) passed the 500-line gate, formatting, all Rust tests, Clippy, release build, 100-seed ranking benchmark, and artifact upload.
 - Ranking evaluation: the actual scheduler beat FIFO, deterministic-random, uncertainty-only, and user-priority-first on all 100 synthetic seeds; aggregate mean hidden utility was 0.067688 versus 0.025843 for the strongest baseline. This is simulator-only evidence.
 - Next: design SQLite-backed job/checkpoint storage through a separate ADR, including idempotency, cancellation recovery, audit, backup/JSONL, and migration; only then add question producers and bounded workers.
+
+## 12. 2026-12-18 — request-only curiosity and development skills
+
+- Current implementation branch: `feature/curiosity-research-requests`; base: `integration/next`; commit: `b3cc9e35fcdd8cecbf12b06f0d30cda768ae7630c077b1cb3a76b3325a8aa738`.
+- Added six project-local, portable agent skills under `.agents/skills/`: design-first, TDD, systematic debugging, branch isolation, code review, and verification-before-completion. `AGENTS.md` now requires these procedures before development.
+- Added ADR-0014: curiosity is request-only for external information. It may formulate a question and rationale for the user/host, but must not browse, search, call HTTP, invoke tools, or start research workers.
+- Added a bounded `ResearchRequest` domain type with pending/supplied/declined/expired states, input/expiry validation, and a human-readable handoff. This first slice is in-memory only; SQLite persistence and desktop/CLI presentation are still pending.
+- Updated the Qwen system prompt to require asking the user for external information and prohibit autonomous search/browsing/tool calls. Added a prompt-policy regression test.
+- Added focused tests for request creation, validation, one-time decisions, and expiry. **These tests have not yet been executed in CI** at this checkpoint.
+- Updated `docs/LEARNING_AND_CURIOSITY.md` and Phase 4 of `docs/ROADMAP.md` to describe the request-only boundary and pending work.
+- Open pull request and run CI before considering the behavior validated. Next implementation stage: SQLite persistence with append-only request decision events, CLI/UI handoff, and tests proving supplied content enters memory only as untrusted evidence.
+- Existing separate PR #4 (`feature/reflection-engine`) remains open and CI-validated; it has not been merged into `integration/next`.
