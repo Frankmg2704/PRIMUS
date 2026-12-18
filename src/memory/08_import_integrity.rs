@@ -63,7 +63,12 @@ pub fn import_jsonl_database(
         {
             let tx = conn.unchecked_transaction()?;
             tx.execute_batch(
-                "DELETE FROM knowledge_evidence;
+                "DELETE FROM curiosity_job_events;
+                 DELETE FROM curiosity_session_events;
+                 DELETE FROM curiosity_cooldowns;
+                 DELETE FROM curiosity_jobs;
+                 DELETE FROM curiosity_sessions;
+                 DELETE FROM knowledge_evidence;
                  DELETE FROM evidence;
                  DELETE FROM knowledge;
                  DELETE FROM audit_events;
@@ -74,6 +79,99 @@ pub fn import_jsonl_database(
                 tx.execute(
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (?1, ?2)",
                     params![record.version, record.applied_at],
+                )?;
+            }
+
+            if !validated.schema_migrations.iter().any(|record| record.version == 3) {
+                tx.execute(
+                    "INSERT INTO schema_migrations(version, applied_at) VALUES (3, ?1)",
+                    [now_unix()?],
+                )?;
+            }
+
+            for record in &validated.curiosity_sessions {
+                tx.execute(
+                    "INSERT INTO curiosity_sessions(
+                        id, status, created_at_ms, updated_at_ms,
+                        max_compute_units, max_wall_time_ms, max_model_calls, max_evidence_items,
+                        used_compute_units, used_wall_time_ms, used_model_calls, used_evidence_items,
+                        max_queue, max_jobs, dispatched_jobs, max_depth, version, policy_json
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+                    params![
+                        record.id, record.status, record.created_at_ms, record.updated_at_ms,
+                        record.max_compute_units, record.max_wall_time_ms, record.max_model_calls,
+                        record.max_evidence_items, record.used_compute_units, record.used_wall_time_ms,
+                        record.used_model_calls, record.used_evidence_items, record.max_queue,
+                        record.max_jobs, record.dispatched_jobs, record.max_depth, record.version,
+                        record.policy_json
+                    ],
+                )?;
+            }
+
+            for record in &validated.curiosity_jobs {
+                tx.execute(
+                    "INSERT INTO curiosity_jobs(
+                        id, session_id, parent_job_id, idempotency_key, dedupe_key, question,
+                        origin, candidate_json, score, state,
+                        estimated_compute_units, estimated_wall_time_ms,
+                        estimated_model_calls, estimated_evidence_items,
+                        actual_compute_units, actual_wall_time_ms, actual_model_calls, actual_evidence_items,
+                        created_at_ms, updated_at_ms, deadline_ms, lease_token,
+                        lease_expires_at_ms, cancel_requested, result_json, error_code
+                     ) VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)",
+                    params![
+                        record.id, record.session_id, record.idempotency_key, record.dedupe_key,
+                        record.question, record.origin, record.candidate_json, record.score, record.state,
+                        record.estimated_compute_units, record.estimated_wall_time_ms,
+                        record.estimated_model_calls, record.estimated_evidence_items,
+                        record.actual_compute_units, record.actual_wall_time_ms,
+                        record.actual_model_calls, record.actual_evidence_items,
+                        record.created_at_ms, record.updated_at_ms, record.deadline_ms,
+                        record.lease_token, record.lease_expires_at_ms, record.cancel_requested,
+                        record.result_json, record.error_code
+                    ],
+                )?;
+            }
+            for record in &validated.curiosity_jobs {
+                if let Some(parent_id) = &record.parent_job_id {
+                    tx.execute(
+                        "UPDATE curiosity_jobs SET parent_job_id = ?1 WHERE id = ?2",
+                        params![parent_id, record.id],
+                    )?;
+                }
+            }
+
+            for record in &validated.curiosity_cooldowns {
+                tx.execute(
+                    "INSERT INTO curiosity_cooldowns(
+                        session_id, dedupe_key, expires_at_ms, reason, last_job_id
+                     ) VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![
+                        record.session_id, record.dedupe_key, record.expires_at_ms,
+                        record.reason, record.last_job_id
+                    ],
+                )?;
+            }
+            for record in &validated.curiosity_job_events {
+                tx.execute(
+                    "INSERT INTO curiosity_job_events(
+                        event_id, job_id, event_type, actor, occurred_at_ms, details_json
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![
+                        record.event_id, record.job_id, record.event_type,
+                        record.actor, record.occurred_at_ms, record.details_json
+                    ],
+                )?;
+            }
+            for record in &validated.curiosity_session_events {
+                tx.execute(
+                    "INSERT INTO curiosity_session_events(
+                        event_id, session_id, event_type, actor, occurred_at_ms, details_json
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![
+                        record.event_id, record.session_id, record.event_type,
+                        record.actor, record.occurred_at_ms, record.details_json
+                    ],
                 )?;
             }
 
