@@ -192,6 +192,47 @@ fn actual_usage_overrun_is_recorded_and_exhausts_budget() {
     assert_eq!(scheduler.remaining_budget(), CuriosityCost::default());
 }
 
+
+#[test]
+fn mismatched_completion_does_not_drop_the_active_lease() {
+    let mut scheduler = CuriosityScheduler::new(test_policy(), test_budget()).unwrap();
+    scheduler.enqueue(candidate("valid-job", "valid-key"), 20).unwrap();
+    let lease = scheduler.next_job(21).unwrap();
+    assert!(scheduler.finish(
+        "wrong-job",
+        CuriosityOutcome::UsefulResult,
+        lease.estimated_cost,
+        22,
+    ).is_err());
+    assert!(scheduler.has_active_job());
+    scheduler.finish(
+        &lease.id,
+        CuriosityOutcome::UsefulResult,
+        lease.estimated_cost,
+        23,
+    ).unwrap();
+    assert!(!scheduler.has_active_job());
+}
+
+#[test]
+fn enforces_queue_capacity_and_minimum_score() {
+    let mut policy = test_policy();
+    policy.max_queue = 1;
+    policy.minimum_score = 0.5;
+    let mut scheduler = CuriosityScheduler::new(policy, test_budget()).unwrap();
+    let mut weak = candidate("weak", "weak");
+    weak.relevance = 0.01;
+    assert_eq!(
+        scheduler.enqueue(weak, 20).unwrap(),
+        EnqueueDecision::BelowThreshold
+    );
+    scheduler.enqueue(candidate("first", "first"), 20).unwrap();
+    assert_eq!(
+        scheduler.enqueue(candidate("second", "second"), 20).unwrap(),
+        EnqueueDecision::QueueFull
+    );
+}
+
 #[test]
 fn rejects_invalid_scores_and_investigation_depth() {
     let mut scheduler = CuriosityScheduler::new(test_policy(), test_budget()).unwrap();
