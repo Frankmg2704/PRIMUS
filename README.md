@@ -32,13 +32,13 @@ Build an adaptable intelligence system that can:
 
 ## Project status
 
-The Rust + SQLite/FTS5 memory core is implemented, with schema-v2 migration, evidence provenance, claim support states, answer-safe retrieval, WAL-safe backup, restore-to-new-path, versioned JSONL interchange, and FTS5 integrity/repair. The stable memory baseline is [stable/v0.1.0-memory-core](https://github.com/Frankmg2704/PRIMUS/tree/stable/v0.1.0-memory-core). The deterministic, model-free PRIMUS-LAB-001 simulator has completed its three-seed development pilot in Windows CI run [50114382726](https://github.com/Frankmg2704/PRIMUS/actions/runs/50114382726).
+The Rust + SQLite/FTS5 memory core is implemented, with schema-v2 migration, evidence provenance, claim support states, answer-safe retrieval, WAL-safe backup, restore-to-new-path, versioned JSONL interchange, and FTS5 integrity/repair. The stable memory baseline is [stable/v0.1.0-memory-core](https://github.com/Frankmg2704/PRIMUS/tree/stable/v0.1.0-memory-core). The deterministic, model-free PRIMUS-LAB-001 simulator has completed its three-seed development pilot in Windows CI run [50114382726](https://github.com/Frankmg2704/PRIMUS/actions/runs/50114382726). LAB-001 v0.4 then passed the complete persistent lifecycle in two task families × three seeds and six 200-task blind holdouts; see [v0.4 baseline protocol and results](docs/LAB001_V04_BASELINE_PROTOCOL.md).
 
 Across 120 held-out tasks, selective procedure policy B4 achieved 80/120 successes (66.7%) versus 60/120 (50.0%) for no-memory B0. The entire gain came from the synthetic recovery family; order-flow results were unchanged, and B4 had no paired regressions in these runs. This is simulator-scoped evidence, not a claim of general learning or intelligence. See [the full results and limitations](docs/LAB_001_MULTI_SEED_RESULTS.md).
 
 Rust remains provisional until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**. GitHub-hosted Windows CI does not replace that hardware validation.
 
-This is a persistent-memory foundation with an experimental local-chat integration, **not yet an autonomous learning AI**. The Qwen3.5-0.8B + llama.cpp CPU path exists on an experimental branch, but real GGUF inference, memory continuity, and performance have not yet been validated on the reference PC. Embeddings, robust episodic/procedural skill acquisition, autonomous curiosity, and reflection remain future research stages.
+This is a persistent-memory foundation with an experimental local-chat integration, **not yet an autonomous learning AI**. A bounded, model-independent curiosity scheduler is now integrated into `integration/next`; its synthetic ranking benchmark beat four baselines across 100/100 seeds, but it still has no autonomous question generator, persistent job store, or research worker. The Qwen3.5-0.8B + llama.cpp CPU path exists, but real GGUF inference, memory continuity, and performance have not yet been validated on the reference PC. Embeddings, broader procedural transfer, reflection, and security hardening remain future research stages.
 
 ## Roadmap
 
@@ -67,6 +67,7 @@ Qwen3.5-0.8B (0.8 billion parameters), GGUF Q4_K_M, through llama.cpp. This is a
 - [Learning and curiosity](docs/LEARNING_AND_CURIOSITY.md)
 - [ADR-0011 bounded curiosity scheduler](docs/DECISIONS/ADR-0011-bounded-curiosity-scheduler.md)
 - [Curiosity ranking benchmark protocol](docs/CURIOSITY_RANKING_BENCHMARK.md)
+- [Branching and integration policy](docs/BRANCHING_AND_INTEGRATION.md)
 - [Security model](docs/SECURITY_MODEL.md)
 - [Evaluation plan](docs/EVALUATION_PLAN.md)
 - [Roadmap](docs/ROADMAP.md)
