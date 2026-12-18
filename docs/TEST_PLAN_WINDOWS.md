@@ -133,6 +133,47 @@ Resultado: ______
 
 Resultado: ______
 
+
+## Caso 13 — entregas progresivas y continuación
+
+1. Configurar **Entrega (~palabras)** en 100 y **Máximo total** en 300.
+2. Iniciar el modelo.
+3. Pedir una explicación extensa y estructurada que necesite varias secciones.
+4. Observar la interfaz mientras PRIMUS genera y continúa.
+
+**Resultado esperado:** la primera entrega aparece antes de terminar toda la respuesta; la aplicación muestra el estado de continuación; el texto siguiente avanza sin repetir párrafos o encabezados ya entregados. La respuesta completa queda guardada como un solo episodio.
+
+Resultado: ______  Número de entregas: ______  Observaciones: ______________________________
+
+## Caso 14 — límite total configurable
+
+1. Mantener 100 palabras por entrega y 150 palabras como máximo total.
+2. Pedir una respuesta deliberadamente extensa.
+3. Contar las palabras entregadas, sin incluir el aviso final del sistema.
+
+**Resultado esperado:** el contenido del modelo no supera 150 palabras; PRIMUS muestra que alcanzó el límite y no inicia más llamadas.
+
+Resultado: ______  Palabras entregadas: ______
+
+## Caso 15 — detener solo la respuesta
+
+1. Configurar 100 palabras por entrega y 1.200 palabras como máximo.
+2. Pedir una explicación muy extensa.
+3. Cuando aparezca la primera entrega y el estado de continuación, pulsar **Detener respuesta**.
+
+**Resultado esperado:** la generación se interrumpe, se conserva y guarda lo que ya se entregó, el modelo permanece cargado y se puede enviar una nueva pregunta sin reiniciar PRIMUS.
+
+Resultado: ______  Observaciones: ______________________________
+
+## Caso 16 — límites persistentes
+
+1. Configurar 250 palabras por entrega y 900 palabras totales.
+2. Cerrar y volver a abrir PRIMUS.
+
+**Resultado esperado:** ambos valores se restauran desde desktop.conf.
+
+Resultado: ______
+
 ## Criterios para aceptar una versión estable
 
 - [ ] Casos 01–04 superados en el PC de referencia.
