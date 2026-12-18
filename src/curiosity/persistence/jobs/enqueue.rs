@@ -89,7 +89,9 @@ fn enqueue_curiosity_job_internal(
             ));
         }
     }
-    candidate.validate(session.max_depth).map_err(|error| anyhow!(error))?;
+    candidate
+        .validate(session.max_depth)
+        .map_err(|error| anyhow!(error))?;
     if candidate.created_at_ms > now_ms || candidate.deadline_ms <= now_ms {
         return Ok(PersistentEnqueueResult {
             status: PersistentEnqueueStatus::Expired,
