@@ -1,6 +1,6 @@
 # PRIMUS roadmap
 
-**Updated:** 2026-12-17
+**Updated:** 2026-12-18
 
 **Initial product target:** local desktop PC application (Windows first; Linux where practical). Android/mobile is explicitly deferred until after a functional PC release.
 
@@ -71,7 +71,7 @@
 **Scoped simulator exit criterion met:** retained experience improved recovery in all three seeds with no paired regression in order flow. This does not establish generalization beyond the declared simulator or autonomous procedure discovery.
 ### LAB-001 v0.4 — typed graphs and persistent procedures
 
-**Status:** Implemented as an isolated simulator experiment and integrated with the real Rust/SQLite memory CLI. The original single-seed integration passed; a three-seed reproducibility run is now in progress on Windows CI.
+**Status:** Implemented as an isolated simulator experiment and integrated with the real Rust/SQLite memory CLI. Three-seed persistent reproducibility validation passed in Windows CI run [50275322002](https://github.com/Frankmg2704/PRIMUS/actions/runs/50275322002). A second, structurally distinct incident-response family now has simulator-level graph, parameter-transfer, and scope tests; persistent integration and cross-family baselines remain open.
 
 - [x] Replace linear task recipes with typed dependency graphs and observable branch conditions.
 - [x] Test multiple typed parameter slots and unseen values.
@@ -79,8 +79,8 @@
 - [x] Separate candidate proposal, validation, promotion, and read-only blind holdout evaluation.
 - [x] Exercise stale, contradictory, revised, and superseded procedure versions through the real memory CLI.
 - [x] Verify JSONL export/import, restart retrieval, evidence history, and SQLite/FTS5 integrity.
-- [ ] Complete three-seed persistent integration and inspect per-seed reports.
-- [ ] Add a second structurally distinct task family and more graph/parameter variants.
+- [x] Complete three-seed persistent integration and inspect per-seed reports (run 50275322002; see [CI artifact](https://github.com/Frankmg2704/PRIMUS/actions/runs/50275322002)).
+- [x] Add the first simulator-level slice of a second structurally distinct task family (`incident_flow`), with distinct dependency structure, typed parameters, and observable forensic branch; persistent integration and broader variants remain open.
 - [ ] Compare against preserved B0–B4 baselines over predeclared multi-seed blind holdouts.
 - [ ] Test rejection/revision under noisy, incomplete, contradictory, and out-of-distribution training sets.
 
@@ -136,7 +136,7 @@
 ## LAB-001 v0.4 implementation checkpoint
 
 **Branch:** `feature/lab001-v04-typed-graph`  
-**Status:** Typed-graph simulator and Rust/SQLite evidence-lifecycle integration passed single-seed Windows CI. Three-seed persistent reproducibility validation is currently running.
+**Status:** Typed-graph simulator and Rust/SQLite evidence-lifecycle integration passed three-seed Windows CI run [50275322002](https://github.com/Frankmg2704/PRIMUS/actions/runs/50275322002). Per-seed reports were inspected; see the run artifact. A second simulator-level task family (`incident_flow`) has since been added and is covered by unit tests, but its persistent integration and baseline comparison are not yet complete.
 
 - [x] Typed task graphs with independent branches and observable conditional audit branch.
 - [x] Multi-slot typed parameter abstraction and rebinding to unseen identifiers/values.
@@ -146,7 +146,7 @@
 - [x] Persist candidate procedures and validation evidence through the real Rust/SQLite CLI.
 - [x] Verify candidate abstention, curated validation evidence, contradiction/refutation, revision and supersession through the real CLI.
 - [x] Verify JSONL export/import, restart persistence, evidence history, and SQLite/FTS5 integrity.
-- [ ] Complete the three-seed persistent integration run and review all archived reports.
-- [ ] Add a second structurally distinct task family and more graph/parameter variants.
+- [x] Complete the three-seed persistent integration run and review all archived reports (run 50275322002).
+- [x] Add an initial second structurally distinct simulator family (`incident_flow`); extend it with persistent integration and further structural variants.
 - [ ] Compare against preserved B0–B4 baselines over predeclared multi-seed blind holdouts.
 - [ ] Test candidate rejection/revision under noisy, incomplete, contradictory and out-of-distribution training sets.
