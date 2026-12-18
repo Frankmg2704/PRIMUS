@@ -2,11 +2,13 @@
 fn persisted_local_research_worker_stores_provenance_without_promoting_memory() {
     use super::*;
     use crate::{
-        add_evidence, add_record, create_curiosity_session, enqueue_curiosity_job,
-        get_curiosity_job, link_evidence, open_database, CandidateOrigin, CuriosityBudget,
-        CuriosityCandidate,
-        CuriosityCost, CuriosityPolicy, CuriositySessionConfig, EvidenceInput, EvidenceOrigin,
-        EvidenceRelation, PersistedJobState,
+        add_evidence, add_record, link_evidence, open_database, EvidenceInput, EvidenceOrigin,
+        EvidenceRelation,
+    };
+    use crate::curiosity::{
+        create_curiosity_session, enqueue_curiosity_job, get_curiosity_job, CandidateOrigin,
+        CuriosityBudget, CuriosityCandidate, CuriosityCost, CuriosityPolicy,
+        CuriositySessionConfig, PersistedJobState,
     };
     use std::time::{SystemTime, UNIX_EPOCH};
     use tempfile::tempdir;
@@ -159,8 +161,9 @@ fn persisted_local_research_worker_stores_provenance_without_promoting_memory() 
 
 #[test]
 fn worker_returns_none_when_no_queued_job_is_available() {
-    use crate::{
-        create_curiosity_session, open_database, CuriosityBudget, CuriosityCost, CuriosityPolicy,
+    use crate::open_database;
+    use crate::curiosity::{
+        create_curiosity_session, CuriosityBudget, CuriosityCost, CuriosityPolicy,
         CuriositySessionConfig,
     };
     use tempfile::tempdir;
