@@ -259,7 +259,6 @@ internal sealed partial class MainWindow : Form
         }
         if (maxResponseWords.Value < deliveryWords.Value)
             maxResponseWords.Value = deliveryWords.Value;
-        }
     }
     private void SaveSettings()
     {
