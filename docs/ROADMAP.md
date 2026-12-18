@@ -123,3 +123,12 @@
 - A failure or unknown must not be silently converted into a confident answer.
 - No uncontrolled background work, network action, or unbounded model calls.
 - Keep main branch stable and maintain a current `PROJECT_STATE.md`.
+
+
+## Current desktop and memory integration gate
+
+- [ ] Merge the Windows desktop installer and managed model stop/restart controls into the integration candidate.
+- [ ] Verify episodic recall using exact identifiers, paraphrased topic questions, vague prior-conversation references, and database reopen.
+- [ ] Verify the real Qwen response (not just SQLite storage) returns the remembered item in a new process.
+- [ ] Persist and expose curiosity research requests in SQLite/desktop UI; keep request-only policy enforced.
+- [ ] Promote to `main` only after CI and manual Windows acceptance pass.
