@@ -24,6 +24,21 @@ fn retrieval_terms(input: &str) -> Vec<String> {
         })
         .cloned()
         .collect::<Vec<_>>();
+
+    // Preserve hyphenated test codes such as COBALTO-731 as a compound FTS
+    // query (the FTS builder will safely split it into both required terms).
+    let words = input
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>();
+    for pair in words.windows(2) {
+        if pair[0].len() >= 3
+            && pair[0].chars().all(|ch| ch.is_ascii_uppercase())
+            && pair[1].chars().all(|ch| ch.is_ascii_digit())
+        {
+            identifiers.push(format!("{}-{}", pair[0], pair[1]));
+        }
+    }
     identifiers.sort_by_key(|term| std::cmp::Reverse(term.len()));
     identifiers.dedup();
 
