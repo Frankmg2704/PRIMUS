@@ -166,7 +166,7 @@ jobs:
             }
           }
           if ($chatExit -ne 0) { throw "Qwen chat exited with code $chatExit. $chatText" }
-          $answerMatch = [regex]::Match($chatText, '(?m)^PRIMUS>\s*(.+)')
+          $answerMatch = [regex]::Match($chatText, '(?ms)PRIMUS>\s*(.+?)(?=\s*Tú>|$)')
           if (!$answerMatch.Success) { throw "The model did not return assistant content. $chatText" }
           $answer = $answerMatch.Groups[1].Value.Trim()
           if ($answer.Length -lt 25 -or $answer -notmatch "MEMORYPROBE2026" -or $answer -notmatch "(?i)memoria") {
