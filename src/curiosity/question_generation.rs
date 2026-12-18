@@ -5,11 +5,11 @@
 //! or modify memory. Candidate text derived from memory remains untrusted input.
 
 use super::{
-    CandidateOrigin, CuriosityCandidate, CuriosityCost, PersistedCuriosityJob,
-    PersistedJobState,
+    CandidateOrigin, CuriosityCandidate, CuriosityCost, PersistedCuriosityJob, PersistedJobState,
 };
 use crate::{
-    get_record, reflection::{ReflectionProposalKind, ReflectionReport},
+    get_record,
+    reflection::{ReflectionProposalKind, ReflectionReport},
 };
 use anyhow::Result;
 use std::collections::BTreeMap;
@@ -179,7 +179,9 @@ pub fn generate_curiosity_questions(
 
     let mut values = candidates.into_values().collect::<Vec<_>>();
     values.sort_by(|left, right| {
-        right.user_priority.cmp(&left.user_priority)
+        right
+            .user_priority
+            .cmp(&left.user_priority)
             .then_with(|| left.dedupe_key.cmp(&right.dedupe_key))
     });
     if values.len() > policy.max_candidates {
@@ -274,9 +276,8 @@ fn truncate_chars(value: &str, maximum: usize) -> String {
 mod tests {
     use super::*;
     use crate::{
-        add_record, open_database, reflection::ReflectionProposalKind,
-        CuriosityCost, CuriosityCandidate, CandidateOrigin, PersistedCuriosityJob,
-        PersistedJobState,
+        add_record, open_database, reflection::ReflectionProposalKind, CandidateOrigin,
+        CuriosityCandidate, CuriosityCost, PersistedCuriosityJob, PersistedJobState,
     };
     use tempfile::tempdir;
 
@@ -309,7 +310,10 @@ mod tests {
             created_at_ms: 100,
             deadline_ms: 10_000,
             estimated_cost: CuriosityCost {
-                compute_units: 1, wall_time_ms: 100, model_calls: 1, evidence_items: 1,
+                compute_units: 1,
+                wall_time_ms: 100,
+                model_calls: 1,
+                evidence_items: 1,
             },
         };
         PersistedCuriosityJob {
@@ -339,10 +343,42 @@ mod tests {
     fn generates_questions_for_evidence_gaps_conflicts_stale_claims_and_procedures() {
         let temp = tempdir().unwrap();
         let conn = open_database(temp.path().join("questions.db")).unwrap();
-        let fact = add_record(&conn, "fact", "A local cache expires after thirty minutes.", "provisional", "test", None).unwrap();
-        let conflict = add_record(&conn, "fact", "The service always stores data locally.", "provisional", "test", None).unwrap();
-        let stale = add_record(&conn, "fact", "The endpoint uses protocol version two.", "provisional", "test", None).unwrap();
-        let procedure = add_record(&conn, "procedure", "When condition A holds, perform steps B and C.", "provisional", "test", None).unwrap();
+        let fact = add_record(
+            &conn,
+            "fact",
+            "A local cache expires after thirty minutes.",
+            "provisional",
+            "test",
+            None,
+        )
+        .unwrap();
+        let conflict = add_record(
+            &conn,
+            "fact",
+            "The service always stores data locally.",
+            "provisional",
+            "test",
+            None,
+        )
+        .unwrap();
+        let stale = add_record(
+            &conn,
+            "fact",
+            "The endpoint uses protocol version two.",
+            "provisional",
+            "test",
+            None,
+        )
+        .unwrap();
+        let procedure = add_record(
+            &conn,
+            "procedure",
+            "When condition A holds, perform steps B and C.",
+            "provisional",
+            "test",
+            None,
+        )
+        .unwrap();
         let report = ReflectionReport {
             records_inspected: 4,
             proposals: vec![
@@ -354,17 +390,37 @@ mod tests {
             truncated: false,
         };
         let generated = generate_curiosity_questions(
-            &conn, &report, &[], &QuestionGenerationPolicy::default(), 1_000,
-        ).unwrap();
+            &conn,
+            &report,
+            &[],
+            &QuestionGenerationPolicy::default(),
+            1_000,
+        )
+        .unwrap();
         assert_eq!(generated.candidates.len(), 4);
-        assert!(generated.candidates.iter().any(|item| item.origin == CandidateOrigin::BlockingUnknown));
-        assert!(generated.candidates.iter().any(|item| item.origin == CandidateOrigin::Contradiction));
-        assert!(generated.candidates.iter().any(|item| item.origin == CandidateOrigin::StaleClaim));
-        assert!(generated.candidates.iter().any(|item| item.origin == CandidateOrigin::ProcedureUncertainty));
+        assert!(generated
+            .candidates
+            .iter()
+            .any(|item| item.origin == CandidateOrigin::BlockingUnknown));
+        assert!(generated
+            .candidates
+            .iter()
+            .any(|item| item.origin == CandidateOrigin::Contradiction));
+        assert!(generated
+            .candidates
+            .iter()
+            .any(|item| item.origin == CandidateOrigin::StaleClaim));
+        assert!(generated
+            .candidates
+            .iter()
+            .any(|item| item.origin == CandidateOrigin::ProcedureUncertainty));
         for item in generated.candidates {
             item.validate(3).unwrap();
             assert_eq!(item.created_at_ms, 1_000);
-            assert_eq!(item.deadline_ms, 1_000 + QuestionGenerationPolicy::default().candidate_ttl_ms);
+            assert_eq!(
+                item.deadline_ms,
+                1_000 + QuestionGenerationPolicy::default().candidate_ttl_ms
+            );
         }
     }
 
@@ -379,12 +435,25 @@ mod tests {
             failed_job("interrupted", "other-task", PersistedJobState::Interrupted),
         ];
         let generated = generate_curiosity_questions(
-            &conn, &ReflectionReport { records_inspected: 0, proposals: vec![], truncated: false },
-            &jobs, &QuestionGenerationPolicy::default(), 500,
-        ).unwrap();
+            &conn,
+            &ReflectionReport {
+                records_inspected: 0,
+                proposals: vec![],
+                truncated: false,
+            },
+            &jobs,
+            &QuestionGenerationPolicy::default(),
+            500,
+        )
+        .unwrap();
         assert_eq!(generated.candidates.len(), 1);
-        assert_eq!(generated.candidates[0].origin, CandidateOrigin::RecurringFailure);
-        assert!(generated.candidates[0].question.contains("2 fallos registrados"));
+        assert_eq!(
+            generated.candidates[0].origin,
+            CandidateOrigin::RecurringFailure
+        );
+        assert!(generated.candidates[0]
+            .question
+            .contains("2 fallos registrados"));
         generated.candidates[0].validate(3).unwrap();
     }
 
@@ -403,9 +472,17 @@ mod tests {
             rationale: "duplicate review".into(),
         };
         let generated = generate_curiosity_questions(
-            &conn, &ReflectionReport { records_inspected: 0, proposals: vec![duplicate], truncated: false },
-            &jobs, &QuestionGenerationPolicy::default(), 500,
-        ).unwrap();
+            &conn,
+            &ReflectionReport {
+                records_inspected: 0,
+                proposals: vec![duplicate],
+                truncated: false,
+            },
+            &jobs,
+            &QuestionGenerationPolicy::default(),
+            500,
+        )
+        .unwrap();
         assert!(generated.candidates.is_empty());
         assert_eq!(generated.skipped_non_actionable, 1);
     }
