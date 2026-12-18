@@ -482,6 +482,7 @@ fn call_chat(
     messages: &[ChatMessage],
     max_tokens: usize,
     timeout: Duration,
+    cancel: &AtomicBool,
 ) -> Result<ChatCompletion> {
     let request = ChatRequest {
         model: "qwen3.5-0.8b",
@@ -491,7 +492,9 @@ fn call_chat(
         stream: false,
     };
     let body = serde_json::to_vec(&request)?;
-    let (status, response) = http_request(address, "POST", "/v1/chat/completions", &body, timeout)?;
+    let (status, response) = http_request_with_cancel(
+        address, "POST", "/v1/chat/completions", &body, timeout, Some(cancel),
+    )?;
     if !(200..300).contains(&status) {
         let message = String::from_utf8_lossy(&response);
         return Err(anyhow!(
