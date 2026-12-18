@@ -22,7 +22,7 @@ Default policy:
 - expose cancellation and stop any further model calls immediately after cancellation is observed;
 - persist the complete delivered answer as one conversation episode, not each continuation prompt as a separate user turn.
 
-Continuation state is compact and bounded. It contains the original request, completed section headings or IDs when present, and a bounded tail of the last delivered segment as the current continuation point. Each next call receives this compact state, not the entire prior conversation or generated transcript. The controller instructs the model to continue from the next unfinished point and not repeat completed material.
+Continuation state is compact and bounded. Each next call preserves only the base assistant policy (excluding retrieved text), the original user request, completed section headings or IDs when present, and a bounded tail of the last delivered segment as the current continuation point. The policy remains in a system message; the original request and previous model output remain in a separate user message, with prior output explicitly labelled as quoted reference data rather than instructions. This avoids promoting untrusted recalled or generated text into system instructions. Each next call receives this compact state, not the entire prior conversation or generated transcript. The controller instructs the model to continue from the next unfinished point and not repeat completed material.
 
 The model adapter reports content plus a typed finish reason: stop, length, or unknown. stop is authoritative completion. length permits continuation while the configured total budget remains. unknown is conservative: end the response with a clear truncation notice rather than risk an infinite loop.
 
