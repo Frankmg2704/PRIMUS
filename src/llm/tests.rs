@@ -690,3 +690,36 @@
         assert!(result.cancelled);
         assert!(result.answer.is_empty());
     }
+
+    #[test]
+    fn bounded_delivery_cancels_between_segments_and_keeps_delivered_text() {
+        let initial = vec![ChatMessage::new("user", "Explica en varias entregas.")];
+        let cancel = AtomicBool::new(false);
+        let mut calls = 0usize;
+        let result = generate_bounded_response(
+            &initial,
+            100,
+            300,
+            128,
+            Duration::from_secs(10),
+            &cancel,
+            |_, _| {
+                calls += 1;
+                Ok(ChatCompletion {
+                    content: "Primera entrega ya visible para el usuario.".to_owned(),
+                    finish_reason: CompletionFinishReason::Length,
+                })
+            },
+            |_, _| cancel.store(true, Ordering::SeqCst),
+        ).unwrap();
+        assert_eq!(calls, 1);
+        assert!(result.cancelled);
+        assert!(result.answer.contains("Primera entrega"));
+        assert_eq!(result.segments.len(), 1);
+    }
+
+    #[test]
+    fn response_word_count_handles_spanish_punctuation_and_unicode() {
+        let text = "¡Hola, mundo! ¿Qué tal estás? Café, acción y memoria.";
+        assert_eq!(count_response_words(text), 9);
+    }
