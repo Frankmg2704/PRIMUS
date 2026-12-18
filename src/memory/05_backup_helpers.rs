@@ -198,6 +198,7 @@ fn optional_table_count(conn: &Connection, table: &str) -> Result<i64> {
     Ok(conn.query_row(&sql, [], |row| row.get(0))?)
 }
 
+#[derive(Debug, PartialEq, Eq)]
 struct DatabaseContentCounts {
     knowledge: i64,
     evidence: i64,
