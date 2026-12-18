@@ -154,10 +154,17 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Split-Path -Parent $db) | Out-Null
           $prompt = "Responde exactamente con PRIMUS_OK y nada más. La etiqueta de persistencia es MEMORYPROBE2026."
           $chatInput = @($prompt, "/salir") -join "`n"
-          $chatOutput = @($chatInput | & $exe --db $db chat --model $model --llama-server $env:PRIMUS_LLAMA_SERVER --threads 2 --context 1024 --max-tokens 64 --timeout-secs 300 2>&1 | ForEach-Object { [string]$_ })
+          $chatOutput = @($chatInput | & $exe --db $db chat --model $model --llama-server $env:PRIMUS_LLAMA_SERVER --threads 2 --context 1024 --max-tokens 128 --timeout-secs 300 2>&1 | ForEach-Object { [string]$_ })
           $chatExit = $LASTEXITCODE
           $chatText = $chatOutput -join "`n"
           $chatText | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP "primus-qwen-inference.txt") -Encoding UTF8
+          $logMatch = [regex]::Match($chatText, "Registro técnico:\\s*(.+)")
+          if ($logMatch.Success) {
+            $serverLog = $logMatch.Groups[1].Value.Trim()
+            if (Test-Path -LiteralPath $serverLog) {
+              Copy-Item -LiteralPath $serverLog -Destination (Join-Path $env:RUNNER_TEMP "primus-llama-server.log") -Force
+            }
+          }
           if ($chatExit -ne 0) { throw "Qwen chat exited with code $chatExit. $chatText" }
           if ($chatText -notmatch "PRIMUS_OK") { throw "The model did not return the expected PRIMUS_OK marker. $chatText" }
           $searchOutput = @(& $exe --db $db search MEMORYPROBE2026 2>&1 | ForEach-Object { [string]$_ })
@@ -174,6 +181,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: primus-qwen-inference-log
-          path: ${{ runner.temp }}/primus-qwen-inference.txt
+          path: |
+            ${{ runner.temp }}/primus-qwen-inference.txt
+            ${{ runner.temp }}/primus-llama-server.log
           if-no-files-found: ignore
           retention-days: 14
