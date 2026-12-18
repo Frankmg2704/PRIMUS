@@ -4,7 +4,6 @@ use super::super::persistence_types::{
 use super::super::{CuriosityBudget, CuriosityCandidate, CuriosityCost, CuriosityPolicy};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection, OptionalExtension};
-use serde_json::json;
 use uuid::Uuid;
 
 pub(super) struct RawSession {
@@ -290,14 +289,3 @@ pub(super) fn apply_cooldown(
     Ok(())
 }
 
-pub(super) fn cost_from_session(session: &PersistedCuriositySession) -> CuriosityBudget {
-    session.budget
-}
-
-pub(super) fn json_event(value: impl serde::Serialize) -> Result<serde_json::Value> {
-    Ok(serde_json::to_value(value)?)
-}
-
-pub(super) fn cooldown_details(reason: &str) -> serde_json::Value {
-    json!({ "reason": reason })
-}
