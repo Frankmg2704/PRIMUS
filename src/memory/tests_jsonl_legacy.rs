@@ -116,6 +116,8 @@ fn jsonl_import_rejects_research_request_status_event_mismatch() {
     let imported_path = temp.path().join("must-not-import-research.db");
     let tampered_actor_path = temp.path().join("research-tampered-actor.jsonl");
     let imported_actor_path = temp.path().join("must-not-import-research-actor.db");
+    let tampered_trust_path = temp.path().join("research-tampered-trust.jsonl");
+    let imported_trust_path = temp.path().join("must-not-import-research-trust.db");
 
     let source = open_database(&source_path).unwrap();
     let candidate = CuriosityCandidate {
@@ -182,5 +184,17 @@ fn jsonl_import_rejects_research_request_status_event_mismatch() {
     );
     assert!(import_jsonl_database(&tampered_actor_path, &imported_actor_path).is_err());
     assert!(!imported_actor_path.exists());
+
+    // The digest may be correct while the trust label has been forged.
+    rewrite_jsonl_entity_field(
+        &export_path,
+        &tampered_trust_path,
+        "research_request_event",
+        1,
+        "trust_state",
+        "curated",
+    );
+    assert!(import_jsonl_database(&tampered_trust_path, &imported_trust_path).is_err());
+    assert!(!imported_trust_path.exists());
 }
 
