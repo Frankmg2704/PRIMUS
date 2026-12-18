@@ -43,7 +43,14 @@ pub fn import_jsonl_database(
     }
 
     let validated = read_validated_jsonl(source)?;
-    let legacy_schema_migration = !validated.schema_migrations.iter().any(|record| record.version == 3);
+    let existing_migrations = validated
+        .schema_migrations
+        .iter()
+        .map(|record| record.version)
+        .collect::<HashSet<_>>();
+    let missing_migrations = (3..=4)
+        .filter(|version| !existing_migrations.contains(version))
+        .collect::<Vec<_>>();
     ensure_database_parent(destination)?;
 
     let parent = destination
@@ -83,21 +90,25 @@ pub fn import_jsonl_database(
                 )?;
             }
 
-            if legacy_schema_migration {
+            for version in &missing_migrations {
                 tx.execute(
-                    "INSERT INTO schema_migrations(version, applied_at) VALUES (3, ?1)",
-                    [now_unix()?],
+                    "INSERT INTO schema_migrations(version, applied_at) VALUES (?1, ?2)",
+                    params![version, now_unix()?],
                 )?;
                 insert_audit_event(
                     &tx,
                     AuditEvent {
                         entity_type: "schema",
-                        entity_id: "3",
+                        entity_id: if *version == 3 { "3" } else { "4" },
                         event_type: "schema_migrated",
                         actor: "migration",
-                        reason: "Imported legacy JSONL and upgraded the database to schema v3.",
-                        from_value: Some("2"),
-                        to_value: Some("3"),
+                        reason: if *version == 3 {
+                            "Imported legacy JSONL and upgraded the database to schema v3."
+                        } else {
+                            "Imported legacy JSONL and upgraded the database to schema v4 with durable research requests."
+                        },
+                        from_value: Some(if *version == 3 { "2" } else { "3" }),
+                        to_value: Some(if *version == 3 { "3" } else { "4" }),
                     },
                 )?;
             }
@@ -183,6 +194,31 @@ pub fn import_jsonl_database(
                      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![
                         record.event_id, record.session_id, record.event_type,
+                        record.actor, record.occurred_at_ms, record.details_json
+                    ],
+                )?;
+            }
+
+            for record in &validated.research_requests {
+                tx.execute(
+                    "INSERT INTO curiosity_research_requests(
+                        id, candidate_id, question, rationale, requested_at_ms,
+                        expires_at_ms, updated_at_ms, version, status
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    params![
+                        record.id, record.candidate_id, record.question, record.rationale,
+                        record.requested_at_ms, record.expires_at_ms, record.updated_at_ms,
+                        record.version, record.status
+                    ],
+                )?;
+            }
+            for record in &validated.research_request_events {
+                tx.execute(
+                    "INSERT INTO curiosity_research_request_events(
+                        event_id, request_id, event_type, actor, occurred_at_ms, details_json
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    params![
+                        record.event_id, record.request_id, record.event_type,
                         record.actor, record.occurred_at_ms, record.details_json
                     ],
                 )?;
@@ -283,10 +319,8 @@ pub fn import_jsonl_database(
         )
         .context("rebuilding FTS5 index after JSONL import")?;
         let mut expected_counts = validated.header.counts.clone();
-        if legacy_schema_migration {
-            expected_counts.schema_migrations += 1;
-            expected_counts.audit_events += 1;
-        }
+        expected_counts.schema_migrations += missing_migrations.len() as u64;
+        expected_counts.audit_events += missing_migrations.len() as u64;
         validate_imported_database(&conn, &expected_counts)?;
 
         let busy: i64 = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))?;
