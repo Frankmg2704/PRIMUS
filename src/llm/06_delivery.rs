@@ -46,6 +46,15 @@ fn word_spans(value: &str) -> Vec<(usize, usize)> {
     spans
 }
 
+fn take_first_response_words(value: &str, max_words: usize) -> String {
+    let spans = word_spans(value);
+    if max_words == 0 || spans.is_empty() {
+        return String::new();
+    }
+    let end = spans[max_words.min(spans.len()) - 1].1;
+    value[..end].trim().to_owned()
+}
+
 fn split_response_deliveries(value: &str, max_words: usize) -> Vec<String> {
     if max_words == 0 || value.trim().is_empty() {
         return Vec::new();
@@ -107,7 +116,7 @@ fn compact_continuation_messages(
     for segment in delivered_segments {
         for line in segment.lines().map(str::trim) {
             if line.starts_with('#') || (line.len() <= 100 && line.ends_with(':')) {
-                if completed_headings.len() < 20 && !completed_headings.iter().any(|item| item == line) {
+                if completed_headings.len() < 20 && !completed_headings.iter().any(|item| item.as_str() == line) {
                     completed_headings.push(line.to_owned());
                 }
             }
@@ -201,7 +210,7 @@ where
                 break;
             }
             let final_delivery = if words > left {
-                split_response_deliveries(&delivery, left).into_iter().next().unwrap_or_default()
+                take_first_response_words(&delivery, left)
             } else {
                 delivery
             };
