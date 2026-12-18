@@ -6,6 +6,18 @@ fn build_memory_confirmation(input: &str) -> Option<String> {
         return None;
     }
 
+    // Only treat a leading imperative as a memory command. A quoted command
+    // elsewhere in a sentence is ordinary conversation, not an instruction.
+    let mut command_input = trimmed_input;
+    let mut normalized = command_input.to_lowercase();
+    for polite_prefix in ["por favor, ", "por favor "] {
+        if normalized.starts_with(polite_prefix) {
+            command_input = command_input.get(polite_prefix.len()..)?;
+            normalized = normalized.get(polite_prefix.len()..)?.to_owned();
+            break;
+        }
+    }
+
     const COMMANDS: &[&str] = &[
         "no olvides",
         "ten presente",
@@ -17,31 +29,14 @@ fn build_memory_confirmation(input: &str) -> Option<String> {
         "anota",
         "apunta",
     ];
-    let normalized = input.to_lowercase();
-    let mut command_end = None;
-
-    for command in COMMANDS {
-        for (start, _) in normalized.match_indices(command) {
-            let end = start + command.len();
-            let left_boundary = normalized[..start]
-                .chars()
-                .next_back()
-                .is_none_or(|character| !character.is_alphanumeric());
-            let right_boundary = normalized[end..]
-                .chars()
+    let command = COMMANDS.iter().find(|command| {
+        normalized.strip_prefix(**command).is_some_and(|tail| {
+            tail.chars()
                 .next()
-                .is_none_or(|character| !character.is_alphanumeric());
-            if left_boundary && right_boundary {
-                command_end = Some(end);
-                break;
-            }
-        }
-        if command_end.is_some() {
-            break;
-        }
-    }
-
-    let mut value = input.get(command_end?..)?.trim();
+                .is_none_or(|character| !character.is_alphanumeric())
+        })
+    })?;
+    let mut value = command_input.get(command.len()..)?.trim();
     let normalized_value = value.to_lowercase();
 
     // These are references to conversation history, not instructions to save
