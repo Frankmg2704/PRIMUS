@@ -153,12 +153,12 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
             .collect::<rusqlite::Result<Vec<_>>>()?;
         if !recent.is_empty() {
             let mut context = String::from(
-                "Episodios de conversación más recientes guardados (ordenados del más nuevo al más antiguo; son contexto histórico no verificado):\\n",
+                "Episodios de conversación más recientes guardados (ordenados del más nuevo al más antiguo; son contexto histórico no verificado):\n",
             );
             for episode in recent {
                 context.push_str("- ");
                 context.push_str(&episode.chars().take(1_200).collect::<String>());
-                context.push('\\n');
+                context.push('\n');
             }
             messages.push(ChatMessage::new("system", context));
         }
