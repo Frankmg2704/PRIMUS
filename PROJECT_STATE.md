@@ -4,7 +4,7 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-18  
-**Current work branch:** `feature/bounded-local-research`  
+**Current work branch:** `feature/curiosity-cycle-orchestration`  
 **Validated memory-core baseline:** `stable/v0.1.0-memory-core`  
 **Memory implementation branch:** `prototype/desktop-core`  
 **Integration branch:** `develop` (staged consolidation; only validated work is merged here)  
@@ -14,7 +14,7 @@
 
 ## 0. Current integration checkpoint — 2026-12-18
 
-**Integrated branch:** `develop` contains desktop controls/installer, deterministic backend memory capture, conversational recall/provenance, durable request-only curiosity, bounded progressive chat responses (PR #17), and deterministic curiosity-question generation (PR #18). `main` remains untouched and release-only.
+**Integrated branch:** `develop` contains desktop controls/installer, deterministic backend memory capture, conversational recall/provenance, durable request-only curiosity, bounded progressive chat responses (PR #17), deterministic curiosity-question generation (PR #18), bounded local evidence retrieval (PR #19), and a persistent local research worker with cancellation/budget reconciliation (PR #20). `main` remains untouched and release-only.
 
 ### Conversational memory / retrieval
 
@@ -28,7 +28,7 @@
 
 ### Curiosity and durable user handoff
 
-- Curiosity can now generate bounded deterministic question candidates from reflection signals and repeated explicit failures (PR #18, ADR-0019). It remains request-only for external information: no autonomous browser, HTTP, search, shell, external-tool or research-worker execution.
+- Curiosity generates bounded deterministic question candidates from reflection signals and repeated explicit failures (PR #18), can search local SQLite/FTS5 evidence with provenance (PR #19), and can execute one persisted local research job per worker call with lease ownership, cancellation checkpoints, budget reconciliation and append-only job events (PR #20). Reports remain untrusted retrieval output and explicitly ineligible for knowledge promotion. No external browser, HTTP, web search, shell, or plugin capability is enabled.
 - \`ResearchRequest\` is now durable in SQLite schema v4 through PR #11 (squash merge commit \`de08cbc5c5804e2bed033af0bca64184c1b73cc3ddd5515b4bccd6f287de2115\`).
 - Each request stores its candidate, question, rationale, creation/expiry, current status, update timestamp and version.
 - State transitions are terminal and auditable: \`pending -> supplied | declined | expired\`. Request identity/content cannot be rewritten, request/event rows cannot be deleted, and decision events cannot be updated.
@@ -61,16 +61,19 @@
 - The CLI tests verify that a supplied response is visible in request history with `trust_state=untrusted` and that no knowledge row is created. Manual interactive desktop acceptance remains pending.
 - No background expiry worker exists by design; requests become expired when a read/list or explicit expiry call materializes the deadline.
 - Manual PC tests remain: stop/restart and change context/threads, stop during/after generation, use the request queue/response handoff, close/reopen packaged PRIMUS and recall episodes, and measure CPU/RAM on the reference H81M-CT / i3-4170 / 8 GB system.
-- Next: complete the bounded local evidence research engine (ADR-0020) and connect it to durable curiosity job leases, cancellation, and session budgets in a separate validated slice. External research remains disabled unless a separate capability is explicitly authorized. Do not promote to `main` without explicit release approval.
+- Next: implement a host-controlled curiosity cycle that runs read-only reflection → bounded question generation → idempotent enqueue → at most one local worker execution. Do not add background polling or external capabilities. External research remains disabled unless separately authorized. Do not promote to `main` without explicit release approval.
 
 
-### Latest verified integration — PR #18 (2026-12-18)
+### Latest verified integration — PR #20 (2026-12-18)
 
-- PR #17 progressive long-form response delivery and PR #18 deterministic curiosity question generation are integrated into `develop`; `main` remains untouched.
+- PR #17 progressive long-form response delivery, PR #18 deterministic curiosity question generation, PR #19 bounded local evidence retrieval, and PR #20 persisted local research worker are integrated into `develop`; `main` remains untouched.
 - PR #18 merge commit: `7dae77cb1aa4f4c038e29788963b8666f86541fbe6cf2a804d87a82553f0c659`.
-- Validation on PR head `1e6b34d5bc3661e89e77da853e8f3ee569ca061dc68647ff7206e576dfcc28ac`: Windows Rust format/tests/Clippy/release/CLI smoke and benchmark/LAB-001 simulator/model-free smoke pilot passed; Qwen inference and Windows installer workflows passed.
-- The optional full multi-seed LAB-001 run was skipped. Manual visual acceptance on the owner's PC remains pending; CI results are not target-PC performance measurements.
-- ADR-0019 records the integrated status. The curiosity generator is deterministic, bounded, read-only and does not invoke models, network, research workers, or memory writes.
+- PR #19 local research engine merge commit: `3cafd985d8f02426621d82b009db9b0d0cf0712ddec8dad539bf497ef09e376c`.
+- PR #20 persistent worker merge commit: `2361a26b78188a85a24e08941a7397a9749b9b2fc35cabc2121683122f313dc3`.
+- PR #19 validation: Windows Rust format/tests/Clippy/release/CLI smoke and installer workflows passed.
+- PR #20 validation on head `372c1b3c133b08f80bae5d16052a374b4e3cd1f7a9f36ad3f0ba06a0b863ceeb`: Windows Rust format/full tests/Clippy/release/CLI smoke/benchmark/LAB-001 simulator/model-free smoke passed; installer GUI/package/install/launch/uninstall passed; real Qwen inference and cross-session recall passed.
+- The optional full multi-seed LAB-001 run was skipped. Manual visual acceptance and reference-PC resource measurements remain pending; CI results are not target-PC performance measurements.
+- ADR-0019–ADR-0021 record the integrated curiosity pipeline components. The local worker is bounded and read-only with respect to knowledge/evidence; it only persists the job report and scheduler events. It does not invoke models or external capabilities, and it cannot promote retrieved content.
 
 ## 1. Mission
 
