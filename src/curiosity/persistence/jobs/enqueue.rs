@@ -1,5 +1,7 @@
+use super::super::super::persistence_types::{
+    PersistedSessionState, PersistentEnqueueResult, PersistentEnqueueStatus,
+};
 use super::super::shared::{insert_job_event, load_job, load_session};
-use super::super::super::persistence_types::{PersistedSessionState, PersistentEnqueueResult, PersistentEnqueueStatus};
 use super::super::super::CuriosityCandidate;
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -13,7 +15,9 @@ pub fn enqueue_curiosity_job(
     now_ms: u64,
 ) -> Result<PersistentEnqueueResult> {
     if idempotency_key.trim().is_empty() || idempotency_key.len() > 128 {
-        return Err(anyhow!("idempotency key is required and must be at most 128 bytes"));
+        return Err(anyhow!(
+            "idempotency key is required and must be at most 128 bytes"
+        ));
     }
     let tx = conn.unchecked_transaction()?;
     if let Some(existing_id) = tx
