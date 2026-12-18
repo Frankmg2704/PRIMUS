@@ -100,3 +100,49 @@
         assert!(result.is_err());
     }
 
+
+    #[test]
+    fn retrieves_same_session_episode_with_natural_language_question() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("primus-test.db");
+        let conn = primus::open_database(database).unwrap();
+
+        persist_chat_turn(
+            &conn,
+            "Recuerda esta palabra de prueba: NARANJA-731.",
+            "La palabra de prueba es NARANJA-731.",
+        );
+
+        let context = build_context_messages(
+            &conn,
+            "¿Qué palabra te dije que recordaras?",
+        )
+        .unwrap();
+        assert!(
+            context.iter().any(|message| message.content.contains("NARANJA-731")),
+            "same-session retrieval context must include the saved test marker"
+        );
+    }
+
+    #[test]
+    fn retrieves_previous_conversation_episode_by_temporal_intent() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("primus-test.db");
+        let conn = primus::open_database(database).unwrap();
+
+        persist_chat_turn(
+            &conn,
+            "Recuerda esta palabra de prueba: NARANJA-731.",
+            "La palabra de prueba es NARANJA-731.",
+        );
+
+        let context = build_context_messages(
+            &conn,
+            "¿Qué palabra de prueba te dije en la conversación anterior?",
+        )
+        .unwrap();
+        assert!(
+            context.iter().any(|message| message.content.contains("NARANJA-731")),
+            "previous-conversation retrieval must include the most recent saved episode"
+        );
+    }
