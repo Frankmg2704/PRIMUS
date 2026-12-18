@@ -163,7 +163,7 @@ where
     let original_request = initial_messages.last().map(|message| message.content.as_str()).unwrap_or_default();
     let max_calls = MAX_DELIVERY_CALLS;
     let mut request_messages = initial_messages.to_vec();
-    let mut segments = Vec::new();
+    let mut segments: Vec<String> = Vec::new();
     let mut answer = String::new();
     let mut total_words = 0usize;
     let mut calls = 0usize;
