@@ -169,8 +169,7 @@ fn reject_queued_jobs(
             "SELECT id, dedupe_key FROM curiosity_jobs
              WHERE session_id = ?1 AND state = 'queued'",
         )?;
-        let rows =
-            statement.query_map([&session.id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let rows = statement.query_map([&session.id], |row| Ok((row.get(0)?, row.get(1)?)))?;
         rows.collect::<rusqlite::Result<Vec<_>>>()?
     };
     for (job_id, dedupe_key) in queued {
