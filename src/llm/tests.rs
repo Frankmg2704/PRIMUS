@@ -473,7 +473,7 @@
     #[test]
     fn response_overlap_removal_drops_repeated_continuation_prefix() {
         let previous = "uno dos tres cuatro cinco seis siete ocho nueve diez once doce";
-        let next = "siete ocho nueve diez once doce trece catorce quince";
+        let next = "cinco seis siete ocho nueve diez once doce trece catorce quince";
         assert_eq!(remove_repeated_prefix(previous, next), "trece catorce quince");
     }
 
