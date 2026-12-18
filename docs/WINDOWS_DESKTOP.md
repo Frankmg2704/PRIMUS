@@ -55,3 +55,8 @@ The Windows workflow also offers an opt-in `run_qwen_inference` dispatch input. 
 ## Bounded long-response delivery
 
 The chat controller reads the model's finish reason and only requests another segment when the model reports a length-limited completion. It keeps the original request, completed headings, and a bounded tail of the previous segment rather than replaying the whole transcript. It removes a detected repeated prefix, caps each delivery and the total response, enforces a maximum of eight model calls and a total deadline, and stores the assembled delivered answer as one unverified conversation episode. If the model's finish reason is unknown, it stops conservatively rather than guessing that more content is needed.
+
+
+## Bounded long-response delivery
+
+The chat controller reads the model's finish reason and only requests another segment when the model reports a length-limited completion. It keeps the original request, completed headings, and a bounded tail of the previous segment rather than replaying the whole transcript. It removes a detected repeated prefix, caps each delivery and the total response, enforces a maximum of eight model calls and a total deadline, and stores the assembled delivered answer as one unverified conversation episode. If the model's finish reason is unknown, it stops conservatively rather than guessing that more content is needed.
