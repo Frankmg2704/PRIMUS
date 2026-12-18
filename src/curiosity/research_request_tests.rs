@@ -25,6 +25,7 @@ fn research_request_rejects_invalid_and_unbounded_inputs() {
     assert!(ResearchRequest::from_candidate("", &candidate, "reason", 1, 10).is_err());
     assert!(ResearchRequest::from_candidate("id", &candidate, " ", 1, 10).is_err());
     assert!(ResearchRequest::from_candidate("id", &candidate, "reason", 1, 0).is_err());
+    assert!(ResearchRequest::from_candidate("id", &candidate, "reason", 1, MAX_RESEARCH_REQUEST_LIFETIME_MS + 1).is_err());
     assert!(ResearchRequest::from_candidate("id", &candidate, "reason", u64::MAX, 1).is_err());
 }
 

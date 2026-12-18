@@ -6,6 +6,7 @@
 use super::CuriosityCandidate;
 
 pub const AUTONOMOUS_EXTERNAL_RESEARCH_ENABLED: bool = false;
+pub const MAX_RESEARCH_REQUEST_LIFETIME_MS: u64 = 30 * 24 * 60 * 60 * 1_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResearchRequestStatus {
@@ -39,14 +40,17 @@ impl ResearchRequest {
         if id.trim().is_empty() || id.len() > 128 {
             return Err("research request ID is required and must be at most 128 bytes".into());
         }
+        if candidate.id.trim().is_empty() || candidate.id.len() > 128 {
+            return Err("source curiosity candidate ID is required and must be at most 128 bytes".into());
+        }
         if rationale.trim().is_empty() || rationale.len() > 2_000 {
             return Err("research request rationale is required and must be at most 2000 bytes".into());
         }
         if candidate.question.trim().is_empty() || candidate.question.len() > 2_000 {
             return Err("research question is required and must be at most 2000 bytes".into());
         }
-        if lifetime_ms == 0 {
-            return Err("research request lifetime must be greater than zero".into());
+        if lifetime_ms == 0 || lifetime_ms > MAX_RESEARCH_REQUEST_LIFETIME_MS {
+            return Err("research request lifetime must be between 1 ms and 30 days".into());
         }
         let expires_at_ms = requested_at_ms
             .checked_add(lifetime_ms)
