@@ -349,7 +349,7 @@
         );
     }
 
-#[test]
+    #[test]
     fn attributes_identifier_returned_from_recent_episode_context() {
         let messages = vec![ChatMessage::new(
             "system",
