@@ -103,7 +103,7 @@ def make_task(
         "warehouse_id": TypedValue(_opaque("WH", rng), "warehouse_id"),
         "quantity": TypedValue(rng.randint(1, 24), "integer"),
     }
-    features = {"risk_score": risk_score, "region": region}
+    features = {"risk_score": risk_score, "region": region, "context_nonce": _opaque("CTX", rng)}
 
     def p(*keys: str) -> dict[str, TypedValue]:
         return {key: parameters[key] for key in keys}
@@ -169,7 +169,7 @@ def make_incident_task(
         "host_id": TypedValue(_opaque("HOST", rng), "host_id"),
         "impact_count": TypedValue(rng.randint(1, 500), "integer"),
     }
-    features = {"severity": severity, "environment": environment}
+    features = {"severity": severity, "environment": environment, "context_nonce": _opaque("CTX", rng)}
 
     def p(*keys: str) -> dict[str, TypedValue]:
         return {key: parameters[key] for key in keys}
