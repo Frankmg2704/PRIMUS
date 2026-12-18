@@ -44,6 +44,16 @@
     }
 
     #[test]
+    fn retrieval_terms_prioritize_exact_alphanumeric_identifiers() {
+        let terms = retrieval_terms(
+            "¿Qué significa memoria persistente? Repite literalmente MEMORYPROBE2026 y COBALTO731."
+        );
+        assert_eq!(terms.first().map(String::as_str), Some("MEMORYPROBE2026"));
+        assert!(terms.iter().any(|term| term == "COBALTO731"));
+        assert!(terms.len() > 5);
+    }
+
+    #[test]
     fn chat_assembly_keeps_exactly_one_system_message_at_the_beginning() {
         let history = vec![
             ChatMessage::new("user", "Hola"),
