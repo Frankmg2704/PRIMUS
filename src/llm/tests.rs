@@ -415,4 +415,3 @@
         );
         assert_eq!(answer, "El instalador de PRIMUS usa Inno Setup.");
     }
-
