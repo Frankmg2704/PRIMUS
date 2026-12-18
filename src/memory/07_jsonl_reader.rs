@@ -470,31 +470,16 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         }
     }
 
-    validate_curiosity_references(
+    validate_all_jsonl_references(
         &curiosity_sessions,
         &curiosity_jobs,
         &curiosity_cooldowns,
         &curiosity_job_events,
         &curiosity_session_events,
+        &audit_events,
+        &knowledge_ids,
+        &evidence_ids,
     )?;
-
-    for event in &audit_events {
-        match event.entity_type.as_str() {
-            "knowledge" if !knowledge_ids.contains(&event.entity_id) => {
-                return Err(anyhow!("JSONL audit event references missing knowledge"));
-            }
-            "evidence" if !evidence_ids.contains(&event.entity_id) => {
-                return Err(anyhow!("JSONL audit event references missing evidence"));
-            }
-            "schema" if !matches!(event.entity_id.as_str(), "1" | "2" | "3") => {
-                return Err(anyhow!(
-                    "JSONL audit event references an unknown schema version"
-                ));
-            }
-            "schema" | "knowledge" | "evidence" => {}
-            _ => return Err(anyhow!("JSONL audit event has an unsupported entity type")),
-        }
-    }
 
     Ok(ValidatedJsonl {
         header,
