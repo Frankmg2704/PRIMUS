@@ -158,14 +158,15 @@ pub fn run_chat(
             delivery_words,
             max_response_words,
             max_tokens,
+            Duration::from_secs(timeout_secs),
             Duration::from_secs(timeout_secs.saturating_mul(3).min(900)),
             &cancel_requested,
-            |request_messages, token_limit| {
+            |request_messages, token_limit, call_timeout| {
                 let mut completion = call_chat(
                     &address,
                     request_messages,
                     token_limit,
-                    Duration::from_secs(timeout_secs),
+                    call_timeout,
                     &cancel_requested,
                 )?;
                 if first_completion {
