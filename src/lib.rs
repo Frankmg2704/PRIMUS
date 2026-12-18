@@ -21,4 +21,5 @@ mod tests {
     include!("memory/tests_backup.rs");
     include!("memory/tests_jsonl_roundtrip.rs");
     include!("memory/tests_jsonl_rejection.rs");
+    include!("memory/tests_jsonl_legacy.rs");
 }
