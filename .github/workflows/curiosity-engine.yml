@@ -42,3 +42,19 @@ jobs:
 
       - name: Build release CLI
         run: cargo build --release --locked
+
+      - name: Compare curiosity ranking against fixed baselines
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP "curiosity-policy-benchmark.json"
+          cargo run --release --locked --bin curiosity-benchmark -- --seeds 100 --output $output
+          if ($LASTEXITCODE -ne 0) { throw "Curiosity ranking benchmark failed." }
+          "CURIOSITY_BENCHMARK_PATH=$output" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Upload curiosity benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: primus-curiosity-ranking-benchmark
+          path: ${{ runner.temp }}/curiosity-policy-benchmark.json
+          if-no-files-found: error
+          retention-days: 30
