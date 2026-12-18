@@ -140,6 +140,7 @@ fn generate_bounded_response<F, D>(
     delivery_words: usize,
     max_response_words: usize,
     max_tokens_per_call: usize,
+    overall_timeout: Duration,
     mut call: F,
     mut on_delivery: D,
 ) -> Result<DeliveredResponse>
@@ -163,11 +164,17 @@ where
     let mut answer = String::new();
     let mut total_words = 0usize;
     let mut calls = 0usize;
+    let started_at = Instant::now();
     let mut completed = false;
     let mut limit_reached = false;
     let mut warning = None;
 
     loop {
+        if started_at.elapsed() >= overall_timeout {
+            limit_reached = true;
+            warning = Some("Se alcanzó el tiempo máximo total de esta respuesta.".to_owned());
+            break;
+        }
         if calls >= max_calls {
             limit_reached = true;
             warning = Some("Se alcanzó el límite de continuaciones configurado.".to_owned());
