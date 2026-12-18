@@ -198,6 +198,8 @@ internal sealed partial class MainWindow
         refresh.Enabled = !active;
         threads.Enabled = !active;
         context.Enabled = !active;
+        deliveryWords.Enabled = !active;
+        maxResponseWords.Enabled = !active;
         modelReady = false;
         SetGenerating(false);
     }
