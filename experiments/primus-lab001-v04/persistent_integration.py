@@ -16,7 +16,7 @@ from typing import Any
 from graph_lab import (
     ProcedureRecord, ProcedureStatus, build_applicability_model,
     create_revision, derive_candidate, evaluate_blind_holdout,
-    is_procedure_in_scope, make_task, mark_contested, promote_candidate,
+    is_task_in_scope, make_incident_task, make_task, mark_contested, promote_candidate,
     validate_candidate,
 )
 
@@ -169,14 +169,18 @@ def assert_answerable(cli: PrimusCli, claim_id: str, stage: str) -> None:
         raise AssertionError(f"Expected active supported procedure at {stage}:\n{output}")
 
 
-def execute(exe: Path, output_dir: Path, seed: int) -> dict[str, Any]:
+def execute(exe: Path, output_dir: Path, seed: int, family: str = "order_flow") -> dict[str, Any]:
     output_dir = output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     if any(output_dir.iterdir()):
         raise FileExistsError(f"output directory must be empty: {output_dir}")
 
+    if family not in {"order_flow", "incident_flow"}:
+        raise ValueError(f"Unsupported LAB-001 task family: {family}")
+    task_factory = make_task if family == "order_flow" else make_incident_task
     report: dict[str, Any] = {
         "experiment": "PRIMUS-LAB-001-v0.4-persistence",
+        "family": family,
         "seed": seed,
         "model_calls": 0,
         "network_calls": 0,
@@ -190,8 +194,8 @@ def execute(exe: Path, output_dir: Path, seed: int) -> dict[str, Any]:
         cli = PrimusCli(exe, db)
         cli.run("init")
 
-        training = [make_task("train", i, seed) for i in range(100)]
-        eligible = [task for task in training if is_procedure_in_scope(task)]
+        training = [task_factory("train", i, seed) for i in range(100)]
+        eligible = [task for task in training if is_task_in_scope(task)]
         if len(eligible) < 8:
             raise RuntimeError("Insufficient in-scope training episodes")
 
@@ -206,7 +210,7 @@ def execute(exe: Path, output_dir: Path, seed: int) -> dict[str, Any]:
 
         applicability = build_applicability_model(training)
         validation_tasks = [
-            make_task("validation", i, seed + 1) for i in range(80)
+            task_factory("validation", i, seed + 1) for i in range(80)
         ]
         python_v1 = ProcedureRecord(candidate, version=1)
         validation_v1 = validate_candidate(
@@ -241,7 +245,7 @@ def execute(exe: Path, output_dir: Path, seed: int) -> dict[str, Any]:
         )
         assert_answerable(cli, v1_id, "validated v1")
 
-        holdout = [make_task("holdout", i, seed + 2) for i in range(100)]
+        holdout = [task_factory("holdout", i, seed + 2) for i in range(100)]
         holdout_report = evaluate_blind_holdout(python_v1, applicability, holdout)
         if holdout_report["holdout_used_for_updates"]:
             raise AssertionError("Blind holdout must remain read-only.")
@@ -280,7 +284,7 @@ def execute(exe: Path, output_dir: Path, seed: int) -> dict[str, Any]:
         validation_v2 = validate_candidate(
             python_v2,
             applicability,
-            [make_task("revision-validation", i, seed + 3) for i in range(80)],
+            [task_factory("revision-validation", i, seed + 3) for i in range(80)],
         )
         if not validation_v2.passed:
             raise RuntimeError(f"v2 validation gate failed: {validation_v2!r}")
@@ -393,9 +397,10 @@ def main() -> int:
     parser.add_argument("--exe", required=True, help="Built PRIMUS executable.")
     parser.add_argument("--output", required=True, help="Empty output directory.")
     parser.add_argument("--seed", type=int, default=4201)
+    parser.add_argument("--family", choices=("order_flow", "incident_flow"), default="order_flow")
     args = parser.parse_args()
     try:
-        execute(Path(args.exe), Path(args.output), args.seed)
+        execute(Path(args.exe), Path(args.output), args.seed, args.family)
     except Exception as exc:
         print(f"PRIMUS-LAB-001 v0.4 PERSISTENCE FAILED: {exc}", file=sys.stderr)
         return 1
