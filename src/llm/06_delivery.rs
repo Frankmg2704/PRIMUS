@@ -18,8 +18,6 @@ struct ChatCompletion {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct DeliveredResponse {
     answer: String,
-    segments: Vec<String>,
-    completed: bool,
     limit_reached: bool,
     cancelled: bool,
     warning: Option<String>,
@@ -191,7 +189,6 @@ where
     let mut total_words = 0usize;
     let mut calls = 0usize;
     let started_at = Instant::now();
-    let mut completed = false;
     let mut limit_reached = false;
     let mut cancelled = false;
     let mut warning = None;
@@ -291,7 +288,7 @@ where
             break;
         }
         match completion.finish_reason {
-            CompletionFinishReason::Stop => { completed = true; break; }
+            CompletionFinishReason::Stop => break,
             CompletionFinishReason::Unknown => {
                 warning = Some("El modelo no indicó si terminó o si truncó la respuesta; no se continuará automáticamente.".to_owned());
                 break;
@@ -311,5 +308,5 @@ where
         }
     }
 
-    Ok(DeliveredResponse { answer, segments, completed, limit_reached, cancelled, warning })
+    Ok(DeliveredResponse { answer, limit_reached, cancelled, warning })
 }
