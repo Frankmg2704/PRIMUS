@@ -123,7 +123,7 @@ enum Command {
         threads: usize,
         #[arg(long, default_value_t = 2048)]
         context: usize,
-        #[arg(long, default_value_t = 128)]
+        #[arg(long, default_value_t = 384)]
         max_tokens: usize,
         #[arg(long, default_value_t = 180)]
         timeout_secs: u64,
