@@ -1,6 +1,6 @@
 use crate::curiosity::{
     create_research_request, get_research_request, list_research_request_events,
-    mark_research_request_supplied, CandidateOrigin, CuriosityCandidate, CuriosityCost,
+    submit_research_request_response, CandidateOrigin, CuriosityCandidate, CuriosityCost,
     ResearchRequest, ResearchRequestStatus,
 };
 
@@ -65,7 +65,13 @@ use crate::curiosity::{
         )
         .unwrap();
         create_research_request(&source, &research_request).unwrap();
-        assert!(mark_research_request_supplied(&source, &research_request.id, 2_000).unwrap());
+        assert!(submit_research_request_response(
+            &source,
+            &research_request.id,
+            "El dato aportado sigue siendo no confiable.",
+            2_000,
+        )
+        .unwrap());
 
         let supported = add_record(
             &source,
@@ -280,6 +286,13 @@ use crate::curiosity::{
         assert_eq!(restored_request_events.len(), 2);
         assert_eq!(restored_request_events[0].event_type, "request_created");
         assert_eq!(restored_request_events[1].event_type, "request_supplied");
+        let submission: serde_json::Value =
+            serde_json::from_str(&restored_request_events[1].details_json).unwrap();
+        assert_eq!(
+            submission["response_text"],
+            "El dato aportado sigue siendo no confiable."
+        );
+        assert_eq!(submission["trust_state"], "untrusted");
 
         assert_eq!(
             get_record(&imported, &supported.id)
