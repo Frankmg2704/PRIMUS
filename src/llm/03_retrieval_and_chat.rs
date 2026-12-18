@@ -29,6 +29,22 @@ fn retrieval_terms(input: &str) -> Vec<String> {
         .cloned()
         .collect::<Vec<_>>();
 
+    // Normalize compact identifiers such as COBALTO731 into the same
+    // hyphenated form that appears in user transcripts (COBALTO-731).
+    for term in &terms {
+        let boundary = term
+            .find(|character: char| character.is_ascii_digit())
+            .unwrap_or(term.len());
+        if boundary >= 3 && boundary < term.len() {
+            let (prefix, suffix) = term.split_at(boundary);
+            if prefix.chars().all(|ch| ch.is_ascii_uppercase())
+                && suffix.chars().all(|ch| ch.is_ascii_digit())
+            {
+                identifiers.push(format!("{prefix}-{suffix}"));
+            }
+        }
+    }
+
     let words = input
         .split(|character: char| !character.is_alphanumeric())
         .filter(|word| !word.is_empty())
@@ -63,20 +79,19 @@ fn retrieval_search_terms(terms: &[String]) -> Vec<String> {
             expanded.push(lower.clone());
         }
 
-        // Small, conservative Spanish inflection normalization. Keep the
-        // original token too, so this only broadens retrieval.
+        // Normalize plural forms before clitic endings: "modelos" must
+        // become "modelo", not "mode".
         let mut stem = lower.clone();
-        for suffix in ["lo", "la", "los", "las", "me", "te", "se"] {
-            if stem.ends_with(suffix) && stem.chars().count() > suffix.chars().count() + 3 {
-                stem.truncate(stem.len() - suffix.len());
-                break;
-            }
-        }
-        if stem == lower {
-            if stem.ends_with("es") && stem.chars().count() > 5 {
-                stem.truncate(stem.len() - 2);
-            } else if stem.ends_with('s') && stem.chars().count() > 4 {
-                stem.pop();
+        if stem.ends_with("es") && stem.chars().count() > 5 {
+            stem.truncate(stem.len() - 2);
+        } else if stem.ends_with('s') && stem.chars().count() > 4 {
+            stem.pop();
+        } else {
+            for suffix in ["lo", "la", "los", "las", "me", "te", "se"] {
+                if stem.ends_with(suffix) && stem.chars().count() > suffix.chars().count() + 3 {
+                    stem.truncate(stem.len() - suffix.len());
+                    break;
+                }
             }
         }
         if stem.chars().count() >= 3 && seen.insert(stem.clone()) {
