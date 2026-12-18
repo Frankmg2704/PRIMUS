@@ -204,7 +204,7 @@ fn start_server(
 
 fn emit_desktop_event(event: &str) {
     if std::env::var_os("PRIMUS_DESKTOP_EVENTS").is_some() {
-        println!("\\n[PRIMUS_EVENT:{event}]");
+        println!("\n[PRIMUS_EVENT:{event}]");
         let _ = io::stdout().flush();
     }
 }
