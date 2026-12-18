@@ -3,7 +3,7 @@ use super::super::super::persistence_types::{
 };
 use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
 use anyhow::{anyhow, Result};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, Transaction, TransactionBehavior};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -17,7 +17,7 @@ pub fn lease_next_curiosity_job(
         return Err(anyhow!("lease duration must be greater than zero"));
     }
     let lease_expires = now_ms.saturating_add(lease_duration_ms);
-    let tx = conn.unchecked_transaction()?;
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let Some(session) = load_session(&tx, session_id)? else {
         return Err(anyhow!("curiosity session does not exist"));
     };
