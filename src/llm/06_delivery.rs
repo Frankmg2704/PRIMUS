@@ -21,6 +21,7 @@ struct DeliveredResponse {
     segments: Vec<String>,
     completed: bool,
     limit_reached: bool,
+    cancelled: bool,
     warning: Option<String>,
 }
 
@@ -141,6 +142,7 @@ fn generate_bounded_response<F, D>(
     max_response_words: usize,
     max_tokens_per_call: usize,
     overall_timeout: Duration,
+    cancel: &AtomicBool,
     mut call: F,
     mut on_delivery: D,
 ) -> Result<DeliveredResponse>
@@ -167,9 +169,15 @@ where
     let started_at = Instant::now();
     let mut completed = false;
     let mut limit_reached = false;
+    let mut cancelled = false;
     let mut warning = None;
 
     loop {
+        if cancel.load(Ordering::SeqCst) {
+            cancelled = true;
+            warning = Some("Respuesta cancelada por el usuario.".to_owned());
+            break;
+        }
         if started_at.elapsed() >= overall_timeout {
             limit_reached = true;
             warning = Some("Se alcanzó el tiempo máximo total de esta respuesta.".to_owned());
@@ -183,6 +191,11 @@ where
         if calls > 0 { emit_desktop_event("GENERATION_CONTINUING"); }
         let completion = match call(&request_messages, max_tokens_per_call) {
             Ok(completion) => completion,
+            Err(error) if cancel.load(Ordering::SeqCst) => {
+                cancelled = true;
+                warning = Some("Respuesta cancelada por el usuario.".to_owned());
+                break;
+            }
             Err(error) if !segments.is_empty() => {
                 warning = Some(format!("La continuación se detuvo por un error: {error:#}"));
                 break;
@@ -190,6 +203,11 @@ where
             Err(error) => return Err(error),
         };
         calls += 1;
+        if cancel.load(Ordering::SeqCst) {
+            cancelled = true;
+            warning = Some("Respuesta cancelada por el usuario.".to_owned());
+            break;
+        }
         let content = if let Some(previous) = segments.last() {
             remove_repeated_prefix(previous, &completion.content)
         } else {
@@ -257,5 +275,5 @@ where
         }
     }
 
-    Ok(DeliveredResponse { answer, segments, completed, limit_reached, warning })
+    Ok(DeliveredResponse { answer, segments, completed, limit_reached, cancelled, warning })
 }
