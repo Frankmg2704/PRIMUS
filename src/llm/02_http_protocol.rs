@@ -108,7 +108,11 @@ fn extract_assistant_content(response: &[u8]) -> Result<String> {
         .ok_or_else(|| anyhow!("llama.cpp returned no assistant message: {}", value))?;
 
     if let Some(text) = content.as_str() {
-        return Ok(text.trim().to_owned());
+        let answer = text.trim();
+        if answer.is_empty() {
+            return Err(anyhow!("llama.cpp returned an empty assistant response"));
+        }
+        return Ok(answer.to_owned());
     }
     if let Some(parts) = content.as_array() {
         let joined = parts
@@ -119,6 +123,7 @@ fn extract_assistant_content(response: &[u8]) -> Result<String> {
         if !joined.trim().is_empty() {
             return Ok(joined.trim().to_owned());
         }
+        return Err(anyhow!("llama.cpp returned empty assistant content parts"));
     }
     Err(anyhow!(
         "llama.cpp returned assistant content in an unsupported format"
