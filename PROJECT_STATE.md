@@ -4,7 +4,7 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-18  
-**Current work branch:** `integration/develop-desktop-memory`  
+**Current work branch:** `develop`  
 **Validated memory-core baseline:** `stable/v0.1.0-memory-core`  
 **Memory implementation branch:** `prototype/desktop-core`  
 **Integration branch:** `develop` (staged consolidation; only validated work is merged here)  
@@ -14,7 +14,7 @@
 
 ## 0. Current integration checkpoint — 2026-12-18
 
-**Working branch:** `integration/develop-desktop-memory`, created from `develop` so the current work is based on the latest integrated scheduler/reflection foundation. `main` remains untouched. This branch consolidates the desktop stop/restart control, Qwen UTF-8/template ordering fix, episodic retrieval improvements, request-only curiosity handoff, contributor skills, and CI triggers.
+**Integrated branch:** `develop` now contains the desktop stop/restart control, Qwen UTF-8/template ordering fix, episodic retrieval improvements, deterministic backend memory capture, request-only curiosity handoff, contributor skills, and CI triggers via PR #8 (merge commit `38638ce8ed5b6733b29b2fe051ece114c62adc816f8ddbf9fa0f3e4c95996713`). `main` remains untouched.
 
 ### Conversational memory / retrieval
 
@@ -23,7 +23,7 @@
 - Explicit referential questions such as “¿Eso ya lo hablamos?” receive up to the three most recent episodes.
 - If an ordinary question has no lexical episode match, the backend supplies at most two recent episodes as low-confidence candidates. Qwen is told to use them only when meaningfully relevant and not to force a connection.
 - If lexical retrieval does find an older related episode, unrelated recent candidates are not added.
-- Explicit user commands such as “recuerda”, “memoriza”, “guarda”, “registra” and “anota” are handled deterministically by the Rust backend. It extracts the supplied value, stores the complete turn as a provisional episode, and confirms the exact value only when SQLite reports a successful insert. Qwen is bypassed for this acknowledgement; recall and topic interpretation remain model-assisted.
+- Leading explicit user commands such as “recuerda”, “memoriza”, “no olvides”, “ten presente”, “acuérdate”, “registra”, “anota” and “apunta” are handled deterministically by the Rust backend. File-operation wording such as “guarda el archivo” is not treated as a memory command. It extracts the supplied value, stores the complete turn as a provisional episode, and confirms the exact value only when SQLite reports a successful insert. Qwen is bypassed for this acknowledgement; recall and topic interpretation remain model-assisted.
 - Recall questions such as “¿Recuerdas...?” and explicit references to a previous conversation stay on the normal retrieval path rather than being misclassified as save requests.
 - The system prompt describes backend-managed persistence and asks Qwen to acknowledge earlier discussion, repeat user-supplied names/codes, and distinguish recall from factual verification.
 - Regression tests cover explicit remember-command capture, recall-question false-positive protection, successful SQLite persistence, same-session retrieval, previous-conversation recall, referential follow-up, older-topic lookup after unrelated turns, SQLite reopen, and no-shared-term paraphrase fallback.
@@ -42,7 +42,7 @@
 
 ### Validation evidence — integration candidate
 
-- **Current code/CI head:** ba9492d51abbb58db32b53358c33e06379647e3d90c457bfe0e47c190c08f853 on integration/develop-desktop-memory.
+- **Validated code commit before merge:** ba9492d51abbb58db32b53358c33e06379647e3d90c457bfe0e47c190c08f853; merged into develop by merge commit 38638ce8ed5b6733b29b2fe051ece114c62adc816f8ddbf9fa0f3e4c95996713.
 - **Rust CI run 50333585351 — success:** format, all Rust tests (including deterministic memory-command capture and retrieval tests), Clippy with warnings denied, release build, Windows CLI smoke/benchmark, LAB-001 simulator tests and smoke pilot.
 - **Rust PR validation run 50333594555 — success** on the same head.
 - **Windows installer job, run 50333594532 — success:** Rust gate, desktop GUI build/smoke, pinned llama.cpp CPU payload, Inno Setup compile, silent install/launch/uninstall, and installer upload.
