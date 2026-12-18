@@ -89,7 +89,10 @@ pub fn run(conn: &Connection, command: ResearchRequestsCommand) -> Result<()> {
                     event.event_id, event.event_type, event.actor, event.occurred_at_ms
                 );
                 let details: serde_json::Value = serde_json::from_str(&event.details_json)?;
-                if let Some(response) = details.get("response_text").and_then(serde_json::Value::as_str) {
+                if let Some(response) = details
+                    .get("response_text")
+                    .and_then(serde_json::Value::as_str)
+                {
                     println!("  USER-SUPPLIED RESPONSE — UNTRUSTED, NOT APPROVED EVIDENCE:");
                     println!("  {response}");
                 }
@@ -97,13 +100,19 @@ pub fn run(conn: &Connection, command: ResearchRequestsCommand) -> Result<()> {
         }
         ResearchRequestsCommand::Supply { id, response } => {
             if submit_research_request_response(conn, &id, &response, now)? {
-                println!("Response stored in the append-only request history as UNTRUSTED user content.");
-                println!("It was not parsed, promoted to evidence, or added to answerable memory.");
+                println!(
+                    "Response stored in the append-only request history as UNTRUSTED user content."
+                );
+                println!(
+                    "It was not parsed, promoted to evidence, or added to answerable memory."
+                );
             } else {
                 let state = get_research_request(conn, &id, now)?
                     .map(|request| request.status.as_str().to_owned())
                     .unwrap_or_else(|| "unknown".to_owned());
-                println!("Response not accepted; request is not pending or has expired (state={state}).");
+                println!(
+                    "Response not accepted; request is not pending or has expired (state={state})."
+                );
             }
         }
         ResearchRequestsCommand::Decline { id } => {
