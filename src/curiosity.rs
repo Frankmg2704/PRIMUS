@@ -13,7 +13,9 @@ pub use question_generation::{
     generate_curiosity_questions, QuestionGenerationPolicy, QuestionGenerationReport,
 };
 pub use research_request::*;
-pub use research_worker::{run_next_local_research_job, LocalResearchJobReport, LocalResearchWorkerPolicy};
+pub use research_worker::{
+    run_next_local_research_job, LocalResearchJobReport, LocalResearchWorkerPolicy,
+};
 pub use scheduler::CuriosityScheduler;
 pub use types::*;
 
