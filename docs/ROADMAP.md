@@ -69,16 +69,20 @@
 - [ ] Reject or revise procedure candidates that fail held-out acceptance criteria.
 
 **Scoped simulator exit criterion met:** retained experience improved recovery in all three seeds with no paired regression in order flow. This does not establish generalization beyond the declared simulator or autonomous procedure discovery.
-### Next evaluation — LAB-001 v0.4 (design only)
+### LAB-001 v0.4 — typed graphs and persistent procedures
 
-A proposed design brief is available at [LAB_001_V04_DESIGN.md](LAB_001_V04_DESIGN.md). This work is not yet implemented or validated.
+**Status:** Implemented as an isolated simulator experiment and integrated with the real Rust/SQLite memory CLI. The original single-seed integration passed; a three-seed reproducibility run is now in progress on Windows CI.
 
-- [ ] Replace linear task recipes with typed dependency graphs and branch conditions.
-- [ ] Test multiple typed parameter slots and unseen values.
-- [ ] Compare generic applicability-learning methods using positive and negative training examples.
-- [ ] Separate candidate proposal, validation, promotion, and blind holdout evaluation.
-- [ ] Exercise stale, contradictory, revised, and superseded procedure versions through the real memory CLI.
-- [ ] Preserve B0–B4 for comparison; add a validation-gated condition only if the protocol remains fair.
+- [x] Replace linear task recipes with typed dependency graphs and observable branch conditions.
+- [x] Test multiple typed parameter slots and unseen values.
+- [x] Train a deterministic applicability tree on positive and negative examples; abstain on missing, unseen, and conflicting inputs.
+- [x] Separate candidate proposal, validation, promotion, and read-only blind holdout evaluation.
+- [x] Exercise stale, contradictory, revised, and superseded procedure versions through the real memory CLI.
+- [x] Verify JSONL export/import, restart retrieval, evidence history, and SQLite/FTS5 integrity.
+- [ ] Complete three-seed persistent integration and inspect per-seed reports.
+- [ ] Add a second structurally distinct task family and more graph/parameter variants.
+- [ ] Compare against preserved B0–B4 baselines over predeclared multi-seed blind holdouts.
+- [ ] Test rejection/revision under noisy, incomplete, contradictory, and out-of-distribution training sets.
 
 ## Phase 4 — Curiosity and reflection
 **Status:** Not implemented; the v0.4 procedure lifecycle now supplies a base for later bounded learning.
@@ -132,7 +136,7 @@ A proposed design brief is available at [LAB_001_V04_DESIGN.md](LAB_001_V04_DESI
 ## LAB-001 v0.4 implementation checkpoint
 
 **Branch:** `feature/lab001-v04-typed-graph`  
-**Status:** Typed-graph simulator and Rust/SQLite evidence-lifecycle integration pass Windows CI; broader multi-seed/generalization evaluation remains.
+**Status:** Typed-graph simulator and Rust/SQLite evidence-lifecycle integration passed single-seed Windows CI. Three-seed persistent reproducibility validation is currently running.
 
 - [x] Typed task graphs with independent branches and observable conditional audit branch.
 - [x] Multi-slot typed parameter abstraction and rebinding to unseen identifiers/values.
@@ -142,6 +146,7 @@ A proposed design brief is available at [LAB_001_V04_DESIGN.md](LAB_001_V04_DESI
 - [x] Persist candidate procedures and validation evidence through the real Rust/SQLite CLI.
 - [x] Verify candidate abstention, curated validation evidence, contradiction/refutation, revision and supersession through the real CLI.
 - [x] Verify JSONL export/import, restart persistence, evidence history, and SQLite/FTS5 integrity.
+- [ ] Complete the three-seed persistent integration run and review all archived reports.
 - [ ] Add a second structurally distinct task family and more graph/parameter variants.
 - [ ] Compare against preserved B0–B4 baselines over predeclared multi-seed blind holdouts.
 - [ ] Test candidate rejection/revision under noisy, incomplete, contradictory and out-of-distribution training sets.
