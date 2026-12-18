@@ -44,20 +44,23 @@ jobs:
       - name: Run LAB-001 v0.4 development pilot
         run: python experiments/primus-lab001-v04/graph_lab.py
 
-      - name: Run LAB-001 v0.4 persistent SQLite integration
+      - name: Run LAB-001 v0.4 persistent SQLite integration across independent seeds
         shell: pwsh
         run: |
-          $out = Join-Path $env:RUNNER_TEMP "primus-lab001-v04-persistence"
-          python experiments/primus-lab001-v04/persistent_integration.py --exe target/release/primus.exe --output $out --seed 4201
-          if ($LASTEXITCODE -ne 0) { throw "LAB-001 v0.4 SQLite persistence validation failed." }
+          $root = Join-Path $env:RUNNER_TEMP "primus-lab001-v04-persistence"
+          $seeds = @(4201, 20261217, 8675309)
+          foreach ($seed in $seeds) {
+            $out = Join-Path $root "seed-$seed"
+            python experiments/primus-lab001-v04/persistent_integration.py --exe target/release/primus.exe --output $out --seed $seed
+            if ($LASTEXITCODE -ne 0) { throw "LAB-001 v0.4 SQLite persistence validation failed for seed $seed." }
+          }
 
-      - name: Upload LAB-001 v0.4 report and portable profile
+      - name: Upload LAB-001 v0.4 multi-seed reports and portable profiles
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: primus-lab001-v04-persistence
+          name: primus-lab001-v04-multi-seed-persistence
           path: |
-            ${{ runner.temp }}/primus-lab001-v04-persistence/integration-report.json
-            ${{ runner.temp }}/primus-lab001-v04-persistence/primus-lab001-v04.jsonl
+            ${{ runner.temp }}/primus-lab001-v04-persistence/**
           if-no-files-found: error
           retention-days: 30
