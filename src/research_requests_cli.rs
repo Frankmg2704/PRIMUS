@@ -122,7 +122,6 @@ pub fn run(conn: &Connection, command: ResearchRequestsCommand) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::Cli;
     use clap::Parser;
 
