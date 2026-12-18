@@ -58,8 +58,9 @@
             200,
             128,
             Duration::from_secs(10),
+            Duration::from_secs(20),
             &AtomicBool::new(false),
-            |_, _| {
+            |_, _, _| {
                 calls += 1;
                 Ok(ChatCompletion {
                     content: "Respuesta terminada.".to_owned(),
@@ -93,7 +94,7 @@
             128,
             Duration::from_secs(10),
             &AtomicBool::new(false),
-            |messages, _| {
+            |messages, _, _| {
                 calls += 1;
                 if calls == 1 {
                     Ok(ChatCompletion {
@@ -199,6 +200,7 @@
             100,
             300,
             128,
+            Duration::from_secs(10),
             Duration::ZERO,
             &AtomicBool::new(false),
             |_, _| {
@@ -227,6 +229,7 @@
             300,
             128,
             Duration::from_secs(10),
+            Duration::from_secs(20),
             &cancel,
             |_, _| {
                 calls += 1;
