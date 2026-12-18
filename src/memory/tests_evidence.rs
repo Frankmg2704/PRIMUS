@@ -79,6 +79,103 @@
     }
 
     #[test]
+    fn failed_v3_migration_rolls_back_all_schema_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("migration-v3-rollback.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    applied_at INTEGER NOT NULL
+                );
+                INSERT INTO schema_migrations(version, applied_at) VALUES (1, 100);
+
+                CREATE TABLE knowledge (
+                    rowid INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id TEXT NOT NULL UNIQUE,
+                    kind TEXT NOT NULL CHECK(kind IN ('fact','episode','procedure','question')),
+                    text TEXT NOT NULL CHECK(length(trim(text)) > 0),
+                    status TEXT NOT NULL CHECK(status IN ('verified','corroborated','provisional','hypothesis','disputed','obsolete','unknown')),
+                    source TEXT NOT NULL CHECK(length(trim(source)) > 0),
+                    created_at INTEGER NOT NULL,
+                    supersedes_id TEXT REFERENCES knowledge(id)
+                );
+                CREATE VIRTUAL TABLE knowledge_fts USING fts5(
+                    text, source, content='knowledge', content_rowid='rowid',
+                    tokenize='unicode61'
+                );
+                CREATE TRIGGER knowledge_ai AFTER INSERT ON knowledge BEGIN
+                    INSERT INTO knowledge_fts(rowid, text, source)
+                    VALUES (new.rowid, new.text, new.source);
+                END;
+                CREATE TRIGGER knowledge_ad AFTER DELETE ON knowledge BEGIN
+                    INSERT INTO knowledge_fts(knowledge_fts, rowid, text, source)
+                    VALUES ('delete', old.rowid, old.text, old.source);
+                END;
+                CREATE TRIGGER knowledge_au AFTER UPDATE ON knowledge BEGIN
+                    INSERT INTO knowledge_fts(knowledge_fts, rowid, text, source)
+                    VALUES ('delete', old.rowid, old.text, old.source);
+                    INSERT INTO knowledge_fts(rowid, text, source)
+                    VALUES (new.rowid, new.text, new.source);
+                END;
+                INSERT INTO knowledge(id,kind,text,status,source,created_at)
+                    VALUES ('preserved','fact','Must survive rollback','provisional','legacy',100);
+
+                -- Let v2 migrate successfully, then force v3 to fail transactionally.
+                CREATE TABLE curiosity_sessions (conflicting_column TEXT);"
+            )
+            .unwrap();
+        }
+
+        assert!(open_database(&path).is_err());
+
+        let conn = Connection::open(&path).unwrap();
+        let version: i64 = conn
+            .query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(version, 2, "v2 must remain committed while v3 rolls back");
+
+        let columns: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('knowledge')
+                 WHERE name IN ('legacy_status','support_state','lifecycle_state')",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(columns, 3, "the preceding v2 migration must remain intact");
+        let curiosity_jobs: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'curiosity_jobs'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(curiosity_jobs, 0, "partial v3 schema must roll back");
+
+        let text: String = conn
+            .query_row(
+                "SELECT text FROM knowledge WHERE id = 'preserved'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(text, "Must survive rollback");
+        let v3_audit_events: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM audit_events WHERE entity_type = 'schema' AND entity_id = '3'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(v3_audit_events, 0, "failed v3 migration must not leave an audit event");
+    }
+
+
+    #[test]
     fn reference_strings_do_not_promote_a_claim_without_evidence() {
         let (_dir, conn) = db();
         let record = add_record(
