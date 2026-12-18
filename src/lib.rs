@@ -1,3 +1,4 @@
+pub mod curiosity;
 // PRIMUS persistent-memory core, split by responsibility without changing its API.
 include!("memory/01_types_and_hash.rs");
 include!("memory/02_database_schema.rs");
