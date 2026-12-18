@@ -236,3 +236,31 @@ fn expired_lease_requires_explicit_child_retry_and_rejects_stale_worker() {
         .unwrap().unwrap();
     assert_eq!(retry_lease.id, child.id);
 }
+
+
+#[test]
+fn completion_at_deadline_is_expired_and_not_commit_eligible() {
+    let temp = tempfile::tempdir().unwrap();
+    let db_path = temp.path().join("curiosity-deadline-boundary.db");
+    let conn = crate::open_database(&db_path).unwrap();
+    create_curiosity_session(&conn, &persisted_session_config("session-deadline")).unwrap();
+    let mut item = candidate("deadline-boundary", "deadline-boundary-key");
+    item.deadline_ms = 1_000;
+    let job = enqueue_curiosity_job(
+        &conn, "session-deadline", "deadline-boundary", item, 20,
+    ).unwrap().job.unwrap();
+    let lease = lease_next_curiosity_job(&conn, "session-deadline", 21, 500)
+        .unwrap().unwrap();
+    let completion = finish_curiosity_job(
+        &conn,
+        &job.id,
+        lease.lease_token.as_deref().unwrap(),
+        CuriosityOutcome::UsefulResult,
+        lease.estimated_cost,
+        Some(r#"{"too_late":true}"#),
+        1_000,
+    ).unwrap();
+    assert_eq!(completion.state, PersistedJobState::Expired);
+    assert!(completion.deadline_exceeded);
+    assert!(!completion.eligible_for_commit);
+}
