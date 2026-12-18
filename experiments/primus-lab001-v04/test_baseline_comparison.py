@@ -95,5 +95,20 @@ class BaselineComparisonTests(unittest.TestCase):
             bind_procedure(candidate, stale)
 
 
+    def test_tree_generalizes_while_exact_lookup_abstains_on_new_context_nonce(self):
+        training = [make_task("train", i, 5501) for i in range(100)]
+        labels = [is_task_in_scope(task) for task in training]
+        models = fit_baselines(training, labels)
+        holdout = make_task(
+            "blind-holdout", 1, 5502, risk_score=2, region="standard"
+        )
+        self.assertNotIn(
+            holdout.features["context_nonce"],
+            {task.features["context_nonce"] for task in training},
+        )
+        self.assertIsNone(models["C3_exact_feature_lookup"](holdout.features))
+        self.assertIs(models["C4_conservative_decision_tree"](holdout.features), True)
+
+
 if __name__ == "__main__":
     unittest.main()
