@@ -44,3 +44,12 @@ A first deterministic, read-only proposal engine is under development on `featur
 Consolidation is manual/event-triggered by default: select a small page; exclude quarantined/private/leased records; propose changes; validate against evidence/conflicts; write new versions; preserve parents and decision ledger; record cost/outcome; make jobs resumable and idempotent with backoff. Never silently delete or overwrite durable knowledge.
 
 A procedure is candidate until tested on held-out tasks. If it helps one scope but harms another, narrow/split it. Retrieval uses relevance AND applicability, not semantic similarity alone. Failed application becomes counter-evidence. Archive from default recall while retaining history; deletion is a separate retention action.
+
+
+## Request-only handoff implementation checkpoint
+
+The initial `ResearchRequest` domain type is integrated as a bounded, in-memory handoff: it records a question, rationale, source candidate, expiry, and pending/supplied/declined/expired state. It contains no search, browser, HTTP, shell, or tool executor. It is not yet persisted in SQLite or exposed in the desktop interface. See [ADR-0014](DECISIONS/ADR-0014-curiosity-request-only-research.md).
+
+## Conversational memory retrieval gate
+
+Saving chat turns as episodic records is persistence, not proof of recall. The desktop candidate adds exact-identifier and topic-oriented retrieval tests, previous-conversation references, and a process-restart test. The retrieval layer must rank topic matches above generic word hits, handle Spanish inflection conservatively, and bring recent episodes into context for vague references such as "¿Ya hablamos de eso?". Actual Qwen answer correctness remains a separate end-to-end acceptance gate.
