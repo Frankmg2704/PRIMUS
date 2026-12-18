@@ -28,5 +28,6 @@ include!("llm/04_chat_loop.rs");
 mod tests {
     use super::*;
     include!("llm/tests.rs");
+    include!("llm/delivery_tests.rs");
     include!("llm/memory_retrieval_tests.rs");
 }
