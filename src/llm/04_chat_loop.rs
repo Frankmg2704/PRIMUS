@@ -110,6 +110,7 @@ pub fn run_chat(
             Duration::from_secs(timeout_secs),
         ) {
             Ok(answer) => {
+                let answer = attribute_recalled_episode(&answer, &messages);
                 println!("{answer}");
                 history.push(ChatMessage::new("user", prompt));
                 history.push(ChatMessage::new("assistant", answer.clone()));

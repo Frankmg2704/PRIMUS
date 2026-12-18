@@ -62,3 +62,17 @@ The Qwen chat adapter now has a tested conversational-recall path:
 Regression tests cover same-session retrieval, prior-session retrieval, referential follow-up, older-topic retrieval after an unrelated later exchange, SQLite reopen, and paraphrase fallback without shared lexical terms. The Windows CI model-backed test launches a first Qwen process to memorize `NARANJA-731`, exits it, launches a **fresh second process** using the same database, and asks “¿Cómo bautizamos esa pieza?”—without repeating the original search terms. Qwen returned the exact identifier; SQLite doctor reported `schema_version=3`, `sqlite_integrity=ok`, and `fts5_integrity=ok`.
 
 **Known limit:** this is bounded conversational recall, not full semantic search over the entire archive. The fallback only exposes the two most recent episodes when lexical retrieval misses; an older discussion phrased with completely different words can still be missed if it is not among those candidates. A future optional model-independent embedding/topic index needs its own measured CPU/RAM/storage/quality gate; it is not a mandatory dependency for the current lightweight baseline.
+
+## 2026-12-18 — backend-enforced provenance for recalled identifiers
+
+The real Qwen integration test exposed a remaining reliability gap: the model could return the exact identifier from a prior episode but omit its source attribution or add unsupported claims such as “verified” or “unique”. A prompt-only instruction was insufficient for the small local model.
+
+A narrow Rust response safeguard is now being implemented on `fix/conversation-provenance-attribution` (see [ADR-0015](DECISIONS/ADR-0015-episodic-recall-provenance.md)):
+- It activates only when a retrieved episodic-context section is present.
+- It looks for an identifier containing letters and digits in the model answer, then requires an exact match in the retrieved episode text.
+- For an exact match, it replaces the free-form answer with a deterministic attribution that says the identifier appeared in the prior conversation episode and explicitly does not establish truth, verification, or uniqueness.
+- It leaves ordinary answers unchanged, does not invent identifiers absent from the episode, and does not relabel identifiers that appear only in approved factual memory.
+- It does not promote the episode to a fact or change its provisional lifecycle.
+
+Regression tests cover exact episode match, replacing unsupported certainty claims, absent identifiers, approved-fact-only context, and ordinary answers. The real Qwen cross-session test must pass with this safeguard before the change is considered validated.
+

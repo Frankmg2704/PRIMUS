@@ -349,3 +349,70 @@
         );
     }
 
+    #[test]
+    fn attributes_identifier_returned_from_recent_episode_context() {
+        let messages = vec![ChatMessage::new(
+            "system",
+            "Instrucciones.\n\nCandidatos de conversaciones recientes sin coincidencia textual.\n- Pregunta del usuario: El identificador acordado fue NARANJA-731.\nRespuesta de PRIMUS: NARANJA-731.",
+        )];
+
+        let answer = attribute_recalled_episode("NARANJA-731", &messages);
+        assert_eq!(
+            answer,
+            "En el episodio de conversación anterior aparece el identificador «NARANJA-731». Este recuerdo refleja lo que se dijo; no confirma que el dato sea verdadero, esté verificado o sea único."
+        );
+    }
+
+    #[test]
+    fn episode_attribution_replaces_unsupported_verified_or_unique_claims() {
+        let messages = vec![ChatMessage::new(
+            "system",
+            "Candidatos de conversaciones recientes sin coincidencia textual.\n- Pregunta del usuario: El código de la rutina es NARANJA-731.",
+        )];
+
+        let answer = attribute_recalled_episode(
+            "NARANJA-731 es un dato verificado y el único código registrado.",
+            &messages,
+        );
+        assert!(answer.starts_with("En el episodio de conversación anterior"));
+        assert!(answer.contains("no confirma que el dato sea verdadero"));
+        assert!(!answer.contains("dato verificado"));
+        assert!(!answer.contains("único código registrado"));
+    }
+
+    #[test]
+    fn episode_attribution_does_not_invent_identifiers_absent_from_episode_context() {
+        let messages = vec![ChatMessage::new(
+            "system",
+            "Candidatos de conversaciones recientes sin coincidencia textual.\n- Pregunta del usuario: El código fue NARANJA-731.",
+        )];
+
+        let answer = attribute_recalled_episode("AZUL-999", &messages);
+        assert_eq!(answer, "AZUL-999");
+    }
+
+    #[test]
+    fn approved_fact_context_is_not_relabelled_as_a_conversation_episode() {
+        let messages = vec![ChatMessage::new(
+            "system",
+            "Memoria PRIMUS con evidencias revisadas: código NARANJA-731.",
+        )];
+
+        let answer = attribute_recalled_episode("NARANJA-731", &messages);
+        assert_eq!(answer, "NARANJA-731");
+    }
+
+    #[test]
+    fn ordinary_answer_is_unchanged_when_episode_context_is_present() {
+        let messages = vec![ChatMessage::new(
+            "system",
+            "Candidatos de conversaciones recientes sin coincidencia textual.\n- Hablamos del instalador de PRIMUS.",
+        )];
+
+        let answer = attribute_recalled_episode(
+            "El instalador de PRIMUS usa Inno Setup.",
+            &messages,
+        );
+        assert_eq!(answer, "El instalador de PRIMUS usa Inno Setup.");
+    }
+

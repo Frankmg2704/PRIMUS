@@ -4,7 +4,7 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-18  
-**Current work branch:** `develop`  
+**Current work branch:** `fix/conversation-provenance-attribution`  
 **Validated memory-core baseline:** `stable/v0.1.0-memory-core`  
 **Memory implementation branch:** `prototype/desktop-core`  
 **Integration branch:** `develop` (staged consolidation; only validated work is merged here)  
@@ -14,7 +14,7 @@
 
 ## 0. Current integration checkpoint — 2026-12-18
 
-**Integrated branch:** `develop` now contains the desktop stop/restart control, Qwen UTF-8/template ordering fix, episodic retrieval improvements, deterministic backend memory capture, request-only curiosity handoff, contributor skills, and CI triggers via PR #8 (merge commit `38638ce8ed5b6733b29b2fe051ece114c62adc816f8ddbf9fa0f3e4c95996713`). `main` remains untouched.
+**Integrated branch:** `develop` contains the desktop stop/restart control, Qwen UTF-8/template ordering fix, episodic retrieval improvements, deterministic backend memory capture, request-only curiosity handoff, contributor skills, and CI triggers via merged PR #8 (merge commit `38638ce8ed5b6733b29b2fe051ece114c62adc816f8ddbf9fa0f3e4c95996713`). `main` remains untouched. The next isolated fix is on `fix/conversation-provenance-attribution`.
 
 ### Conversational memory / retrieval
 
@@ -27,6 +27,15 @@
 - Recall questions such as “¿Recuerdas...?” and explicit references to a previous conversation stay on the normal retrieval path rather than being misclassified as save requests.
 - The system prompt describes backend-managed persistence and asks Qwen to acknowledge earlier discussion, repeat user-supplied names/codes, and distinguish recall from factual verification.
 - Regression tests cover explicit remember-command capture, recall-question false-positive protection, successful SQLite persistence, same-session retrieval, previous-conversation recall, referential follow-up, older-topic lookup after unrelated turns, SQLite reopen, and no-shared-term paraphrase fallback.
+
+### Provenance safeguard — active feature branch
+
+- The real Qwen run showed that the model could return a recalled identifier but omit its conversation source or overstate it as verified/unique. Prompt-only guidance was insufficient.
+- Active branch: `fix/conversation-provenance-attribution`, created from the latest `develop`.
+- New Rust safeguard: when the model answer contains an exact alphanumeric identifier also found in the retrieved episode section, the backend replaces the answer with a deterministic statement that attributes the identifier to the prior episode and says the recall does not verify truth or uniqueness.
+- It does not transform ordinary answers, identifiers absent from episode context, or identifiers found only in approved factual memory. It does not upgrade the episode's provisional status.
+- Five focused tests cover attribution, unsupported claims, absent identifiers, approved-fact-only context, and normal answers. CI and real Qwen validation for this branch are pending. See ADR-0015.
+
 
 ### Curiosity boundary
 
@@ -54,11 +63,10 @@
 
 ### Next actions
 
-1. Finish the checkpoint/documentation commit and confirm the integration PR still has no divergence from develop.
-2. Merge PR #8 into develop only after final PR review; do not merge to main.
-3. Close PR #5 and PR #7 as superseded by the clean integration PR after the merge.
-4. Prepare the single candidate installer test round. The user should test stop/restart with changed context, exact recall across app close/reopen, and ordinary topic recall.
-5. Continue SQLite persistence and UI/CLI for research requests. Semantic recall beyond lexical matches and the last two recent candidates remains a future, resource-bounded research item.
+1. Finish provenance safeguard tests and the real Qwen cross-session test on `fix/conversation-provenance-attribution`; merge to `develop` only after exact-head CI passes.
+2. Re-run/confirm post-merge Rust and Windows installer workflows on the `develop` merge commit.
+3. Prepare one candidate installer test round. The user should test stop/restart with changed context, exact recall across app close/reopen, and ordinary topic recall.
+4. Continue SQLite persistence and UI/CLI for research requests. Semantic recall beyond lexical matches and the last two recent candidates remains a future, resource-bounded research item.
 
 ## 1. Mission
 
