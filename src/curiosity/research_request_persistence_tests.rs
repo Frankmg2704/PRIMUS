@@ -351,6 +351,9 @@ fn late_user_response_is_retained_only_as_expiry_event_and_not_marked_supplied()
     let details: serde_json::Value =
         serde_json::from_str(&events[1].details_json).unwrap();
     assert_eq!(details["response_text"], "Llegó después del plazo.");
+    assert_eq!(details["from"], "pending");
+    assert_eq!(details["to"], "expired");
+    assert_eq!(details["requested_transition"], "supplied");
     assert_eq!(details["trust_state"], "untrusted");
 }
 
