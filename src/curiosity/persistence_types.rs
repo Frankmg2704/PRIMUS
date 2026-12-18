@@ -76,6 +76,7 @@ pub struct CuriositySessionConfig {
     pub created_at_ms: u64,
     pub budget: CuriosityBudget,
     pub policy: CuriosityPolicy,
+    pub policy_version: u32,
     pub max_queue: usize,
     pub max_jobs: usize,
     pub max_depth: u8,
@@ -85,6 +86,9 @@ impl CuriositySessionConfig {
     pub fn validate(&self) -> Result<(), String> {
         if self.id.trim().is_empty() || self.id.len() > 128 {
             return Err("curiosity session ID is required and must be at most 128 bytes".into());
+        }
+        if self.policy_version == 0 {
+            return Err("curiosity policy version must be positive".into());
         }
         if self.budget.used != CuriosityCost::default() {
             return Err("new curiosity sessions must start with an unused budget".into());
@@ -113,6 +117,7 @@ pub struct PersistedCuriositySession {
     pub updated_at_ms: u64,
     pub budget: CuriosityBudget,
     pub policy: CuriosityPolicy,
+    pub policy_version: u32,
     pub max_queue: usize,
     pub max_jobs: usize,
     pub dispatched_jobs: usize,
