@@ -31,19 +31,25 @@ fn validate_request(request: &ResearchRequest) -> Result<()> {
     if request.rationale.trim().is_empty()
         || request.rationale.chars().count() > MAX_REQUEST_TEXT_CHARS
     {
-        return Err(anyhow!("research rationale is required and must be at most 2000 characters"));
+        return Err(anyhow!(
+            "research rationale is required and must be at most 2000 characters"
+        ));
     }
     if request.expires_at_ms <= request.requested_at_ms
         || request.expires_at_ms - request.requested_at_ms
             > super::super::MAX_RESEARCH_REQUEST_LIFETIME_MS
     {
-        return Err(anyhow!("research request expiry must be within 30 days of creation"));
+        return Err(anyhow!(
+            "research request expiry must be within 30 days of creation"
+        ));
     }
     if request.status != ResearchRequestStatus::Pending
         || request.updated_at_ms != request.requested_at_ms
         || request.version != 1
     {
-        return Err(anyhow!("new research requests must be pending at version 1"));
+        return Err(anyhow!(
+            "new research requests must be pending at version 1"
+        ));
     }
     i64::try_from(request.requested_at_ms)?;
     i64::try_from(request.expires_at_ms)?;
@@ -100,7 +106,9 @@ fn insert_request_event(
 ) -> Result<()> {
     let details_json = serde_json::to_string(&details)?;
     if details_json.len() > 16_384 {
-        return Err(anyhow!("research request event details exceed the size limit"));
+        return Err(anyhow!(
+            "research request event details exceed the size limit"
+        ));
     }
     tx.execute(
         "INSERT INTO curiosity_research_request_events(
@@ -132,7 +140,9 @@ pub fn create_research_request(
             && existing.requested_at_ms == request.requested_at_ms
             && existing.expires_at_ms == request.expires_at_ms;
         if !matches {
-            return Err(anyhow!("research request ID already exists with a different payload"));
+            return Err(anyhow!(
+                "research request ID already exists with a different payload"
+            ));
         }
         tx.commit()?;
         return Ok(existing);
@@ -164,8 +174,7 @@ pub fn create_research_request(
         }),
     )?;
     tx.commit()?;
-    load_request(conn, &request.id)?
-        .ok_or_else(|| anyhow!("created research request disappeared"))
+    load_request(conn, &request.id)?.ok_or_else(|| anyhow!("created research request disappeared"))
 }
 
 /// Reads materialize any due expirations before returning the request.
@@ -185,7 +194,9 @@ pub fn list_research_requests(
     limit: usize,
 ) -> Result<Vec<ResearchRequest>> {
     if limit == 0 || limit > 1_000 {
-        return Err(anyhow!("research request list limit must be between 1 and 1000"));
+        return Err(anyhow!(
+            "research request list limit must be between 1 and 1000"
+        ));
     }
     expire_due_research_requests(conn, now_ms)?;
     let mut statement = conn.prepare(
@@ -197,7 +208,10 @@ pub fn list_research_requests(
          LIMIT ?2",
     )?;
     let rows = statement.query_map(
-        params![status.map(ResearchRequestStatus::as_str), i64::try_from(limit)?],
+        params![
+            status.map(ResearchRequestStatus::as_str),
+            i64::try_from(limit)?
+        ],
         |row| {
             Ok((
                 row.get::<_, String>(0)?,
@@ -238,7 +252,9 @@ fn transition_request(
     actor: &str,
 ) -> Result<bool> {
     if desired == ResearchRequestStatus::Pending {
-        return Err(anyhow!("research requests cannot transition back to pending"));
+        return Err(anyhow!(
+            "research requests cannot transition back to pending"
+        ));
     }
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let Some(current) = load_request(&tx, request_id)? else {
@@ -250,7 +266,9 @@ fn transition_request(
         return Ok(false);
     }
     if now_ms < current.requested_at_ms {
-        return Err(anyhow!("research request decision time precedes its creation"));
+        return Err(anyhow!(
+            "research request decision time precedes its creation"
+        ));
     }
 
     let (next, event_type, successful) = if now_ms >= current.expires_at_ms {
@@ -303,11 +321,7 @@ pub fn mark_research_request_supplied(
     )
 }
 
-pub fn decline_research_request(
-    conn: &Connection,
-    request_id: &str,
-    now_ms: u64,
-) -> Result<bool> {
+pub fn decline_research_request(conn: &Connection, request_id: &str, now_ms: u64) -> Result<bool> {
     transition_request(
         conn,
         request_id,
@@ -378,7 +392,9 @@ pub fn list_research_request_events(
     })?;
     let events = rows.collect::<rusqlite::Result<Vec<_>>>()?;
     if events.len() > MAX_REQUEST_EVENTS_PER_ROW {
-        return Err(anyhow!("research request has an unexpected number of audit events"));
+        return Err(anyhow!(
+            "research request has an unexpected number of audit events"
+        ));
     }
     Ok(events)
 }
