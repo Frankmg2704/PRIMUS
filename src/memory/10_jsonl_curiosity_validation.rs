@@ -1,12 +1,11 @@
 use crate::curiosity::{
     CuriosityCandidate, CuriosityPolicy, PersistedJobState, PersistedSessionState,
 };
-use anyhow::{anyhow, Result};
 use std::collections::{HashMap, HashSet};
 
 fn validate_curiosity_session_record(record: &JsonlCuriositySession) -> Result<()> {
     validate_jsonl_text(&record.id, "curiosity_session.id", 128)?;
-    PersistedSessionState::parse(&record.status).map_err(anyhow)?;
+    PersistedSessionState::parse(&record.status).map_err(|error| anyhow!(error))?;
     if record.created_at_ms < 0
         || record.updated_at_ms < record.created_at_ms
         || record.max_compute_units < 0
@@ -54,7 +53,7 @@ fn validate_curiosity_job_record(
     validate_jsonl_text(&record.question, "curiosity_job.question", 2_000)?;
     validate_jsonl_text(&record.origin, "curiosity_job.origin", 64)?;
     validate_jsonl_text(&record.candidate_json, "curiosity_job.candidate_json", 32_768)?;
-    let state = PersistedJobState::parse(&record.state).map_err(anyhow)?;
+    let state = PersistedJobState::parse(&record.state).map_err(|error| anyhow!(error))?;
     if !matches!(
         record.origin.as_str(),
         "blocking_unknown" | "contradiction" | "stale_claim" | "recurring_failure"
@@ -118,7 +117,7 @@ fn validate_curiosity_job_record(
     }
 
     let candidate: CuriosityCandidate = serde_json::from_str(&record.candidate_json)?;
-    candidate.validate(u8::try_from(session.max_depth)?).map_err(anyhow)?;
+    candidate.validate(u8::try_from(session.max_depth)?).map_err(|error| anyhow!(error))?;
     if candidate.question != record.question
         || candidate.origin.as_str() != record.origin
         || candidate.dedupe_key != record.dedupe_key
