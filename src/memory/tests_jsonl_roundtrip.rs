@@ -322,16 +322,18 @@
 
 #[test]
 fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v3() {
-    let temp = tempdir().unwrap();
+    let temp = tempfile::tempdir().unwrap();
     let source_path = temp.path().join("legacy-source.db");
     let legacy_path = temp.path().join("legacy-v1.jsonl");
     let imported_path = temp.path().join("legacy-imported.db");
     let source = open_database(&source_path).unwrap();
-    add_knowledge(
+    add_record(
         &source,
-        "legacy claim",
-        "legacy source",
-        KnowledgeKind::Fact,
+        "fact",
+        "legacy claim preserved through v1 import",
+        "verified",
+        "legacy:jsonl-v1-claim",
+        None,
     )
     .unwrap();
     let current_path = temp.path().join("current-v2.jsonl");
@@ -387,7 +389,7 @@ fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v3() {
     let imported = open_database(&imported_path).unwrap();
     assert_eq!(schema_version(&imported).unwrap(), 3);
     assert_eq!(
-        search_knowledge(&imported, "legacy claim", 5).unwrap().len(),
+        search_answerable_records(&imported, "legacy claim", 5).unwrap().len(),
         1
     );
     let curiosity_sessions: i64 = imported
