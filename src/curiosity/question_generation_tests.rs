@@ -313,3 +313,57 @@
         assert!(bounded.truncated);
         assert_eq!(bounded.candidates.len(), 1);
     }
+
+    #[test]
+    fn propagates_reflection_truncation_to_generation_report() {
+        let temp = tempdir().unwrap();
+        let conn = open_database(temp.path().join("reflection-truncated.db")).unwrap();
+        let report = generate_curiosity_questions(
+            &conn,
+            &ReflectionReport {
+                records_inspected: 10,
+                proposals: vec![],
+                truncated: true,
+            },
+            &[],
+            &QuestionGenerationPolicy::default(),
+            500,
+        )
+        .unwrap();
+        assert!(report.truncated);
+    }
+
+    #[test]
+    fn bounded_failure_scan_prefers_newest_jobs_even_when_input_is_oldest_first() {
+        let temp = tempdir().unwrap();
+        let conn = open_database(temp.path().join("failure-newest-first.db")).unwrap();
+        let mut old_one = failed_job("old-1", "old-group", PersistedJobState::Failed);
+        old_one.updated_at_ms = 100;
+        let mut old_two = failed_job("old-2", "old-group", PersistedJobState::Failed);
+        old_two.updated_at_ms = 120;
+        let mut recent_one = failed_job("recent-1", "recent-group", PersistedJobState::Failed);
+        recent_one.updated_at_ms = 450;
+        let mut recent_two = failed_job("recent-2", "recent-group", PersistedJobState::Failed);
+        recent_two.updated_at_ms = 460;
+
+        let report = generate_curiosity_questions(
+            &conn,
+            &ReflectionReport {
+                records_inspected: 0,
+                proposals: vec![],
+                truncated: false,
+            },
+            &[old_one, old_two, recent_one, recent_two],
+            &QuestionGenerationPolicy {
+                max_failure_jobs: 2,
+                failure_lookback_ms: 100,
+                ..QuestionGenerationPolicy::default()
+            },
+            500,
+        )
+        .unwrap();
+        assert_eq!(report.failure_jobs_inspected, 2);
+        assert_eq!(report.candidates.len(), 1);
+        assert!(report.candidates[0].dedupe_key.starts_with("recurring-failure:"));
+        assert!(report.candidates[0].question.contains("2 fallos registrados"));
+    }
