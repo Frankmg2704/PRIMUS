@@ -20,7 +20,8 @@ Add SQLite schema v3 in the same database. Keep job scheduling and execution sep
    - session ID, lifecycle state (`active`, `paused`, `completed`, `cancelled`);
    - creation/update timestamps;
    - maximum and consumed compute units, wall-time milliseconds, model calls, and evidence items;
-   - maximum jobs per session, dispatched count, maximum investigation depth;
+   - maximum queue size, maximum jobs per session, dispatched count, maximum investigation depth;
+   - serialized scoring policy/version so session ranking is reproducible;
    - optimistic version for compare-and-swap updates.
 
 2. `curiosity_jobs`
