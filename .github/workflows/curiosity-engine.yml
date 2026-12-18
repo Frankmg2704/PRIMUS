@@ -1,0 +1,44 @@
+name: PRIMUS bounded curiosity scheduler
+
+on:
+  push:
+    branches: ["feature/curiosity-engine"]
+  pull_request:
+    branches: ["integration/next"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: primus-curiosity-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-validation:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Enforce 500-line source-file limit
+        shell: pwsh
+        run: .\scripts\check-line-limits.ps1
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run all Rust tests
+        run: cargo test --all-targets --locked
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Build release CLI
+        run: cargo build --release --locked
