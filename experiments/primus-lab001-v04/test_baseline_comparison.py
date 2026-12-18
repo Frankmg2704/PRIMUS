@@ -11,7 +11,7 @@ from graph_lab import (
 
 
 class BaselineComparisonTests(unittest.TestCase):
-    def test_b0_and_b1_are_explicit_sanity_bounds(self):
+    def test_c0_and_c1_are_explicit_sanity_bounds(self):
         training = [make_task("train", i, 1101) for i in range(100)]
         labels = [is_task_in_scope(task) for task in training]
         candidate = derive_candidate([
@@ -20,14 +20,14 @@ class BaselineComparisonTests(unittest.TestCase):
         holdout = [make_task("holdout", i, 1102) for i in range(40)]
         models = fit_baselines(training, labels)
 
-        abstain = evaluate_baseline("B0", models["C0_abstain_all"], candidate, holdout)
-        always = evaluate_baseline("B1", models["C1_always_apply"], candidate, holdout)
+        abstain = evaluate_baseline("C0", models["C0_abstain_all"], candidate, holdout)
+        always = evaluate_baseline("C1", models["C1_always_apply"], candidate, holdout)
         self.assertEqual(abstain["predicted_applicable"], 0)
         self.assertEqual(abstain["abstentions"], 40)
         self.assertEqual(always["predicted_applicable"], 40)
         self.assertEqual(always["holdout_used_for_updates"], False)
 
-    def test_b3_abstains_on_unseen_feature_vectors(self):
+    def test_c3_abstains_on_unseen_feature_vectors(self):
         training = [make_incident_task("train", i, 2201) for i in range(100)]
         labels = [is_task_in_scope(task) for task in training]
         models = fit_baselines(training, labels)
