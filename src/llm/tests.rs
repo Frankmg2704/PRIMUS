@@ -259,7 +259,7 @@
             "when lexical search has no shared terms, recent episodes should be supplied as bounded candidates"
         );
         assert!(
-            context.iter().any(|message| message.content.contains("Candidatos de conversaciones recientes sin coincidencia textual")),
+            context.iter().any(|message| message.content.contains("Candidatos recientes sin coincidencia léxica")),
             "the model must be told this is candidate context, not a confirmed topic match"
         );
     }
