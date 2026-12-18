@@ -52,7 +52,7 @@
 
         drop(source);
         let restored = open_database(&backup_path).unwrap();
-        assert_eq!(schema_version(&restored).unwrap(), 3);
+        assert_eq!(schema_version(&restored).unwrap(), 4);
         assert_eq!(integrity_check(&restored).unwrap(), "ok");
         assert!(get_record(&restored, &claim.id).unwrap().is_some());
         assert!(get_record(&restored, &later.id).unwrap().is_none());
