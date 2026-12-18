@@ -1,3 +1,9 @@
+use crate::curiosity::{
+    create_research_request, get_research_request, list_research_request_events,
+    mark_research_request_supplied, CandidateOrigin, CuriosityCandidate, CuriosityCost,
+    ResearchRequest, ResearchRequestStatus,
+};
+
     #[test]
     fn jsonl_line_reader_enforces_limit_before_extending_buffer() {
         let oversized = vec![b'x'; MAX_JSONL_LINE_BYTES + 1];
