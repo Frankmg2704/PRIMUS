@@ -18,8 +18,8 @@ pub fn create_curiosity_session(
             id, status, created_at_ms, updated_at_ms,
             max_compute_units, max_wall_time_ms, max_model_calls, max_evidence_items,
             used_compute_units, used_wall_time_ms, used_model_calls, used_evidence_items,
-            max_queue, max_jobs, dispatched_jobs, max_depth, version, policy_json
-         ) VALUES (?1, 'active', ?2, ?2, ?3, ?4, ?5, ?6, 0, 0, 0, 0, ?7, ?8, 0, ?9, 1, ?10)",
+            max_queue, max_jobs, dispatched_jobs, max_depth, version, policy_json, policy_version
+         ) VALUES (?1, 'active', ?2, ?2, ?3, ?4, ?5, ?6, 0, 0, 0, 0, ?7, ?8, 0, ?9, 1, ?10, ?11)",
         params![
             config.id,
             now,
@@ -30,7 +30,8 @@ pub fn create_curiosity_session(
             i64::try_from(config.max_queue)?,
             i64::try_from(config.max_jobs)?,
             i64::from(config.max_depth),
-            policy_json
+            policy_json,
+            i64::from(config.policy_version)
         ],
     )?;
     insert_session_event(
@@ -43,7 +44,8 @@ pub fn create_curiosity_session(
             "max_queue": config.max_queue,
             "max_jobs": config.max_jobs,
             "max_depth": config.max_depth,
-            "policy": &config.policy
+            "policy": &config.policy,
+            "policy_version": config.policy_version
         }),
     )?;
     tx.commit()?;
