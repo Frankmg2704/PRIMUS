@@ -71,7 +71,7 @@
 **Scoped simulator exit criterion met:** retained experience improved recovery in all three seeds with no paired regression in order flow. This does not establish generalization beyond the declared simulator or autonomous procedure discovery.
 ### LAB-001 v0.4 — typed graphs and persistent procedures
 
-**Status:** Implemented as an isolated simulator experiment and integrated with the real Rust/SQLite memory CLI. Three-seed persistent reproducibility validation passed in Windows CI run [50275322002](https://github.com/Frankmg2704/PRIMUS/actions/runs/50275322002). A second, structurally distinct incident-response family now has simulator-level graph, parameter-transfer, and scope tests; persistent integration and cross-family baselines remain open.
+**Status:** Implemented as an isolated simulator experiment and integrated with the real Rust/SQLite memory CLI. Both `order_flow` and the structurally distinct `incident_flow` family passed the full Rust/SQLite persistent lifecycle across three seeds each in Windows CI run [50279834005](https://github.com/Frankmg2704/PRIMUS/actions/runs/50279834005). The next evaluation layer adds separate C0–C4 classifier controls and adversarial tests; these controls do not redefine the original v0.3 B0–B4 baselines.
 
 - [x] Replace linear task recipes with typed dependency graphs and observable branch conditions.
 - [x] Test multiple typed parameter slots and unseen values.
@@ -81,8 +81,9 @@
 - [x] Verify JSONL export/import, restart retrieval, evidence history, and SQLite/FTS5 integrity.
 - [x] Complete three-seed persistent integration and inspect per-seed reports (run 50275322002; see [CI artifact](https://github.com/Frankmg2704/PRIMUS/actions/runs/50275322002)).
 - [x] Add the first simulator-level slice of a second structurally distinct task family (`incident_flow`), with distinct dependency structure, typed parameters, and observable forensic branch; persistent integration and broader variants remain open.
-- [ ] Compare against preserved B0–B4 baselines over predeclared multi-seed blind holdouts.
-- [ ] Test rejection/revision under noisy, incomplete, contradictory, and out-of-distribution training sets.
+- [x] Complete persistent integration for both task families across seeds `4201`, `20261217`, and `8675309` (six independent runs; [CI run 50279834005](https://github.com/Frankmg2704/PRIMUS/actions/runs/50279834005)).
+- [ ] Complete the predeclared C0–C4 classifier-control comparison across six blind holdouts; preserve the original v0.3 B0–B4 definitions unchanged.
+- [ ] Finish CI validation of noisy, incomplete, contradictory, and out-of-distribution tests; extend adversarial checks into the persistent lifecycle.
 
 ## Phase 4 — Curiosity and reflection
 **Status:** Not implemented; the v0.4 procedure lifecycle now supplies a base for later bounded learning.
