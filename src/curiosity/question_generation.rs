@@ -527,4 +527,45 @@ mod tests {
         assert_eq!(before, after);
         assert_eq!(first.candidates.len(), 1);
     }
+
+    #[test]
+    fn recurring_failure_scan_is_bounded_deduplicated_and_limited_to_recent_failures() {
+        let temp = tempdir().unwrap();
+        let conn = open_database(temp.path().join("failure-bounds.db")).unwrap();
+        let mut old = failed_job("old", "same", PersistedJobState::Failed);
+        old.updated_at_ms = 100;
+        let fresh = failed_job("fresh", "same", PersistedJobState::Failed);
+        let mut duplicate = fresh.clone();
+        duplicate.id = fresh.id.clone();
+        let generated = generate_curiosity_questions(
+            &conn,
+            &ReflectionReport { records_inspected: 0, proposals: vec![], truncated: false },
+            &[old, fresh, duplicate],
+            &QuestionGenerationPolicy {
+                failure_lookback_ms: 100,
+                ..QuestionGenerationPolicy::default()
+            },
+            500,
+        ).unwrap();
+        assert!(generated.candidates.is_empty(), "a duplicate job ID must not count twice");
+
+        let jobs = vec![
+            failed_job("fresh-1", "repeat", PersistedJobState::Failed),
+            failed_job("fresh-2", "repeat", PersistedJobState::Failed),
+            failed_job("fresh-3", "repeat", PersistedJobState::Failed),
+        ];
+        let bounded = generate_curiosity_questions(
+            &conn,
+            &ReflectionReport { records_inspected: 0, proposals: vec![], truncated: false },
+            &jobs,
+            &QuestionGenerationPolicy {
+                max_failure_jobs: 2,
+                ..QuestionGenerationPolicy::default()
+            },
+            500,
+        ).unwrap();
+        assert_eq!(bounded.failure_jobs_inspected, 2);
+        assert!(bounded.truncated);
+        assert_eq!(bounded.candidates.len(), 1);
+    }
 }
