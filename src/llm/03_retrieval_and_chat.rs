@@ -279,7 +279,7 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
             "Episodios de conversaciones anteriores recuperados por coincidencia textual y ranking léxico. Son testimonios de lo que se dijo; no prueban verdad, verificación, aprobación ni unicidad. El ranking solo propone candidatos: compara su significado con la pregunta, usa únicamente los realmente pertinentes y atribuye explícitamente el recuerdo a la conversación anterior:\n",
         );
         for episode in episodes {
-            let excerpt = episode.chars().take(900).collect::<String>();
+            let excerpt = episode.chars().take(600).collect::<String>();
             context.push_str("- ");
             context.push_str(&excerpt);
             context.push('\n');
@@ -291,9 +291,9 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
     // provide a small recent window for the model to resolve conversational
     // references such as “eso”, “aquella decisión” or “esa pieza”.
     let recent_limit = if is_recent_history_query(input) {
-        4
+        if has_related_episodes { 2 } else { 4 }
     } else if !has_related_episodes {
-        4
+        3
     } else {
         0
     };
@@ -310,7 +310,7 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
             );
             for episode in recent {
                 context.push_str("- ");
-                context.push_str(&episode.chars().take(650).collect::<String>());
+                context.push_str(&episode.chars().take(450).collect::<String>());
                 context.push('\n');
             }
             messages.push(ChatMessage::new("system", context));
