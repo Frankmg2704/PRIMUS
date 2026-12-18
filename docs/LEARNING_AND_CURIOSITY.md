@@ -47,7 +47,9 @@ A procedure is candidate until tested on held-out tasks. If it helps one scope b
 
 ## 2026-12-18 — request-only research handoff and conversational recall
 
-The request-only boundary is now represented by an initial `ResearchRequest` model. It converts a curiosity candidate into a bounded user handoff with an expiry and pending/supplied/declined/expired states. It contains no network, browser, search, shell, or external-tool executor. **Current limitation:** this first model is in-memory only; persistence in SQLite, append-only decision history, CLI/desktop presentation, and intake of user-supplied material as untrusted evidence remain unimplemented. See [ADR-0014](DECISIONS/ADR-0014-curiosity-request-only-research.md).
+The request-only boundary is represented by a durable `ResearchRequest` model. It converts a curiosity candidate into a bounded user handoff with an expiry and pending/supplied/declined/expired states. PR #11 merged SQLite schema v4 persistence, versioned terminal transitions, append-only decision events, immutable request fields, backup/restore coverage and portable JSONL v3 export/import. Legacy JSONL v1/schema2 and v2/schema3 remain importable and migrate forward with audit entries. The core API is model-independent and receives time from the caller; it adds no timer, browser, network, search, shell, external tool or research worker. See [ADR-0014](DECISIONS/ADR-0014-curiosity-request-only-research.md) and the durable persistence decision in the PR #11 implementation history.
+
+**Remaining boundary:** `supplied` records the user's decision that information was provided; this slice does not yet store the supplied text as an untrusted content object, parse it, or promote it to evidence. CLI/desktop queue and response intake remain separate work.
 
 The Qwen chat adapter now has a tested conversational-recall path:
 - Every user/assistant exchange is persisted as a provisional, unverified `episode` in SQLite by the Rust backend. The model does not write to SQLite directly; retrieved episodes are supplied in its context.

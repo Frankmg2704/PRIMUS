@@ -73,19 +73,21 @@
 
 **Scoped simulator exit criterion met:** retained experience improved recovery in all three seeds with no paired regression in order flow. This does not establish generalization beyond the declared simulator or autonomous procedure discovery.
 ## Phase 4 — Curiosity and reflection
-**Status:** The bounded scheduler, durable curiosity sessions/jobs, and deterministic read-only reflection proposal engine are present in `develop` (integrated from the earlier feature lanes). The request-only `ResearchRequest` handoff prototype and expanded conversational-memory recall tests are being combined on `integration/develop-desktop-memory` before merge. The request object is currently in-memory only; SQLite persistence, append-only decisions, CLI/desktop presentation, autonomous question generation, bounded research workers, and resumable reflection remain incomplete.
+**Status:** The bounded scheduler, durable curiosity sessions/jobs, read-only reflection proposal engine, and durable request-only user handoff are present in \`develop\`. PR #11 merged SQLite schema v4 for \`ResearchRequest\`, a separate append-only decision ledger, backup/restore support and portable JSONL v3. Legacy JSONL v1/schema2 and v2/schema3 remain importable. No autonomous external research is enabled. CLI/desktop presentation and intake of supplied information as explicitly untrusted content remain outstanding.
 
-- [x] Add a bounded candidate queue, expected-value scoring, duplicate suppression, cooldowns, queue/depth/deadline/session limits, multi-dimensional budget reservation, pause/resume, and cooperative cancellation.
-- [x] Compare the actual scheduler against FIFO, deterministic-random, uncertainty-only, and user-priority-first over 100 synthetic seeds; it beat the strongest baseline in 100/100 seeds. See [benchmark protocol and results](CURIOSITY_RANKING_BENCHMARK.md).
-- [ ] Generate candidate questions from blocking unknowns, contradictions, stale claims, and recurring failures.
-- [x] Add SQLite-backed job checkpoints, idempotency, crash recovery, audit, and backup/JSONL support (validated and integrated through PR #3).
-- [x] Prototype deterministic read-only reflection proposals for evidence gaps, contradictions, candidate procedures, aged curated evidence, and exact duplicates (`feature/reflection-engine`; Windows CI validated, integration pending).
+- [x] Add a bounded candidate queue, expected-value scoring, duplicate suppression, cooldowns, queue/depth/deadline/session limits, multi-dimensional budget reservation, pause/resume and cooperative cancellation.
+- [x] Compare the scheduler against FIFO, deterministic-random, uncertainty-only and user-priority-first over 100 synthetic seeds; it beat the strongest baseline in 100/100 seeds. See [benchmark protocol and results](CURIOSITY_RANKING_BENCHMARK.md).
+- [x] Add SQLite-backed job checkpoints, idempotency, crash recovery, audit, backup and JSONL support.
+- [x] Add a user-mediated ResearchRequest handoff with pending/supplied/declined/expired states and expiry.
+- [x] Persist request state and append-only decisions in SQLite schema v4; preserve them in JSONL v3, backup and restore; validate legacy imports and tamper resistance.
+- [x] Prototype deterministic read-only reflection proposals for evidence gaps, contradictions, candidate procedures, aged curated evidence and exact duplicates.
+- [ ] Add a CLI/desktop queue for pending user requests and a bounded response-intake action. Supplied text must remain explicitly untrusted and separate from curated evidence until reviewed.
+- [ ] Generate candidate questions from blocking unknowns, contradictions, stale claims and recurring failures.
 - [ ] Implement bounded research workers with explicit capability/permission gates; no network/model use by default.
 - [ ] Implement resumable reflection/consolidation with evidence-gated proposals.
 - [ ] Measure useful discoveries per CPU-second and per model call, and test no-progress/runaway conditions.
 
-**Exit criteria:** curiosity leads to measurable learning progress under enforced limits; reflection is auditable and idempotent.
-
+**Exit criteria:** curiosity leads to measurable learning progress under enforced limits; user decisions and their provenance are auditable and idempotent; reflection is evidence-gated.
 ## Phase 5 — Model adapters and applications
 **Status:** First Qwen3.5 CLI integration is implemented and Windows CI-validated; reference-PC inference acceptance remains open.
 
