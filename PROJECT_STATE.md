@@ -185,12 +185,12 @@ The memory foundation and the first three-seed LAB-001 evaluation are green in W
 
 ## 12. 2026-12-18 — request-only curiosity and development skills
 
-- Current implementation branch: `feature/curiosity-research-requests`; base: `integration/next`; commit: `e2807e9a32746c01384bcc49222356a9613a2796d4c84a899f08bcc53c96f228` (PR #5).
+- Current implementation branch: `feature/curiosity-research-requests`; base: `integration/next`; commit: `8b0cf7f19e746956ddcbe237d1acadd903a674a21744aeb489caaa1b0f66c389` (PR #5; formatting correction pending).
 - Added six project-local, portable agent skills under `.agents/skills/`: design-first, TDD, systematic debugging, branch isolation, code review, and verification-before-completion. `AGENTS.md` now requires these procedures before development.
 - Added ADR-0014: curiosity is request-only for external information. It may formulate a question and rationale for the user/host, but must not browse, search, call HTTP, invoke tools, or start research workers.
 - Added a bounded `ResearchRequest` domain type with pending/supplied/declined/expired states, input/expiry validation, and a human-readable handoff. This first slice is in-memory only; SQLite persistence and desktop/CLI presentation are still pending.
 - Updated the Qwen system prompt to require asking the user for external information and prohibit autonomous search/browsing/tool calls. Added a prompt-policy regression test.
-- Added focused tests for request creation, validation, one-time decisions, and expiry. **These tests have not yet been executed in CI** at this checkpoint.
+- Added focused tests for request creation, validation, one-time decisions, and expiry. Initial CI run [50309136984](https://github.com/Frankmg2704/PRIMUS/actions/runs/50309136984) passed the 500-line source gate but failed at `cargo fmt --all -- --check`; tests/Clippy/build were skipped. Formatting-only corrections are now committed and the complete checks must be rerun.
 - Updated `docs/LEARNING_AND_CURIOSITY.md` and Phase 4 of `docs/ROADMAP.md` to describe the request-only boundary and pending work.
 - Open pull request and run CI before considering the behavior validated. Next implementation stage: SQLite persistence with append-only request decision events, CLI/UI handoff, and tests proving supplied content enters memory only as untrusted evidence.
 - Existing separate PR #4 (`feature/reflection-engine`) remains open and CI-validated; it has not been merged into `integration/next`.

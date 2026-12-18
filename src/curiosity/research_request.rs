@@ -41,10 +41,14 @@ impl ResearchRequest {
             return Err("research request ID is required and must be at most 128 bytes".into());
         }
         if candidate.id.trim().is_empty() || candidate.id.len() > 128 {
-            return Err("source curiosity candidate ID is required and must be at most 128 bytes".into());
+            return Err(
+                "source curiosity candidate ID is required and must be at most 128 bytes".into(),
+            );
         }
         if rationale.trim().is_empty() || rationale.len() > 2_000 {
-            return Err("research request rationale is required and must be at most 2000 bytes".into());
+            return Err(
+                "research request rationale is required and must be at most 2000 bytes".into(),
+            );
         }
         if candidate.question.trim().is_empty() || candidate.question.len() > 2_000 {
             return Err("research question is required and must be at most 2000 bytes".into());
