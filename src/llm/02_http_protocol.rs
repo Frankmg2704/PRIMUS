@@ -175,6 +175,7 @@ fn extract_chat_completion(response: &[u8]) -> Result<ChatCompletion> {
     Ok(ChatCompletion { content: answer, finish_reason })
 }
 
+#[cfg(test)]
 fn extract_assistant_content(response: &[u8]) -> Result<String> {
     extract_chat_completion(response).map(|completion| completion.content)
 }
