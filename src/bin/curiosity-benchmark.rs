@@ -76,7 +76,7 @@ impl Lcg {
     }
 }
 
-fn generate_samples(seed: u64, policy: CuriosityPolicy, budget: &CuriosityBudget) -> Vec<Sample> {
+fn generate_samples(seed: u64) -> Vec<Sample> {
     let mut rng = Lcg::new(seed);
     let mut samples = Vec::with_capacity(CANDIDATES_PER_SEED);
     for index in 0..CANDIDATES_PER_SEED {
@@ -229,7 +229,7 @@ fn run(seed_count: usize) -> BenchmarkReport {
 
     for offset in 0..seed_count {
         let seed = 10_000 + offset as u64;
-        let samples = generate_samples(seed, policy, &budget);
+        let samples = generate_samples(seed);
         let policies: Vec<PolicyMetric> = policy_names
             .iter()
             .map(|name| metric(&samples, name))
