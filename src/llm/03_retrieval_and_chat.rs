@@ -1,0 +1,142 @@
+fn retrieval_terms(input: &str) -> Vec<String> {
+    const STOP_WORDS: &[&str] = &[
+        "que", "qué", "como", "cómo", "cuando", "cuándo", "donde", "dónde", "debo", "puedo",
+        "quiero", "para", "por", "con", "sin", "una", "uno", "unos", "unas", "los", "las", "del",
+        "desde", "sobre", "entre", "esto", "esta", "este", "eso", "esa", "ese", "mis", "sus",
+        "tus", "nos", "the", "and", "for", "with", "from", "what", "when", "where", "which", "how",
+        "can", "could", "would", "should", "your", "you", "my",
+    ];
+    input
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|term| term.chars().count() >= 3)
+        .filter(|term| !STOP_WORDS.contains(&term.to_ascii_lowercase().as_str()))
+        .take(5)
+        .map(str::to_owned)
+        .collect()
+}
+
+fn make_system_prompt() -> ChatMessage {
+    ChatMessage::new(
+        "system",
+        "Eres PRIMUS, un asistente local que responde en español por defecto. \
+         Sé claro, honesto y breve. Si no sabes algo, dilo y no inventes datos. \
+         No afirmes que tienes acceso a Internet, archivos, herramientas o acciones externas: \
+         en esta versión solo puedes conversar y consultar el contexto que PRIMUS te entrega. \
+         Las memorias aprobadas pueden apoyar respuestas factuales; los episodios de conversación \
+         son solo contexto histórico y no constituyen evidencia de que sus afirmaciones sean ciertas. \
+         Nunca conviertas una salida tuya en un hecho verificado por el mero hecho de haberla generado.",
+    )
+}
+
+fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMessage>> {
+    let terms = retrieval_terms(input);
+    if terms.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    // Query one meaningful term at a time and merge by ID. The core FTS query
+    // intentionally uses AND semantics; per-term retrieval avoids losing a
+    // relevant fact just because the user phrased the question differently.
+    let mut trusted = Vec::new();
+    let mut trusted_ids = HashSet::new();
+    for term in &terms {
+        for record in search_answerable_records(conn, term, 4)? {
+            if trusted_ids.insert(record.id.clone()) {
+                trusted.push(record);
+            }
+            if trusted.len() == 4 {
+                break;
+            }
+        }
+        if trusted.len() == 4 {
+            break;
+        }
+    }
+
+    let mut messages = Vec::new();
+    if !trusted.is_empty() {
+        let mut context = String::from(
+            "Memoria PRIMUS con evidencias revisadas (solo los registros siguientes son recuperables como conocimiento admitido):\n",
+        );
+        for record in trusted {
+            context.push_str(&format!(
+                "- {} [tipo={}, soporte={}, fuente={}]\n",
+                record.text,
+                record.kind,
+                record.support_state.as_str(),
+                record.source
+            ));
+        }
+        messages.push(ChatMessage::new("system", context));
+    }
+
+    let mut episodes = Vec::new();
+    let mut episode_ids = HashSet::new();
+    for term in &terms {
+        for record in search_records(conn, term, 8)? {
+            if record.kind == "episode"
+                && record.source == CHAT_SOURCE
+                && episode_ids.insert(record.id.clone())
+            {
+                episodes.push(record);
+            }
+            if episodes.len() == 2 {
+                break;
+            }
+        }
+        if episodes.len() == 2 {
+            break;
+        }
+    }
+    if !episodes.is_empty() {
+        let mut context = String::from(
+            "Episodios anteriores relacionados. Son transcripciones no verificadas; úsalas solo para continuidad conversacional, nunca como prueba de hechos:\n",
+        );
+        for episode in episodes {
+            let excerpt = episode.text.chars().take(1_200).collect::<String>();
+            context.push_str("- ");
+            context.push_str(&excerpt);
+            context.push('\n');
+        }
+        messages.push(ChatMessage::new("system", context));
+    }
+
+    Ok(messages)
+}
+
+fn persist_chat_turn(conn: &Connection, input: &str, answer: &str) {
+    let episode = format!(
+        "Pregunta del usuario: {}\nRespuesta generada por Qwen3.5-0.8B (no verificada): {}",
+        input.trim(),
+        answer.trim()
+    );
+    if let Err(error) = add_record(conn, "episode", &episode, "provisional", CHAT_SOURCE, None) {
+        eprintln!("Aviso: no se pudo guardar este episodio en la memoria: {error:#}");
+    }
+}
+
+fn call_chat(
+    address: &str,
+    messages: &[ChatMessage],
+    max_tokens: usize,
+    timeout: Duration,
+) -> Result<String> {
+    let request = ChatRequest {
+        model: "qwen3.5-0.8b",
+        messages,
+        temperature: 0.2,
+        max_tokens,
+        stream: false,
+    };
+    let body = serde_json::to_vec(&request)?;
+    let (status, response) = http_request(address, "POST", "/v1/chat/completions", &body, timeout)?;
+    if !(200..300).contains(&status) {
+        let message = String::from_utf8_lossy(&response);
+        return Err(anyhow!(
+            "llama.cpp returned HTTP {status}: {}",
+            message.chars().take(2_000).collect::<String>()
+        ));
+    }
+    extract_assistant_content(&response)
+}
+
