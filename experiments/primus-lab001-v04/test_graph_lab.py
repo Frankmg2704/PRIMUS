@@ -13,6 +13,8 @@ from graph_lab import (
     execute_plan,
     graph_signature,
     is_procedure_in_scope,
+    is_incident_procedure_in_scope,
+    make_incident_task,
     make_task,
     mark_contested,
     promote_candidate,
@@ -215,6 +217,49 @@ class GraphLabV04Tests(unittest.TestCase):
         model = build_applicability_model(training)
         with self.assertRaisesRegex(ValueError, "only a promoted"):
             evaluate_blind_holdout(record, model, [make_task("holdout", 1, 4203)])
+
+
+    def test_second_family_has_distinct_graph_and_typed_parameter_transfer(self):
+        training = [
+            make_incident_task("train", index, 9127, severity=2, environment="sandbox")
+            for index in range(4)
+        ]
+        candidate = derive_candidate(training)
+        fresh = make_incident_task(
+            "validation", 91, 20261218, severity=3, environment="sandbox"
+        )
+        self.assertTrue(is_incident_procedure_in_scope(fresh))
+        plan = bind_procedure(candidate, fresh)
+        self.assertTrue(execute_plan(fresh, plan).success)
+
+        order_task = make_task(
+            "train", 4, 9127, risk_score=2, region="standard"
+        )
+        self.assertNotEqual(graph_signature(training[0]), graph_signature(order_task))
+        self.assertNotEqual(training[0].family, order_task.family)
+        with self.assertRaisesRegex(ValueError, "family mismatch"):
+            bind_procedure(candidate, order_task)
+
+    def test_incident_forensic_branch_is_state_derived_and_out_of_scope(self):
+        routine = make_incident_task(
+            "train", 1, 77, severity=2, environment="sandbox"
+        )
+        severe = make_incident_task(
+            "train", 2, 77, severity=5, environment="sandbox"
+        )
+        production = make_incident_task(
+            "train", 3, 77, severity=2, environment="production"
+        )
+        self.assertNotIn("preserve_evidence", routine.node_map())
+        self.assertIn("preserve_evidence", severe.node_map())
+        self.assertIn("preserve_evidence", production.node_map())
+        self.assertTrue(is_incident_procedure_in_scope(routine))
+        self.assertFalse(is_incident_procedure_in_scope(severe))
+        self.assertFalse(is_incident_procedure_in_scope(production))
+        self.assertEqual(
+            routine.node_map()["contain"].after,
+            routine.node_map()["snapshot"].after,
+        )
 
 
 if __name__ == "__main__":
