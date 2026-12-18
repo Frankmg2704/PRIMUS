@@ -16,5 +16,6 @@ mod tests {
     use super::*;
     include!("curiosity/tests.rs");
     include!("curiosity/research_request_tests.rs");
+    include!("curiosity/research_request_persistence_tests.rs");
     include!("curiosity/persistence_tests.rs");
 }
