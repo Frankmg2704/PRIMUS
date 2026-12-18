@@ -27,7 +27,7 @@ fn validate_curiosity_session_record(record: &JsonlCuriositySession) -> Result<(
         return Err(anyhow!("invalid curiosity session limits, counters, or timestamps"));
     }
     let policy: CuriosityPolicy = serde_json::from_str(&record.policy_json)?;
-    policy.validate().map_err(anyhow)?;
+    policy.validate().map_err(|error| anyhow!(error))?;
     if record.policy_version != 1 {
         return Err(anyhow!("unsupported curiosity scoring policy version"));
     }
