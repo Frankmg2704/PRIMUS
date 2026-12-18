@@ -1,9 +1,15 @@
 # PRIMUS-LAB-001 v0.4 — design brief
 
-**Status:** Proposed design for review; no v0.4 runtime behavior is implemented by this document.  
-**Branch:** `research/lab001-v04-design`  
+**Status:** Original design brief; a first implementation slice now exists on `feature/lab001-v04-typed-graph`. This document remains the target specification, not a claim that every goal below is complete.  
+**Implementation branch:** `feature/lab001-v04-typed-graph`  
 **Baseline:** `prototype/desktop-core`, LAB-001 v0.3  
 **Date:** 2026-12-17
+
+### Implementation checkpoint (2026-12-18)
+
+Implemented: one synthetic `order_flow` family with typed DAG nodes, independent branches, an observable conditional audit branch, multi-slot parameter abstraction, deterministic conservative decision-tree applicability, candidate/validation/promotion/holdout stages, contradiction/refutation/revision, and persistence through the Rust/SQLite CLI with JSONL round-trip checks. The simulator has 13 Python tests; single-seed persistent Windows CI passed. A three-seed persistent CI repetition is in progress.
+
+Still incomplete: a second structurally distinct task family, predeclared B0–B4 comparisons for v0.4, richer graph state transitions/preconditions/postconditions, explicit learned-rule/support-count reporting, and adversarial/noisy/out-of-distribution evaluation. The current simulator defines its own ground truth and does not establish general autonomous learning.
 
 ## 1. Why v0.4 is needed
 
