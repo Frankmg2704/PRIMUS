@@ -19,6 +19,7 @@ include!("llm/01_server.rs");
 include!("llm/02_http_protocol.rs");
 include!("llm/03_retrieval_and_chat.rs");
 include!("llm/05_memory_retrieval.rs");
+include!("llm/06_delivery.rs");
 include!("llm/04_chat_loop.rs");
 
 #[cfg(test)]
