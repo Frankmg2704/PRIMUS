@@ -4,7 +4,7 @@ use super::super::super::persistence_types::{
 use super::super::super::CuriosityCandidate;
 use super::super::shared::{insert_job_event, load_job, load_session};
 use anyhow::{anyhow, Result};
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -55,7 +55,7 @@ fn enqueue_curiosity_job_internal(
             "idempotency key is required and must be at most 128 bytes"
         ));
     }
-    let tx = conn.unchecked_transaction()?;
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     if let Some(existing_id) = tx
         .query_row(
             "SELECT id FROM curiosity_jobs WHERE session_id = ?1 AND idempotency_key = ?2",
