@@ -164,6 +164,7 @@ where
             warning = Some("Se alcanzó el límite de continuaciones configurado.".to_owned());
             break;
         }
+        if calls > 0 { emit_desktop_event("GENERATION_CONTINUING"); }
         let completion = match call(&request_messages, max_tokens_per_call) {
             Ok(completion) => completion,
             Err(error) if !segments.is_empty() => {
@@ -191,7 +192,6 @@ where
             break;
         }
         let mut new_deliveries = split_response_deliveries(&content, delivery_words);
-        let mut accepted = Vec::new();
         for delivery in new_deliveries.drain(..) {
             let words = count_response_words(&delivery);
             if words == 0 { continue; }
@@ -212,7 +212,6 @@ where
             answer.push_str(&final_delivery);
             segments.push(final_delivery.clone());
             on_delivery(&final_delivery, segments.len());
-            accepted.push(final_delivery);
             if total_words >= max_response_words {
                 limit_reached = true;
                 break;
