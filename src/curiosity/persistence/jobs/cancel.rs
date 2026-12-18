@@ -1,6 +1,6 @@
 use super::super::super::persistence_types::PersistedJobState;
 use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection};
 use serde_json::json;
 
