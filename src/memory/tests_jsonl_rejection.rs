@@ -190,7 +190,7 @@
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("malformed.jsonl");
         let destination = dir.path().join("must-not-exist.db");
-        fs::write(&source, b"{not valid json}\\n").unwrap();
+        fs::write(&source, b"{not valid json}\n").unwrap();
 
         assert!(import_jsonl_database(&source, &destination).is_err());
         assert!(!destination.exists());
