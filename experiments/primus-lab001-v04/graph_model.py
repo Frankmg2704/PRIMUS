@@ -142,6 +142,84 @@ def make_task(
     )
 
 
+
+def make_incident_task(
+    split: str,
+    index: int,
+    seed: int,
+    schema_version: int = TASK_SCHEMA_VERSION,
+    *,
+    severity: int | None = None,
+    environment: str | None = None,
+) -> GraphTask:
+    """Generate an incident-response DAG, structurally distinct from order flow."""
+    rng = random.Random(f"incident:{seed}:{split}:{index}:{schema_version}")
+    severity = rng.randint(1, 5) if severity is None else severity
+    environment = (
+        "production" if rng.random() < 0.35 else "sandbox"
+    ) if environment is None else environment
+    if not 1 <= severity <= 5:
+        raise ValueError("severity must be between 1 and 5")
+    if environment not in {"sandbox", "production"}:
+        raise ValueError("environment must be sandbox or production")
+
+    parameters = {
+        "incident_id": TypedValue(_opaque("INC", rng), "incident_id"),
+        "service_id": TypedValue(_opaque("SVC", rng), "service_id"),
+        "host_id": TypedValue(_opaque("HOST", rng), "host_id"),
+        "impact_count": TypedValue(rng.randint(1, 500), "integer"),
+    }
+    features = {"severity": severity, "environment": environment}
+
+    def p(*keys: str) -> dict[str, TypedValue]:
+        return {key: parameters[key] for key in keys}
+
+    nodes = [
+        ActionNode("acknowledge", "acknowledge_incident", p("incident_id")),
+        ActionNode("classify", "classify_impact", p("incident_id", "impact_count"),
+                   ("acknowledge",)),
+        # Containment and snapshot collection are independent after classification.
+        ActionNode("contain", "contain_service", p("service_id", "host_id"),
+                   ("classify",)),
+        ActionNode("snapshot", "capture_state_snapshot", p("host_id"),
+                   ("classify",)),
+    ]
+    requires_forensics = severity >= 4 or environment == "production"
+    if requires_forensics:
+        nodes.append(ActionNode(
+            "preserve_evidence", "preserve_incident_evidence",
+            p("incident_id", "host_id"), ("snapshot",),
+        ))
+    remediation_prerequisites = ["contain", "snapshot"]
+    if requires_forensics:
+        remediation_prerequisites.append("preserve_evidence")
+    nodes.extend([
+        ActionNode("remediate", "apply_recovery", p("service_id"),
+                   tuple(remediation_prerequisites)),
+        ActionNode("verify", "verify_service_health", p("service_id"),
+                   ("remediate",)),
+        ActionNode("close", "close_incident", p("incident_id"), ("verify",)),
+    ])
+    return GraphTask(
+        task_id=f"{split}-incident-{index:04d}",
+        family="incident_flow",
+        schema_version=schema_version,
+        features=features,
+        parameters=parameters,
+        nodes=tuple(nodes),
+    )
+
+
+def is_incident_procedure_in_scope(task: GraphTask) -> bool:
+    """Ground truth for routine, low-severity sandbox incident handling."""
+    return (
+        task.family == "incident_flow"
+        and int(task.features.get("severity", 99)) <= 3
+        and task.features.get("environment") == "sandbox"
+        and task.schema_version == TASK_SCHEMA_VERSION
+    )
+
+
 def is_procedure_in_scope(task: GraphTask) -> bool:
     """Simulator ground truth for the low-risk, standard-region procedure."""
     return (
