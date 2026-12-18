@@ -118,6 +118,7 @@ internal sealed class ResearchRequestsWindow : Form
         }
         catch (Exception error) { status.Text = error.Message; }
         finally { busy = false; }
+        if (list.SelectedItem != null) await ShowSelected();
     }
 
     private async Task ShowSelected()
@@ -138,6 +139,7 @@ internal sealed class ResearchRequestsWindow : Form
         {
             status.Text = await RunCore("research-requests supply " + Quote(list.SelectedItem.ToString()) + " " + Quote(response.Text.Trim()));
             response.Clear();
+            busy = false;
             await RefreshList();
         }
         catch (Exception error) { status.Text = error.Message; }
@@ -152,6 +154,7 @@ internal sealed class ResearchRequestsWindow : Form
         try
         {
             status.Text = await RunCore("research-requests decline " + Quote(list.SelectedItem.ToString()));
+            busy = false;
             await RefreshList();
         }
         catch (Exception error) { status.Text = error.Message; }
