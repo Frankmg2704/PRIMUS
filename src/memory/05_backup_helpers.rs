@@ -185,6 +185,19 @@ pub fn restore_database(
         .context("restoring validated backup into a new destination")
 }
 
+fn optional_table_count(conn: &Connection, table: &str) -> Result<i64> {
+    let exists: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+        [table],
+        |row| row.get(0),
+    )?;
+    if !exists {
+        return Ok(0);
+    }
+    let sql = format!("SELECT COUNT(*) FROM {table}");
+    Ok(conn.query_row(&sql, [], |row| row.get(0))?)
+}
+
 fn database_content_counts(
     conn: &Connection,
 ) -> Result<(i64, i64, i64, i64, i64, i64, i64, i64, i64)> {
@@ -192,11 +205,11 @@ fn database_content_counts(
     let evidence: i64 = conn.query_row("SELECT COUNT(*) FROM evidence", [], |row| row.get(0))?;
     let links: i64 = conn.query_row("SELECT COUNT(*) FROM knowledge_evidence", [], |row| row.get(0))?;
     let audit: i64 = conn.query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))?;
-    let sessions: i64 = conn.query_row("SELECT COUNT(*) FROM curiosity_sessions", [], |row| row.get(0))?;
-    let jobs: i64 = conn.query_row("SELECT COUNT(*) FROM curiosity_jobs", [], |row| row.get(0))?;
-    let cooldowns: i64 = conn.query_row("SELECT COUNT(*) FROM curiosity_cooldowns", [], |row| row.get(0))?;
-    let job_events: i64 = conn.query_row("SELECT COUNT(*) FROM curiosity_job_events", [], |row| row.get(0))?;
-    let session_events: i64 = conn.query_row("SELECT COUNT(*) FROM curiosity_session_events", [], |row| row.get(0))?;
+    let sessions = optional_table_count(conn, "curiosity_sessions")?;
+    let jobs = optional_table_count(conn, "curiosity_jobs")?;
+    let cooldowns = optional_table_count(conn, "curiosity_cooldowns")?;
+    let job_events = optional_table_count(conn, "curiosity_job_events")?;
+    let session_events = optional_table_count(conn, "curiosity_session_events")?;
     Ok((knowledge, evidence, links, audit, sessions, jobs, cooldowns, job_events, session_events))
 }
 
