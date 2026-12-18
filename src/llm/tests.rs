@@ -544,6 +544,7 @@
             300,
             128,
             Duration::from_secs(10),
+            &AtomicBool::new(false),
             |messages, _| {
                 calls += 1;
                 if calls == 1 {
