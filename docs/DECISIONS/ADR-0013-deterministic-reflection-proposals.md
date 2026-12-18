@@ -1,6 +1,6 @@
 # ADR-0013: Deterministic reflection and review proposals
 
-**Status:** Initial read-only engine implemented on `feature/reflection-engine`; Windows CI validation and integration are pending.  
+**Status:** Read-only engine implemented and Windows CI-validated on `feature/reflection-engine`; integration into `integration/next` is pending.  
 **Date:** 2026-12-18  
 **Depends on:** ADR-0006 epistemic/provenance model, ADR-0011 bounded curiosity, ADR-0012 durable curiosity jobs
 
@@ -63,6 +63,17 @@ The first slice is in `src/reflection.rs` and exposes a bounded read-only scan. 
 - Read-only behavior: records, support states, evidence, and audit counts remain unchanged.
 - 500-line file gate, formatting, all Rust tests, Clippy, and Windows release build.
 
+## Validation record
+
+Windows CI run [50304311913](https://github.com/Frankmg2704/PRIMUS/actions/runs/50304311913) passed:
+- 500-line source-file gate and Rust formatting;
+- 63 library tests and 5 additional target tests, with no failures;
+- Clippy with warnings denied;
+- Windows release CLI build.
+
+Coverage includes deterministic duplicate grouping, curated-evidence requirements, contradiction review, candidate-procedure review, aged-evidence review, lifecycle filtering, scan/proposal limits, and read-only audit invariance.
+
+The prototype is validated but remains isolated on `feature/reflection-engine`; it has not yet been merged into `integration/next`.
 ## Non-goals
 
 This ADR does not implement autonomous question generation, external research, LLM-based reflection, automatic consolidation, automatic archival/deletion, or automatic knowledge promotion.
