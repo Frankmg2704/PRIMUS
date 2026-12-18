@@ -123,35 +123,35 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                 schema_migrations.push(record);
             }
             JsonlLine::CuriositySession(record) => {
-                if format_version != 2 {
+                if format_version < 2 {
                     return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
                 }
                 curiosity_records.push_session(record)?;
                 actual_counts.curiosity_sessions += 1;
             }
             JsonlLine::CuriosityJob(record) => {
-                if format_version != 2 {
+                if format_version < 2 {
                     return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
                 }
                 curiosity_records.push_job(record)?;
                 actual_counts.curiosity_jobs += 1;
             }
             JsonlLine::CuriosityCooldown(record) => {
-                if format_version != 2 {
+                if format_version < 2 {
                     return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
                 }
                 curiosity_records.push_cooldown(record)?;
                 actual_counts.curiosity_cooldowns += 1;
             }
             JsonlLine::CuriosityJobEvent(record) => {
-                if format_version != 2 {
+                if format_version < 2 {
                     return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
                 }
                 curiosity_records.push_job_event(record)?;
                 actual_counts.curiosity_job_events += 1;
             }
             JsonlLine::CuriositySessionEvent(record) => {
-                if format_version != 2 {
+                if format_version < 2 {
                     return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
                 }
                 curiosity_records.push_session_event(record)?;
