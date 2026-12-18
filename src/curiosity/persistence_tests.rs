@@ -264,3 +264,45 @@ fn completion_at_deadline_is_expired_and_not_commit_eligible() {
     assert!(completion.deadline_exceeded);
     assert!(!completion.eligible_for_commit);
 }
+
+
+#[test]
+fn concurrent_enqueue_race_creates_only_one_active_deduplicated_job() {
+    use std::sync::{Arc, Barrier};
+
+    let temp = tempfile::tempdir().unwrap();
+    let db_path = temp.path().join("curiosity-concurrent-enqueue.db");
+    let setup = crate::open_database(&db_path).unwrap();
+    create_curiosity_session(&setup, &persisted_session_config("session-race")).unwrap();
+    drop(setup);
+
+    let barrier = Arc::new(Barrier::new(2));
+    let mut workers = Vec::new();
+    for index in 0..2 {
+        let path = db_path.clone();
+        let gate = Arc::clone(&barrier);
+        workers.push(std::thread::spawn(move || {
+            let conn = crate::open_database(path).unwrap();
+            gate.wait();
+            enqueue_curiosity_job(
+                &conn,
+                "session-race",
+                &format!("race-idempotency-{index}"),
+                candidate(&format!("race-{index}"), "one-shared-dedupe-key"),
+                30,
+            ).unwrap().status
+        }));
+    }
+    let statuses: Vec<_> = workers.into_iter().map(|worker| worker.join().unwrap()).collect();
+    assert_eq!(
+        statuses.iter().filter(|status| **status == PersistentEnqueueStatus::Created).count(),
+        1
+    );
+    assert_eq!(
+        statuses.iter().filter(|status| **status == PersistentEnqueueStatus::Duplicate).count(),
+        1
+    );
+
+    let conn = crate::open_database(&db_path).unwrap();
+    assert_eq!(list_curiosity_jobs(&conn, "session-race").unwrap().len(), 1);
+}
