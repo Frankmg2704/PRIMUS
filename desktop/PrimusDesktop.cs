@@ -316,6 +316,11 @@ internal sealed class MainWindow : Form
         {
             SetStatus("No se pudo iniciar el motor.", false);
             Append("No se pudo iniciar PRIMUS: " + error.Message + Environment.NewLine);
+            if (chat != null)
+            {
+                chat.Dispose();
+                chat = null;
+            }
             SetChatEnabled(false);
         }
     }
