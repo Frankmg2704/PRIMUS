@@ -284,6 +284,7 @@ pub fn import_jsonl_database(
         .context("rebuilding FTS5 index after JSONL import")?;
         let mut expected_counts = validated.header.counts.clone();
         if legacy_schema_migration {
+            expected_counts.schema_migrations += 1;
             expected_counts.audit_events += 1;
         }
         validate_imported_database(&conn, &expected_counts)?;
