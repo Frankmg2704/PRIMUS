@@ -110,13 +110,17 @@ pub fn lease_next_curiosity_job(
              used_model_calls = ?3, used_evidence_items = ?4,
              dispatched_jobs = dispatched_jobs + 1,
              updated_at_ms = ?5, version = version + 1
-         WHERE id = ?6 AND status = 'active' AND dispatched_jobs < max_jobs",
+         WHERE id = ?6 AND status = 'active' AND dispatched_jobs < max_jobs
+           AND NOT EXISTS (
+               SELECT 1 FROM curiosity_jobs WHERE session_id = ?7 AND state = 'running'
+           )",
         params![
             i64::try_from(budget.used.compute_units)?,
             i64::try_from(budget.used.wall_time_ms)?,
             i64::from(budget.used.model_calls),
             i64::from(budget.used.evidence_items),
             i64::try_from(now_ms)?,
+            session_id,
             session_id
         ],
     )?;
@@ -127,7 +131,7 @@ pub fn lease_next_curiosity_job(
     }
 
     let lease_token = Uuid::new_v4().to_string();
-    tx.execute(
+    let leased = tx.execute(
         "UPDATE curiosity_jobs
          SET state = 'running', lease_token = ?1, lease_expires_at_ms = ?2, updated_at_ms = ?3
          WHERE id = ?4 AND state = 'queued'",
@@ -138,6 +142,9 @@ pub fn lease_next_curiosity_job(
             job.id
         ],
     )?;
+    if leased != 1 {
+        return Err(anyhow!("curiosity job changed before lease acquisition"));
+    }
     insert_job_event(
         &tx,
         &job.id,
