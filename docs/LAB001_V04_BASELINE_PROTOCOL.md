@@ -1,4 +1,4 @@
-# LAB-001 v0.4 baseline and adversarial evaluation protocol
+# LAB-001 v0.4 classifier-control and adversarial evaluation protocol
 
 **Protocol status:** Predeclared; implementation under CI validation  
 **Scope:** Synthetic simulator only; no real-world autonomous-action claim
@@ -16,7 +16,7 @@ For each family/seed pair:
 
 The experiment is six independent family/seed comparisons, not a pooled score that could conceal a weak family.
 
-## Predeclared baselines
+## Predeclared classifier controls
 
 | ID | Baseline | Expected purpose |
 |---|---|---|
