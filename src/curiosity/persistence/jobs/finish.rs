@@ -31,7 +31,7 @@ pub fn finish_curiosity_job(
     let mut budget = session.budget;
     budget.settle(job.estimated_cost, actual_cost);
     let over_budget = !budget.is_within_limit();
-    let deadline_exceeded = now_ms > job.deadline_ms;
+    let deadline_exceeded = now_ms >= job.deadline_ms;
     let state = if job.cancel_requested {
         PersistedJobState::Cancelled
     } else if deadline_exceeded {
