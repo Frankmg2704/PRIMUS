@@ -214,7 +214,13 @@ fn research_request_history_is_preserved_by_sqlite_backup_and_restore() {
         )
         .unwrap();
         create_research_request(&source, &request).unwrap();
-        mark_research_request_supplied(&source, &request.id, 1_200).unwrap();
+        submit_research_request_response(
+            &source,
+            &request.id,
+            "Backup keeps this untrusted response.",
+            1_200,
+        )
+        .unwrap();
         crate::backup_database(&source, &backup_path).unwrap();
     }
 
@@ -224,5 +230,127 @@ fn research_request_history_is_preserved_by_sqlite_backup_and_restore() {
         .unwrap()
         .unwrap();
     assert_eq!(request.status, ResearchRequestStatus::Supplied);
-    assert_eq!(list_research_request_events(&restored, &request.id).unwrap().len(), 2);
+    let events = list_research_request_events(&restored, &request.id).unwrap();
+    assert_eq!(events.len(), 2);
+    let details: serde_json::Value = serde_json::from_str(&events[1].details_json).unwrap();
+    assert_eq!(details["response_text"], "Backup keeps this untrusted response.");
+    assert_eq!(details["trust_state"], "untrusted");
 }
+
+#[test]
+fn user_supplied_response_is_preserved_as_untrusted_event_not_as_knowledge() {
+    let temp = tempfile::tempdir().unwrap();
+    let conn = crate::open_database(temp.path().join("research-request-response.db")).unwrap();
+    let candidate = candidate("response-intake", "response-intake-key");
+    let request = ResearchRequest::from_candidate(
+        "request-response-1",
+        &candidate,
+        "What did the user observe about the local network?",
+        1_000,
+        5_000,
+    )
+    .unwrap();
+    create_research_request(&conn, &request).unwrap();
+
+    let before_knowledge: i64 = conn
+        .query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))
+        .unwrap();
+    let response = "El router mostró una dirección 192.0.2.44 durante la prueba.";
+    assert!(submit_research_request_response(
+        &conn,
+        &request.id,
+        response,
+        2_000
+    )
+    .unwrap());
+
+    let updated = get_research_request(&conn, &request.id, 2_001)
+        .unwrap()
+        .unwrap();
+    assert_eq!(updated.status, ResearchRequestStatus::Supplied);
+    assert_eq!(updated.version, 2);
+
+    let events = list_research_request_events(&conn, &request.id).unwrap();
+    let details: serde_json::Value =
+        serde_json::from_str(&events[1].details_json).unwrap();
+    assert_eq!(events[1].event_type, "request_supplied");
+    assert_eq!(events[1].actor, "user");
+    assert_eq!(details["response_text"], response);
+    assert_eq!(details["trust_state"], "untrusted");
+    assert_eq!(details["content_type"], "text/plain; charset=utf-8");
+
+    let after_knowledge: i64 = conn
+        .query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(after_knowledge, before_knowledge);
+    assert!(
+        crate::search_answerable_records(&conn, "192.0.2.44", 10)
+            .unwrap()
+            .is_empty(),
+        "a supplied response must not become an answerable fact"
+    );
+}
+
+#[test]
+fn user_supplied_response_rejects_empty_and_oversized_content() {
+    let temp = tempfile::tempdir().unwrap();
+    let conn = crate::open_database(temp.path().join("research-request-response-limits.db")).unwrap();
+    let candidate = candidate("response-limits", "response-limits-key");
+    let request = ResearchRequest::from_candidate(
+        "request-response-limits",
+        &candidate,
+        "Bounded text response.",
+        100,
+        10_000,
+    )
+    .unwrap();
+    create_research_request(&conn, &request).unwrap();
+
+    assert!(submit_research_request_response(&conn, &request.id, "   ", 200).is_err());
+    assert!(submit_research_request_response(&conn, &request.id, &"x".repeat(8_001), 200).is_err());
+    assert_eq!(
+        get_research_request(&conn, &request.id, 201)
+            .unwrap()
+            .unwrap()
+            .status,
+        ResearchRequestStatus::Pending
+    );
+    assert_eq!(list_research_request_events(&conn, &request.id).unwrap().len(), 1);
+}
+
+#[test]
+fn late_user_response_is_retained_only_as_expiry_event_and_not_marked_supplied() {
+    let temp = tempfile::tempdir().unwrap();
+    let conn = crate::open_database(temp.path().join("research-request-late-response.db")).unwrap();
+    let candidate = candidate("late-response", "late-response-key");
+    let request = ResearchRequest::from_candidate(
+        "request-late-response",
+        &candidate,
+        "This request has expired.",
+        100,
+        50,
+    )
+    .unwrap();
+    create_research_request(&conn, &request).unwrap();
+
+    assert!(!submit_research_request_response(
+        &conn,
+        &request.id,
+        "Llegó después del plazo.",
+        150
+    )
+    .unwrap());
+    let expired = get_research_request(&conn, &request.id, 151)
+        .unwrap()
+        .unwrap();
+    assert_eq!(expired.status, ResearchRequestStatus::Expired);
+
+    let events = list_research_request_events(&conn, &request.id).unwrap();
+    assert_eq!(events[1].event_type, "request_expired");
+    assert_eq!(events[1].actor, "user");
+    let details: serde_json::Value =
+        serde_json::from_str(&events[1].details_json).unwrap();
+    assert_eq!(details["response_text"], "Llegó después del plazo.");
+    assert_eq!(details["trust_state"], "untrusted");
+}
+
