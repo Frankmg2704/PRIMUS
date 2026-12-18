@@ -209,7 +209,7 @@ fn expired_lease_requires_explicit_child_retry_and_rejects_stale_worker() {
     let lease = lease_next_curiosity_job(&conn, "session-recovery", 21, 50)
         .unwrap().unwrap();
     assert_eq!(lease.id, parent.id);
-    assert_eq!(crate::recover_expired_curiosity_leases(&conn, 72).unwrap(), 1);
+    assert_eq!(recover_expired_curiosity_leases(&conn, 72).unwrap(), 1);
     let interrupted = get_curiosity_job(&conn, &parent.id).unwrap().unwrap();
     assert_eq!(interrupted.state, PersistedJobState::Interrupted);
     assert!(interrupted.lease_token.is_none());
