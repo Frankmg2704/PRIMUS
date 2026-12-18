@@ -449,3 +449,185 @@
         );
         assert_eq!(answer, "No lo recuerdo.");
     }
+
+    #[test]
+    fn parses_finish_reason_for_stop_and_length() {
+        let stopped = br#"{"choices":[{"message":{"content":"Listo."},"finish_reason":"stop"}]}"#;
+        let limited = br#"{"choices":[{"message":{"content":"Sigue..."},"finish_reason":"length"}]}"#;
+        let unknown = br#"{"choices":[{"message":{"content":"Tal vez."}}]}"#;
+        assert_eq!(extract_chat_completion(stopped).unwrap().finish_reason, CompletionFinishReason::Stop);
+        assert_eq!(extract_chat_completion(limited).unwrap().finish_reason, CompletionFinishReason::Length);
+        assert_eq!(extract_chat_completion(unknown).unwrap().finish_reason, CompletionFinishReason::Unknown);
+    }
+
+    #[test]
+    fn response_deliveries_preserve_text_and_respect_word_boundaries() {
+        let input = "Uno dos tres cuatro cinco seis siete ocho nueve diez. Once doce trece catorce quince.";
+        let chunks = split_response_deliveries(input, 10);
+        assert_eq!(chunks.len(), 2);
+        assert_eq!(chunks[0], "Uno dos tres cuatro cinco seis siete ocho nueve diez.");
+        assert_eq!(chunks[1], "Once doce trece catorce quince.");
+        assert_eq!(chunks.iter().map(|chunk| count_response_words(chunk)).sum::<usize>(), 15);
+    }
+
+    #[test]
+    fn response_overlap_removal_drops_repeated_continuation_prefix() {
+        let previous = "uno dos tres cuatro cinco seis siete ocho nueve diez once doce";
+        let next = "siete ocho nueve diez once doce trece catorce quince";
+        assert_eq!(remove_repeated_prefix(previous, next), "trece catorce quince");
+    }
+
+    #[test]
+    fn continuation_context_is_compact_and_does_not_replay_full_history() {
+        let history = vec![
+            ChatMessage::new("system", "Instrucciones"),
+            ChatMessage::new("user", "HISTORIAL_ANTERIOR"),
+            ChatMessage::new("assistant", "RESPUESTA_ANTERIOR"),
+            ChatMessage::new("user", "Explica un diseño largo con detalle."),
+        ];
+        let delivered = vec!["## Primera parte\nContenido ya entregado.".to_owned()];
+        let next = compact_continuation_messages(
+            "Explica un diseño largo con detalle.",
+            &delivered,
+            &delivered[0],
+        );
+        assert_eq!(next.len(), 2);
+        assert!(next[0].content.contains("Explica un diseño largo con detalle."));
+        assert!(next[0].content.contains("Primera parte"));
+        assert!(!next.iter().any(|message| message.content.contains("HISTORIAL_ANTERIOR")));
+        assert!(!next.iter().any(|message| message.content.contains("RESPUESTA_ANTERIOR")));
+        assert_eq!(history.last().unwrap().content, "Explica un diseño largo con detalle.");
+    }
+
+    #[test]
+    fn bounded_delivery_stops_after_model_reports_normal_completion() {
+        let initial = vec![ChatMessage::new("user", "Responde brevemente.")];
+        let mut calls = 0usize;
+        let mut delivered = Vec::new();
+        let result = generate_bounded_response(
+            &initial,
+            100,
+            200,
+            128,
+            |_, _| {
+                calls += 1;
+                Ok(ChatCompletion {
+                    content: "Respuesta terminada.".to_owned(),
+                    finish_reason: CompletionFinishReason::Stop,
+                })
+            },
+            |segment, index| delivered.push((index, segment.to_owned())),
+        ).unwrap();
+        assert_eq!(calls, 1);
+        assert!(result.completed);
+        assert!(!result.limit_reached);
+        assert_eq!(result.answer, "Respuesta terminada.");
+        assert_eq!(delivered.len(), 1);
+        assert_eq!(delivered[0].0, 1);
+    }
+
+    #[test]
+    fn bounded_delivery_continues_only_after_length_finish_and_uses_compact_state() {
+        let initial = vec![
+            ChatMessage::new("system", "Instrucciones"),
+            ChatMessage::new("user", "HISTORIAL_QUE_NO_DEBE_REPETIRSE"),
+            ChatMessage::new("assistant", "RESPUESTA_ANTERIOR"),
+            ChatMessage::new("user", "Explica la arquitectura con detalle."),
+        ];
+        let mut calls = 0usize;
+        let mut second_prompt = Vec::new();
+        let result = generate_bounded_response(
+            &initial,
+            100,
+            300,
+            128,
+            |messages, _| {
+                calls += 1;
+                if calls == 1 {
+                    Ok(ChatCompletion {
+                        content: "Primera entrega con un cierre parcial.".to_owned(),
+                        finish_reason: CompletionFinishReason::Length,
+                    })
+                } else {
+                    second_prompt = messages.to_vec();
+                    Ok(ChatCompletion {
+                        content: "La continuación completa el tema.".to_owned(),
+                        finish_reason: CompletionFinishReason::Stop,
+                    })
+                }
+            },
+            |_, _| {},
+        ).unwrap();
+        assert_eq!(calls, 2);
+        assert!(result.completed);
+        assert!(result.answer.contains("Primera entrega"));
+        assert!(result.answer.contains("La continuación"));
+        assert!(!second_prompt.iter().any(|message| message.content.contains("HISTORIAL_QUE_NO_DEBE_REPETIRSE")));
+        assert!(!second_prompt.iter().any(|message| message.content.contains("RESPUESTA_ANTERIOR")));
+    }
+
+    #[test]
+    fn bounded_delivery_enforces_total_word_limit_even_if_model_returns_more() {
+        let initial = vec![ChatMessage::new("user", "Dame una respuesta muy larga.")];
+        let text = (0..240).map(|index| format!("palabra{index}")).collect::<Vec<_>>().join(" ");
+        let result = generate_bounded_response(
+            &initial,
+            100,
+            150,
+            512,
+            |_, _| Ok(ChatCompletion {
+                content: text.clone(),
+                finish_reason: CompletionFinishReason::Stop,
+            }),
+            |_, _| {},
+        ).unwrap();
+        assert_eq!(count_response_words(&result.answer), 150);
+        assert!(result.limit_reached);
+        assert!(!result.completed);
+    }
+
+    #[test]
+    fn bounded_delivery_stops_conservatively_on_unknown_finish_reason() {
+        let initial = vec![ChatMessage::new("user", "Continúa.")];
+        let mut calls = 0usize;
+        let result = generate_bounded_response(
+            &initial,
+            100,
+            300,
+            128,
+            |_, _| {
+                calls += 1;
+                Ok(ChatCompletion {
+                    content: "Contenido disponible.".to_owned(),
+                    finish_reason: CompletionFinishReason::Unknown,
+                })
+            },
+            |_, _| {},
+        ).unwrap();
+        assert_eq!(calls, 1);
+        assert!(!result.completed);
+        assert!(result.warning.unwrap().contains("no indicó"));
+    }
+
+    #[test]
+    fn bounded_delivery_has_a_hard_cap_on_continuation_calls() {
+        let initial = vec![ChatMessage::new("user", "Continúa indefinidamente.")];
+        let mut calls = 0usize;
+        let result = generate_bounded_response(
+            &initial,
+            100,
+            1200,
+            128,
+            |_, _| {
+                calls += 1;
+                Ok(ChatCompletion {
+                    content: format!("Entrega{calls}"),
+                    finish_reason: CompletionFinishReason::Length,
+                })
+            },
+            |_, _| {},
+        ).unwrap();
+        assert_eq!(calls, MAX_DELIVERY_CALLS);
+        assert!(result.limit_reached);
+        assert!(!result.completed);
+    }
