@@ -25,6 +25,7 @@ pub(super) struct RawSession {
     pub max_depth: i64,
     pub version: i64,
     pub policy_json: String,
+    pub policy_version: i64,
 }
 
 pub(super) struct RawJob {
@@ -93,6 +94,7 @@ pub(super) fn load_session(
                     max_depth: row.get(15)?,
                     version: row.get(16)?,
                     policy_json: row.get(17)?,
+                policy_version: row.get(18)?,
                 })
             },
         )
@@ -122,6 +124,7 @@ fn raw_to_session(raw: RawSession) -> Result<PersistedCuriositySession> {
             },
         },
         policy,
+        policy_version: u32::try_from(raw.policy_version)?,
         max_queue: usize::try_from(raw.max_queue)?,
         max_jobs: usize::try_from(raw.max_jobs)?,
         dispatched_jobs: usize::try_from(raw.dispatched_jobs)?,
