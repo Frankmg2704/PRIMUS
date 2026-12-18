@@ -16,7 +16,6 @@ struct Sample {
     hidden_utility: f64,
     fifo_order: u64,
     random_rank: u64,
-    curiosity_score: f64,
 }
 
 #[derive(Serialize)]
@@ -121,13 +120,11 @@ fn generate_samples(seed: u64, policy: CuriosityPolicy, budget: &CuriosityBudget
             - 0.08 * compute_units as f64 / 15.0
             - 0.05 * wall_time_ms as f64 / 3_000.0)
             .clamp(0.0, 1.0);
-        let curiosity_score = policy.score(&candidate, budget);
         samples.push(Sample {
             fifo_order: candidate.created_at_ms,
             random_rank: rng.next(),
             candidate,
             hidden_utility,
-            curiosity_score,
         });
     }
     samples
