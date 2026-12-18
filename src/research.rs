@@ -219,25 +219,24 @@ fn list_evidence_bounded(
          LIMIT ?2",
     )?;
     let rows = statement.query_map(params![knowledge_id, i64::try_from(limit + 1)?], |row| {
-            Ok(BoundedLinkedEvidence {
-                evidence: crate::EvidenceRecord {
-                    id: row.get(0)?,
-                    origin_type: row.get::<_, EvidenceOrigin>(1)?,
-                    source_family: row.get(2)?,
-                    locator: row.get(3)?,
-                    title: row.get(4)?,
-                    content_sha256: row.get(5)?,
-                    excerpt: row.get(6)?,
-                    observed_at: row.get(7)?,
-                    captured_at: row.get(8)?,
-                    ingested_at: row.get(9)?,
-                    trust_zone: row.get::<_, EvidenceTrustZone>(10)?,
-                    review_note: row.get(11)?,
-                },
-                relation: row.get::<_, EvidenceRelation>(12)?,
-            })
-        },
-    )?;
+        Ok(BoundedLinkedEvidence {
+            evidence: crate::EvidenceRecord {
+                id: row.get(0)?,
+                origin_type: row.get::<_, EvidenceOrigin>(1)?,
+                source_family: row.get(2)?,
+                locator: row.get(3)?,
+                title: row.get(4)?,
+                content_sha256: row.get(5)?,
+                excerpt: row.get(6)?,
+                observed_at: row.get(7)?,
+                captured_at: row.get(8)?,
+                ingested_at: row.get(9)?,
+                trust_zone: row.get::<_, EvidenceTrustZone>(10)?,
+                review_note: row.get(11)?,
+            },
+            relation: row.get::<_, EvidenceRelation>(12)?,
+        })
+    })?;
     let mut values = rows.collect::<rusqlite::Result<Vec<_>>>()?;
     let truncated = values.len() > limit;
     values.truncate(limit);
