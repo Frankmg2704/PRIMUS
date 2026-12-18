@@ -182,20 +182,36 @@ fn cycle_requires_an_active_session_and_a_model_free_worker_estimate() {
     )
     .is_err());
 
-    let mut invalid = CuriosityCyclePolicy::default();
-    invalid.questions.estimated_cost.model_calls = 1;
+    let defaults = CuriosityCyclePolicy::default();
+    let mut invalid_questions = defaults.questions.clone();
+    invalid_questions.estimated_cost.model_calls = 1;
+    let invalid = CuriosityCyclePolicy {
+        questions: invalid_questions,
+        ..defaults.clone()
+    };
     assert!(invalid.validate().is_err());
 
-    let mut under_budgeted = CuriosityCyclePolicy::default();
-    under_budgeted.questions.estimated_cost.compute_units = 1;
+    let mut under_budgeted_questions = defaults.questions.clone();
+    under_budgeted_questions.estimated_cost.compute_units = 1;
+    let under_budgeted = CuriosityCyclePolicy {
+        questions: under_budgeted_questions,
+        ..defaults.clone()
+    };
     assert!(under_budgeted.validate().is_err());
 
-    let mut short_history = CuriosityCyclePolicy::default();
-    short_history.max_recent_jobs = 10;
+    let short_history = CuriosityCyclePolicy {
+        max_recent_jobs: 10,
+        ..defaults.clone()
+    };
     assert!(short_history.validate().is_err());
 
-    let mut short_lease = CuriosityCyclePolicy::default();
-    short_lease.worker.lease_duration_ms = 1_000;
+    let short_lease = CuriosityCyclePolicy {
+        worker: LocalResearchWorkerPolicy {
+            lease_duration_ms: 1_000,
+            ..defaults.worker.clone()
+        },
+        ..defaults
+    };
     assert!(short_lease.validate().is_err());
 }
 
