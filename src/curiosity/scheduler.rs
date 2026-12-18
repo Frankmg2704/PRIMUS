@@ -133,11 +133,14 @@ impl CuriosityScheduler {
         actual_cost: CuriosityCost,
         completed_at_ms: u64,
     ) -> Result<CuriosityResult, String> {
-        let active = self
+        if !self
             .active
-            .take()
-            .filter(|active| active.candidate.id == job_id)
-            .ok_or_else(|| "job is not the active curiosity lease".to_string())?;
+            .as_ref()
+            .is_some_and(|active| active.candidate.id == job_id)
+        {
+            return Err("job is not the active curiosity lease".into());
+        }
+        let active = self.active.take().expect("active lease was checked above");
 
         self.budget.settle(active.reserved_cost, actual_cost);
         let result = CuriosityResult {
