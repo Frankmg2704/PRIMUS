@@ -10,7 +10,8 @@ fn curiosity_creates_a_user_handoff_without_executing_external_research() {
     )
     .unwrap();
 
-    assert!(!AUTONOMOUS_EXTERNAL_RESEARCH_ENABLED);
+    let research_enabled = std::hint::black_box(AUTONOMOUS_EXTERNAL_RESEARCH_ENABLED);
+    assert!(!research_enabled);
     assert_eq!(request.status, ResearchRequestStatus::Pending);
     assert_eq!(request.question, candidate.question);
     let prompt = request.user_prompt();
