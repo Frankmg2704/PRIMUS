@@ -56,7 +56,7 @@
         let (_dir, conn) = db();
         assert_eq!(schema_version(&conn).unwrap(), 4);
         migrate(&conn).unwrap();
-        assert_eq!(schema_version(&conn).unwrap(), 3);
+        assert_eq!(schema_version(&conn).unwrap(), 4);
     }
 
     #[test]
@@ -321,7 +321,7 @@
         }
 
         let conn = open_database(&path).unwrap();
-        assert_eq!(schema_version(&conn).unwrap(), 3);
+        assert_eq!(schema_version(&conn).unwrap(), 4);
 
         let old = get_record(&conn, "old").unwrap().unwrap();
         assert_eq!(old.text, "Old memory");
