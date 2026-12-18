@@ -136,7 +136,10 @@ impl CuriosityCandidate {
         for (name, value) in [
             ("relevance", self.relevance),
             ("uncertainty", self.uncertainty),
-            ("expected_learning_progress", self.expected_learning_progress),
+            (
+                "expected_learning_progress",
+                self.expected_learning_progress,
+            ),
             ("success_probability", self.success_probability),
             ("risk", self.risk),
             ("interruption_cost", self.interruption_cost),
@@ -260,4 +263,3 @@ impl JobLease {
         self.cancellation.is_cancelled()
     }
 }
-
