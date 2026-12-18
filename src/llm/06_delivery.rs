@@ -192,6 +192,11 @@ where
         if calls > 0 { emit_desktop_event("GENERATION_CONTINUING"); }
         let remaining_timeout = overall_timeout.saturating_sub(started_at.elapsed());
         let call_timeout = per_call_timeout.min(remaining_timeout);
+        if call_timeout == Duration::ZERO {
+            limit_reached = true;
+            warning = Some("Se alcanzó el tiempo máximo total de esta respuesta.".to_owned());
+            break;
+        }
         let completion = match call(&request_messages, max_tokens_per_call, call_timeout) {
             Ok(completion) => completion,
             Err(error) if cancel.load(Ordering::SeqCst) => {
