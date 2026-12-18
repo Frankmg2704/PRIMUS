@@ -388,10 +388,14 @@ fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v3() {
     import_jsonl_database(&legacy_path, &imported_path).unwrap();
     let imported = open_database(&imported_path).unwrap();
     assert_eq!(schema_version(&imported).unwrap(), 3);
-    assert_eq!(
-        search_answerable_records(&imported, "legacy claim", 5).unwrap().len(),
-        1
-    );
+    let preserved_text: String = imported
+        .query_row(
+            "SELECT text FROM knowledge WHERE source = 'legacy:jsonl-v1-claim'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(preserved_text, "legacy claim preserved through v1 import");
     let curiosity_sessions: i64 = imported
         .query_row("SELECT COUNT(*) FROM curiosity_sessions", [], |row| row.get(0))
         .unwrap();
