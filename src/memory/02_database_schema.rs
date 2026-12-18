@@ -228,6 +228,7 @@ fn migrate_v3(conn: &Connection) -> Result<()> {
             dispatched_jobs INTEGER NOT NULL DEFAULT 0 CHECK(dispatched_jobs >= 0),
             max_depth INTEGER NOT NULL CHECK(max_depth >= 0),
             policy_json TEXT NOT NULL CHECK(length(policy_json) <= 4096),
+            policy_version INTEGER NOT NULL DEFAULT 1 CHECK(policy_version > 0),
             version INTEGER NOT NULL DEFAULT 1 CHECK(version > 0)
         );
 
