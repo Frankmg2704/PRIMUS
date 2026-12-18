@@ -48,15 +48,18 @@ impl CuriosityScheduler {
         if candidate.created_at_ms > now_ms || candidate.deadline_ms <= now_ms {
             return Ok(EnqueueDecision::Expired);
         }
-        if self.queue.iter().any(|item| {
-            item.id == candidate.id || item.dedupe_key == candidate.dedupe_key
-        }) || self.active.as_ref().is_some_and(|active| {
+        if self
+            .queue
+            .iter()
+            .any(|item| item.id == candidate.id || item.dedupe_key == candidate.dedupe_key)
+            || self.active.as_ref().is_some_and(|active| {
             active.candidate.id == candidate.id
                 || active.candidate.dedupe_key == candidate.dedupe_key
         }) {
             return Ok(EnqueueDecision::Duplicate);
         }
-        if self.cooldown_until
+        if self
+            .cooldown_until
             .get(&candidate.dedupe_key)
             .is_some_and(|until| *until > now_ms)
         {
@@ -83,14 +86,14 @@ impl CuriosityScheduler {
             return None;
         }
 
-        self.queue.retain(|candidate| candidate.deadline_ms > now_ms);
+        self.queue
+            .retain(|candidate| candidate.deadline_ms > now_ms);
         let best_index = self
             .queue
             .iter()
             .enumerate()
             .filter(|(_, candidate)| {
-                candidate.deadline_ms > now_ms
-                    && self.budget.can_reserve(candidate.estimated_cost)
+                candidate.deadline_ms > now_ms && self.budget.can_reserve(candidate.estimated_cost)
             })
             .max_by(|(_, left), (_, right)| {
                 let left_score = self.policy.score(left, &self.budget);
@@ -161,7 +164,11 @@ impl CuriosityScheduler {
     }
 
     pub fn cancel(&mut self, job_id: &str, now_ms: u64) -> bool {
-        if let Some(index) = self.queue.iter().position(|candidate| candidate.id == job_id) {
+        if let Some(index) = self
+            .queue
+            .iter()
+            .position(|candidate| candidate.id == job_id)
+        {
             let candidate = self.queue.remove(index);
             self.cooldown_until.insert(
                 candidate.dedupe_key,
