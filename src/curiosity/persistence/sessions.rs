@@ -43,7 +43,7 @@ pub fn create_curiosity_session(
             "max_queue": config.max_queue,
             "max_jobs": config.max_jobs,
             "max_depth": config.max_depth,
-            "policy": config.policy
+            "policy": &config.policy
         }),
     )?;
     tx.commit()?;
