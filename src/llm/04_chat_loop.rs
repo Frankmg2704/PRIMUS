@@ -196,10 +196,12 @@ pub fn run_chat(
                 }
                 if result.limit_reached {
                     emit_desktop_event("GENERATION_LIMIT_REACHED");
-                    println!("\n[PRIMUS] Se alcanzó el límite de longitud configurado.");
+                    println!("\n[PRIMUS] Se alcanzó un límite configurado para esta respuesta.");
                 }
-                if let Some(warning) = result.warning.as_deref() {
-                    println!("\n[PRIMUS] {warning}");
+                if !result.cancelled {
+                    if let Some(warning) = result.warning.as_deref() {
+                        println!("\n[PRIMUS] {warning}");
+                    }
                 }
                 if !result.answer.is_empty() {
                     history.push(ChatMessage::new("user", prompt));
