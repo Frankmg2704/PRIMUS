@@ -152,7 +152,7 @@ jobs:
           $model = Join-Path $env:RUNNER_TEMP "qwen-model/Qwen3.5-0.8B-Q4_K_M.gguf"
           $db = Join-Path $env:RUNNER_TEMP "primus-qwen-inference/primus.db"
           New-Item -ItemType Directory -Force -Path (Split-Path -Parent $db) | Out-Null
-          $prompt = "El identificador asignado a la rutina de archivado es NARANJA-731. Confirma en español que lo registraste."
+          $prompt = "Memoriza exactamente este código: NARANJA-731. Es el identificador que elegimos para la rutina de archivado. Repítelo literalmente para confirmar."
           $followup = "¿Cómo bautizamos esa pieza? Responde con el identificador exacto."
           $arguments = @("--db", $db, "chat", "--model", $model, "--llama-server", $env:PRIMUS_LLAMA_SERVER, "--threads", "2", "--context", "2048", "--max-tokens", "128", "--timeout-secs", "300")
 
