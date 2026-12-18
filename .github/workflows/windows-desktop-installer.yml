@@ -1,7 +1,7 @@
 name: PRIMUS Windows desktop installer
 on:
   push:
-    branches: [develop, "feature/**", "fix/**"]
+    branches: [develop, "feature/**", "fix/**", "integration/**"]
   pull_request:
     branches: [main, develop, "feature/windows-desktop-installer"]
   workflow_dispatch:
@@ -111,7 +111,7 @@ jobs:
           retention-days: 30
 
   qwen-inference:
-    if: (github.event_name == 'workflow_dispatch' && inputs.run_qwen_inference) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[qwen-inference]')) || (github.event_name == 'push' && (github.ref_name == 'fix/qwen-chat-template-and-utf8' || github.ref_name == 'fix/desktop-stop-and-memory-recall')) || (github.event_name == 'pull_request' && github.base_ref == 'develop')
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_qwen_inference) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[qwen-inference]')) || (github.event_name == 'push' && (github.ref_name == 'fix/qwen-chat-template-and-utf8' || github.ref_name == 'fix/desktop-stop-and-memory-recall' || startsWith(github.ref_name, 'integration/'))) || (github.event_name == 'pull_request' && github.base_ref == 'develop')
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -155,7 +155,7 @@ jobs:
           $prompt = "Recuerda esta palabra de prueba exactamente: NARANJA-731. Confirma en español que la recordarás y repite literalmente NARANJA-731."
           $followup = "¿Qué palabra de prueba te pedí que recordaras? Responde con el texto exacto que te dije."
           $chatInput = @($prompt, $followup, "/salir") -join "`n"
-          $chatOutput = @($chatInput | & $exe --db $db chat --model $model --llama-server $env:PRIMUS_LLAMA_SERVER --threads 2 --context 1024 --max-tokens 128 --timeout-secs 300 2>&1 | ForEach-Object { [string]$_ })
+          $chatOutput = @($chatInput | & $exe --db $db chat --model $model --llama-server $env:PRIMUS_LLAMA_SERVER --threads 2 --context 2048 --max-tokens 128 --timeout-secs 300 2>&1 | ForEach-Object { [string]$_ })
           $chatExit = $LASTEXITCODE
           $chatText = $chatOutput -join "`n"
           $chatText | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP "primus-qwen-inference.txt") -Encoding UTF8
