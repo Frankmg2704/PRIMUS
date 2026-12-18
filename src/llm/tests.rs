@@ -358,7 +358,7 @@
             "Instrucciones.\n\nCandidatos de conversaciones recientes sin coincidencia textual.\n- Pregunta del usuario: El identificador acordado fue NARANJA-731.\nRespuesta de PRIMUS: NARANJA-731.",
         )];
 
-        let answer = attribute_recalled_episode("NARANJA-731", &messages);
+        let answer = attribute_recalled_episode("NARANJA-731", &messages, "¿Cuál es el identificador exacto?");
         assert_eq!(
             answer,
             "En el episodio de conversación anterior aparece el identificador «NARANJA-731». Este recuerdo refleja lo que se dijo; no confirma que el dato sea verdadero, esté verificado o sea único."
@@ -375,6 +375,7 @@
         let answer = attribute_recalled_episode(
             "NARANJA-731 es un dato verificado y el único código registrado.",
             &messages,
+            "¿Cuál es el identificador exacto?",
         );
         assert!(answer.starts_with("En el episodio de conversación anterior"));
         assert!(answer.contains("no confirma que el dato sea verdadero"));
@@ -389,7 +390,7 @@
             "Candidatos de conversaciones recientes sin coincidencia textual.\n- Pregunta del usuario: El código fue NARANJA-731.",
         )];
 
-        let answer = attribute_recalled_episode("AZUL-999", &messages);
+        let answer = attribute_recalled_episode("AZUL-999", &messages, "¿Qué código es?");
         assert_eq!(answer, "AZUL-999");
     }
 
@@ -400,7 +401,7 @@
             "Memoria PRIMUS con evidencias revisadas: código NARANJA-731.",
         )];
 
-        let answer = attribute_recalled_episode("NARANJA-731", &messages);
+        let answer = attribute_recalled_episode("NARANJA-731", &messages, "¿Cuál es el identificador exacto?");
         assert_eq!(answer, "NARANJA-731");
     }
 
@@ -414,6 +415,37 @@
         let answer = attribute_recalled_episode(
             "El instalador de PRIMUS usa Inno Setup.",
             &messages,
+            "¿Cómo funciona el instalador?",
         );
         assert_eq!(answer, "El instalador de PRIMUS usa Inno Setup.");
+    }
+
+
+    #[test]
+    fn exact_identifier_request_recovers_one_unambiguous_marker_even_if_model_omits_it() {
+        let messages = vec![ChatMessage::new(
+            "system",
+            "Candidatos recientes sin coincidencia léxica.\\n- Pregunta: Memoriza NARANJA-731. Respuesta: Guardaré NARANJA-731.",
+        )];
+        let answer = attribute_recalled_episode(
+            "En nuestra conversación anterior me dijiste que...",
+            &messages,
+            "¿Cómo bautizamos esa pieza? Responde con el identificador exacto.",
+        );
+        assert!(answer.contains("NARANJA-731"));
+        assert!(answer.starts_with("En el episodio de conversación anterior"));
+    }
+
+    #[test]
+    fn exact_identifier_request_does_not_guess_when_multiple_markers_are_present() {
+        let messages = vec![ChatMessage::new(
+            "system",
+            "Candidatos recientes sin coincidencia léxica.\\n- Pregunta: Usa NARANJA-731 y AZUL-992.",
+        )];
+        let answer = attribute_recalled_episode(
+            "No lo recuerdo.",
+            &messages,
+            "Repite literalmente el identificador exacto.",
+        );
+        assert_eq!(answer, "No lo recuerdo.");
     }
