@@ -1,6 +1,6 @@
 use anyhow::{anyhow, Result};
 use clap::Subcommand;
-use primus::{
+use primus::curiosity::{
     decline_research_request, get_research_request, list_research_request_events,
     list_research_requests, submit_research_request_response, ResearchRequestStatus,
 };
@@ -123,6 +123,7 @@ pub fn run(conn: &Connection, command: ResearchRequestsCommand) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Cli;
     use clap::Parser;
 
     #[test]
