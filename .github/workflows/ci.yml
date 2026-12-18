@@ -2,7 +2,7 @@ name: Rust CI
 
 on:
   push:
-    branches: [main, develop, "prototype/**", "feature/**", "fix/**"]
+    branches: [main, develop, "prototype/**", "feature/**", "fix/**", "integration/**"]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
