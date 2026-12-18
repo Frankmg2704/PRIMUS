@@ -1,3 +1,112 @@
+fn build_memory_confirmation(input: &str) -> Option<String> {
+    const COMMANDS: &[&str] = &[
+        "no olvides",
+        "ten presente",
+        "acuérdate",
+        "acuerdate",
+        "recuerda",
+        "memoriza",
+        "guarda",
+        "guardar",
+        "registra",
+        "anota",
+        "apunta",
+    ];
+    let normalized = input.to_lowercase();
+    let mut command_end = None;
+
+    for command in COMMANDS {
+        for (start, _) in normalized.match_indices(command) {
+            let end = start + command.len();
+            let left_boundary = normalized[..start]
+                .chars()
+                .next_back()
+                .is_none_or(|character| !character.is_alphanumeric());
+            let right_boundary = normalized[end..]
+                .chars()
+                .next()
+                .is_none_or(|character| !character.is_alphanumeric());
+            if left_boundary && right_boundary {
+                command_end = Some(end);
+                break;
+            }
+        }
+        if command_end.is_some() {
+            break;
+        }
+    }
+
+    let mut value = input.get(command_end?..)?.trim();
+    let normalized_value = value.to_lowercase();
+
+    // These are references to conversation history, not instructions to save
+    // a new fact. Keep them on the normal retrieval path.
+    const RECALL_PREFIXES: &[&str] = &[
+        "nuestra conversación",
+        "nuestra conversacion",
+        "lo que hablamos",
+        "lo que dijimos",
+        "qué hablamos",
+        "que hablamos",
+        "qué dijimos",
+        "que dijimos",
+        "qué fue",
+        "que fue",
+        "cuál fue",
+        "cual fue",
+    ];
+    if RECALL_PREFIXES
+        .iter()
+        .any(|prefix| normalized_value.starts_with(prefix))
+    {
+        return None;
+    }
+
+    const FILLER_PREFIXES: &[&str] = &[
+        "exactamente este código de prueba:",
+        "exactamente este codigo de prueba:",
+        "exactamente esta palabra de prueba:",
+        "exactamente este código:",
+        "exactamente este codigo:",
+        "exactamente esta palabra:",
+        "esta palabra de prueba:",
+        "este código de prueba:",
+        "este codigo de prueba:",
+        "este código:",
+        "este codigo:",
+        "el código:",
+        "el codigo:",
+        "esta palabra:",
+        "la palabra:",
+        "este dato:",
+        "lo siguiente:",
+        "que:",
+        "que ",
+    ];
+    for prefix in FILLER_PREFIXES {
+        if normalized_value.starts_with(prefix) {
+            value = value.get(prefix.len()..)?.trim();
+            break;
+        }
+    }
+
+    let value = value
+        .split(['.', '!', '?', '\\n'])
+        .next()?
+        .trim_matches(|character: char| {
+            matches!(character, ':' | ';' | ',' | '"' | '\\'' | '«' | '»')
+        })
+        .trim();
+    if value.is_empty() {
+        return None;
+    }
+
+    let bounded_value = value.chars().take(180).collect::<String>();
+    Some(format!(
+        "Entendido. Guardaré este dato en la memoria de conversación: «{bounded_value}»."
+    ))
+}
+
 fn retrieval_terms(input: &str) -> Vec<String> {
     const STOP_WORDS: &[&str] = &[
         "que", "qué", "como", "cómo", "cuando", "cuándo", "donde", "dónde", "debo", "puedo",
@@ -268,14 +377,18 @@ fn assemble_chat_messages(
     Ok(messages)
 }
 
-fn persist_chat_turn(conn: &Connection, input: &str, answer: &str) {
+fn persist_chat_turn(conn: &Connection, input: &str, answer: &str) -> bool {
     let episode = format!(
-        "Pregunta del usuario: {}\nRespuesta generada por Qwen3.5-0.8B (no verificada): {}",
+        "Pregunta del usuario: {}\\nRespuesta de PRIMUS (no verificada): {}",
         input.trim(),
         answer.trim()
     );
-    if let Err(error) = add_record(conn, "episode", &episode, "provisional", CHAT_SOURCE, None) {
-        eprintln!("Aviso: no se pudo guardar este episodio en la memoria: {error:#}");
+    match add_record(conn, "episode", &episode, "provisional", CHAT_SOURCE, None) {
+        Ok(_) => true,
+        Err(error) => {
+            eprintln!("Aviso: no se pudo guardar este episodio en la memoria: {error:#}");
+            false
+        }
     }
 }
 
