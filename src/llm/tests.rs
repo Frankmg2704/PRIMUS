@@ -580,6 +580,7 @@
             150,
             512,
             Duration::from_secs(10),
+            &AtomicBool::new(false),
             |_, _| Ok(ChatCompletion {
                 content: text.clone(),
                 finish_reason: CompletionFinishReason::Stop,
@@ -601,6 +602,7 @@
             300,
             128,
             Duration::from_secs(10),
+            &AtomicBool::new(false),
             |_, _| {
                 calls += 1;
                 Ok(ChatCompletion {
@@ -625,6 +627,7 @@
             1200,
             128,
             Duration::from_secs(10),
+            &AtomicBool::new(false),
             |_, _| {
                 calls += 1;
                 Ok(ChatCompletion {
