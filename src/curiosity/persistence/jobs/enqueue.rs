@@ -1,8 +1,8 @@
 use super::super::super::persistence_types::{
     PersistedSessionState, PersistentEnqueueResult, PersistentEnqueueStatus,
 };
-use super::super::shared::{insert_job_event, load_job, load_session};
 use super::super::super::CuriosityCandidate;
+use super::super::shared::{insert_job_event, load_job, load_session};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use uuid::Uuid;
