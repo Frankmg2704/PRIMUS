@@ -121,7 +121,7 @@
         restore_database(&backup_path, &restored_path).unwrap();
 
         let restored = open_database(&restored_path).unwrap();
-        assert_eq!(schema_version(&restored).unwrap(), 3);
+        assert_eq!(schema_version(&restored).unwrap(), 4);
         assert_eq!(integrity_check(&restored).unwrap(), "ok");
         let restored_claim = get_record(&restored, &claim.id).unwrap().unwrap();
         assert_eq!(restored_claim.support_state, ClaimSupport::Supported);
