@@ -95,6 +95,12 @@ impl CuriositySessionConfig {
         if self.budget.limit.wall_time_ms == 0 {
             return Err("curiosity session wall-time budget must be positive".into());
         }
+        if self.max_queue != self.policy.max_queue
+            || self.max_jobs != self.policy.max_jobs_per_session
+            || self.max_depth != self.policy.max_depth
+        {
+            return Err("session limits must match the persisted scoring policy".into());
+        }
         self.policy.validate()
     }
 }
