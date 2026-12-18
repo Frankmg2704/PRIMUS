@@ -25,8 +25,15 @@ fn exact_duplicate_proposal_is_deterministic_and_does_not_mutate_memory() {
         ..ReflectionPolicy::default()
     };
 
+    let audit_before: i64 = conn
+        .query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))
+        .unwrap();
     let first_report = propose_reflections(&conn, &policy, 2_000_000_000).unwrap();
     let second_report = propose_reflections(&conn, &policy, 2_000_000_000).unwrap();
+    let audit_after: i64 = conn
+        .query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(audit_before, audit_after, "reflection must not write audit events");
     assert_eq!(first_report, second_report);
     assert_eq!(first_report.proposals.len(), 1);
     let proposal = &first_report.proposals[0];
@@ -51,6 +58,16 @@ fn candidate_without_curated_support_produces_evidence_gap() {
         "test:evidence-gap",
         None,
     ).unwrap();
+    let untrusted = add_evidence(&conn, &EvidenceInput {
+        origin_type: EvidenceOrigin::Document,
+        source_family: "unreviewed-source".into(),
+        locator: None,
+        title: Some("Unreviewed supporting text".into()),
+        content_sha256: None,
+        excerpt: Some("This text has not been curated.".into()),
+        observed_at: None,
+    }).unwrap();
+    link_evidence(&conn, &record.id, &untrusted.id, EvidenceRelation::Supports).unwrap();
     let policy = ReflectionPolicy {
         include_exact_duplicates: false,
         include_procedure_validation: false,
@@ -196,4 +213,39 @@ fn invalid_reflection_budgets_are_rejected() {
         ..ReflectionPolicy::default()
     };
     assert!(policy.validate().is_err());
+}
+
+
+#[test]
+fn archived_and_superseded_records_are_excluded_from_reflection_scans() {
+    let temp = tempdir().unwrap();
+    let conn = open_database(temp.path().join("reflection-lifecycle-filter.db")).unwrap();
+    let archived = add_record(
+        &conn,
+        "fact",
+        "Archived record that must not enter the reflection queue.",
+        "provisional",
+        "test:archived",
+        None,
+    ).unwrap();
+    let superseded = add_record(
+        &conn,
+        "fact",
+        "Superseded record that must not enter the reflection queue.",
+        "provisional",
+        "test:superseded",
+        None,
+    ).unwrap();
+    conn.execute(
+        "UPDATE knowledge SET lifecycle_state = 'archived' WHERE id = ?1",
+        [&archived.id],
+    ).unwrap();
+    conn.execute(
+        "UPDATE knowledge SET lifecycle_state = 'superseded' WHERE id = ?1",
+        [&superseded.id],
+    ).unwrap();
+
+    let report = propose_reflections(&conn, &ReflectionPolicy::default(), 2_000_000_000).unwrap();
+    assert_eq!(report.records_inspected, 0);
+    assert!(report.proposals.is_empty());
 }
