@@ -356,8 +356,8 @@ fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v3() {
     }
     header["counts"]["schema_migrations"] = serde_json::json!(2);
     footer["counts"]["schema_migrations"] = serde_json::json!(2);
-    header["counts"]["audit_events"] = serde_json::json!(1);
-    footer["counts"]["audit_events"] = serde_json::json!(1);
+    header["counts"]["audit_events"] = serde_json::json!(2);
+    footer["counts"]["audit_events"] = serde_json::json!(2);
 
     let mut middle = Vec::new();
     let footer_index = lines.len() - 1;
