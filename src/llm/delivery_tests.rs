@@ -84,7 +84,7 @@
     #[test]
     fn bounded_delivery_continues_only_after_length_finish_and_uses_compact_state() {
         let initial = vec![
-            ChatMessage::new("system", "Instrucciones"),
+            ChatMessage::new("system", "Instrucciones\n\nRETRIEVED_CONTEXT_INJECTION"),
             ChatMessage::new("user", "HISTORIAL_QUE_NO_DEBE_REPETIRSE"),
             ChatMessage::new("assistant", "RESPUESTA_ANTERIOR"),
             ChatMessage::new("user", "Explica la arquitectura con detalle."),
@@ -121,6 +121,7 @@
         assert!(result.answer.contains("Primera entrega"));
         assert!(result.answer.contains("La continuación"));
         assert!(second_prompt[0].content.contains("Instrucciones"));
+        assert!(!second_prompt[0].content.contains("RETRIEVED_CONTEXT_INJECTION"));
         assert!(!second_prompt[0].content.contains("Primera entrega"));
         assert!(second_prompt[1].content.contains("Primera entrega"));
         assert!(second_prompt[1].content.contains("Explica la arquitectura con detalle."));
