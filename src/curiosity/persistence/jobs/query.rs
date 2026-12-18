@@ -15,9 +15,8 @@ pub fn list_curiosity_jobs(
         let mut statement = conn.prepare(
             "SELECT id FROM curiosity_jobs WHERE session_id = ?1 ORDER BY created_at_ms ASC, id ASC",
         )?;
-        statement
-            .query_map([session_id], |row| row.get(0))?
-            .collect::<rusqlite::Result<Vec<_>>>()?
+        let rows = statement.query_map([session_id], |row| row.get(0))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
     };
     ids.iter()
         .filter_map(|id| load_job(conn, id).transpose())
