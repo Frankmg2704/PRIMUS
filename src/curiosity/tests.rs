@@ -69,12 +69,13 @@ fn suppresses_duplicates_and_applies_cooldown_after_completion() {
         EnqueueDecision::Duplicate
     );
     let lease = scheduler.next_job(21).unwrap();
-    scheduler.finish(
+    let result = scheduler.finish(
         &lease.id,
         CuriosityOutcome::UsefulResult,
         lease.estimated_cost,
         30,
     ).unwrap();
+    assert!(result.is_eligible_for_commit());
 
     assert_eq!(
         scheduler.enqueue(candidate("job-3", "same-question"), 500).unwrap(),
@@ -189,6 +190,7 @@ fn actual_usage_overrun_is_recorded_and_exhausts_budget() {
         22,
     ).unwrap();
     assert!(result.over_budget);
+    assert!(!result.is_eligible_for_commit());
     assert_eq!(scheduler.remaining_budget(), CuriosityCost::default());
 }
 
@@ -231,6 +233,24 @@ fn enforces_queue_capacity_and_minimum_score() {
         scheduler.enqueue(candidate("second", "second"), 20).unwrap(),
         EnqueueDecision::QueueFull
     );
+}
+
+
+#[test]
+fn late_completion_is_not_eligible_for_knowledge_commit() {
+    let mut scheduler = CuriosityScheduler::new(test_policy(), test_budget()).unwrap();
+    let mut late = candidate("late", "late-key");
+    late.deadline_ms = 100;
+    scheduler.enqueue(late, 20).unwrap();
+    let lease = scheduler.next_job(21).unwrap();
+    let result = scheduler.finish(
+        &lease.id,
+        CuriosityOutcome::UsefulResult,
+        lease.estimated_cost,
+        101,
+    ).unwrap();
+    assert!(result.deadline_exceeded);
+    assert!(!result.is_eligible_for_commit());
 }
 
 #[test]
