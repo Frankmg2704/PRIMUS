@@ -223,9 +223,11 @@ fn migrate_v3(conn: &Connection) -> Result<()> {
             used_wall_time_ms INTEGER NOT NULL DEFAULT 0 CHECK(used_wall_time_ms >= 0),
             used_model_calls INTEGER NOT NULL DEFAULT 0 CHECK(used_model_calls >= 0),
             used_evidence_items INTEGER NOT NULL DEFAULT 0 CHECK(used_evidence_items >= 0),
+            max_queue INTEGER NOT NULL CHECK(max_queue > 0),
             max_jobs INTEGER NOT NULL CHECK(max_jobs > 0),
             dispatched_jobs INTEGER NOT NULL DEFAULT 0 CHECK(dispatched_jobs >= 0),
             max_depth INTEGER NOT NULL CHECK(max_depth >= 0),
+            policy_json TEXT NOT NULL CHECK(length(policy_json) <= 4096),
             version INTEGER NOT NULL DEFAULT 1 CHECK(version > 0)
         );
 
