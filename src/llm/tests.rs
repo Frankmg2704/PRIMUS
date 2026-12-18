@@ -50,6 +50,7 @@
         );
         assert_eq!(terms.first().map(String::as_str), Some("MEMORYPROBE2026"));
         assert!(terms.iter().any(|term| term == "COBALTO731"));
+        assert!(terms.iter().any(|term| term == "COBALTO-731"));
         assert!(terms.len() > 5);
     }
 
