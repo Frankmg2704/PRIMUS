@@ -33,7 +33,7 @@ internal static class Program
         return 0;
     }
 }
-internal sealed class MainWindow : Form
+internal sealed partial class MainWindow : Form
 {
     private readonly string dataDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -46,6 +46,7 @@ internal sealed class MainWindow : Form
     private readonly TextBox message = new TextBox();
     private readonly Button send = new Button();
     private readonly Button start = new Button();
+    private readonly Button stop = new Button();
     private readonly Button refresh = new Button();
     private readonly Label status = new Label();
     private readonly ProgressBar activity = new ProgressBar();
@@ -132,6 +133,11 @@ internal sealed class MainWindow : Form
         start.AutoSize = true;
         start.Click += async delegate { await StartChat(); };
         toolbar.Controls.Add(start);
+        stop.Text = "Detener modelo";
+        stop.AutoSize = true;
+        stop.Enabled = false;
+        stop.Click += async delegate { await StopChat(); };
+        toolbar.Controls.Add(stop);
         root.Controls.Add(toolbar, 0, 0);
         transcript.Dock = DockStyle.Fill;
         transcript.Multiline = true;
@@ -190,7 +196,7 @@ internal sealed class MainWindow : Form
             ForeColor = Color.DimGray,
             Padding = new Padding(2, 8, 2, 0)
         }, 0, 4);
-        SetChatEnabled(false);
+        SetEngineRunning(false);
         SetGenerating(false);
     }
     private void LoadSettings()
@@ -293,16 +299,19 @@ internal sealed class MainWindow : Form
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
+        // Use explicit UTF-8 stream wrappers. ProcessStartInfo encoding properties
+        // are unavailable on the .NET Framework 4.0 reference assemblies used here.
         info.Arguments =
             "chat --model " + QuoteArgument(models.SelectedItem.ToString()) +
             " --llama-server " + QuoteArgument(server) +
             " --threads " + threads.Value +
-            " --context " + context.Value;
+            " --context " + context.Value +
+            " --max-tokens 384";
         info.EnvironmentVariables["PRIMUS_DESKTOP_EVENTS"] = "1";
         chat = new Process { StartInfo = info, EnableRaisingEvents = true };
         try
         {
-            SetChatEnabled(false);
+            SetEngineRunning(true);
             SetGenerating(false);
             SetStatus("Iniciando motor y cargando el modelo...", true);
             chat.Start();
@@ -321,125 +330,8 @@ internal sealed class MainWindow : Form
                 chat.Dispose();
                 chat = null;
             }
-            SetChatEnabled(false);
+            SetEngineRunning(false);
         }
-    }
-    private async void ReadOutput(Process process)
-    {
-        try
-        {
-            string line;
-            while ((line = await process.StandardOutput.ReadLineAsync()) != null)
-            {
-                if (closing || IsDisposed)
-                    break;
-                if (line.Contains("[PRIMUS_EVENT:MODEL_READY]"))
-                {
-                    SetChatEnabled(true);
-                    SetStatus("Modelo listo. Ya puedes conversar.", false);
-                    continue;
-                }
-                if (line.Contains("[PRIMUS_EVENT:GENERATION_STARTED]"))
-                {
-                    SetGenerating(true);
-                    SetStatus("Generando respuesta...", true);
-                    continue;
-                }
-                if (line.Contains("[PRIMUS_EVENT:GENERATION_FINISHED]"))
-                {
-                    SetGenerating(false);
-                    SetStatus("Modelo listo. Ya puedes conversar.", false);
-                    continue;
-                }
-                if (line.StartsWith("Tú> "))
-                    line = line.Substring(4);
-                if (line.StartsWith("PRIMUS> "))
-                    line = line.Substring(8);
-                Append(line + Environment.NewLine);
-            }
-        }
-        catch (Exception error)
-        {
-            if (!closing && !IsDisposed)
-                Append("Error leyendo salida: " + error.Message + Environment.NewLine);
-        }
-        if (!closing && !IsDisposed)
-        {
-            try { process.WaitForExit(2000); }
-            catch (InvalidOperationException) { }
-            SetChatEnabled(false);
-            SetGenerating(false);
-            SetStatus(process.HasExited && process.ExitCode == 0
-                ? "Motor detenido."
-                : "El motor terminó con un error.", false);
-            Append(Environment.NewLine + "Sesión finalizada." + Environment.NewLine);
-        }
-    }
-    private async void ReadErrors(Process process)
-    {
-        try
-        {
-            string line;
-            while ((line = await process.StandardError.ReadLineAsync()) != null)
-                Append(Environment.NewLine + "[Motor] " + line + Environment.NewLine);
-        }
-        catch (Exception) { }
-    }
-    private void SendMessage()
-    {
-        if (!modelReady || chat == null || chat.HasExited ||
-            String.IsNullOrWhiteSpace(message.Text))
-            return;
-        try
-        {
-            string prompt = message.Text.Trim();
-            chat.StandardInput.WriteLine(prompt);
-            chat.StandardInput.Flush();
-            Append(Environment.NewLine + "Tú> " + prompt + Environment.NewLine);
-            message.Clear();
-            SetGenerating(true);
-            SetStatus("Generando respuesta...", true);
-        }
-        catch (Exception error)
-        {
-            SetGenerating(false);
-            SetStatus("No se pudo enviar el mensaje.", false);
-            Append("Error enviando mensaje: " + error.Message + Environment.NewLine);
-        }
-    }
-    private void Append(string value)
-    {
-        if (IsDisposed || !IsHandleCreated)
-            return;
-        if (InvokeRequired)
-        {
-            try { BeginInvoke((Action)(() => Append(value))); }
-            catch (InvalidOperationException) { }
-            return;
-        }
-        transcript.AppendText(value);
-    }
-    private void SetStatus(string value, bool busy)
-    {
-        if (IsDisposed)
-            return;
-        status.Text = value;
-        activity.Visible = busy;
-    }
-    private void SetGenerating(bool busy)
-    {
-        send.Enabled = modelReady && !busy;
-        message.Enabled = modelReady && !busy;
-    }
-    private void SetChatEnabled(bool active)
-    {
-        start.Enabled = !active;
-        models.Enabled = !active;
-        refresh.Enabled = !active;
-        threads.Enabled = !active;
-        context.Enabled = !active;
-        modelReady = active;
-        SetGenerating(false);
     }
     private void OnClosing(object sender, FormClosingEventArgs args)
     {
@@ -448,7 +340,7 @@ internal sealed class MainWindow : Form
         {
             if (chat == null || chat.HasExited)
                 return;
-            chat.StandardInput.WriteLine("/salir");
+            WriteUtf8Line(chat, "/salir");
             chat.StandardInput.Close();
             if (!chat.WaitForExit(5000))
             {
