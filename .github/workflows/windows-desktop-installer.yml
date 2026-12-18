@@ -152,7 +152,7 @@ jobs:
           $model = Join-Path $env:RUNNER_TEMP "qwen-model/Qwen3.5-0.8B-Q4_K_M.gguf"
           $db = Join-Path $env:RUNNER_TEMP "primus-qwen-inference/primus.db"
           New-Item -ItemType Directory -Force -Path (Split-Path -Parent $db) | Out-Null
-          $prompt = "Responde con una frase corta en español que incluya la etiqueta MEMORYPROBE2026."
+          $prompt = "Explica en español, en una sola frase, qué es una memoria persistente. Incluye literalmente la etiqueta MEMORYPROBE2026 y la palabra memoria. No respondas únicamente con la etiqueta."
           $chatInput = @($prompt, "/salir") -join "`n"
           $chatOutput = @($chatInput | & $exe --db $db chat --model $model --llama-server $env:PRIMUS_LLAMA_SERVER --threads 2 --context 1024 --max-tokens 128 --timeout-secs 300 2>&1 | ForEach-Object { [string]$_ })
           $chatExit = $LASTEXITCODE
@@ -166,7 +166,31 @@ jobs:
             }
           }
           if ($chatExit -ne 0) { throw "Qwen chat exited with code $chatExit. $chatText" }
-          if ($chatText -notmatch 'PRIMUS>\s*\S') { throw "The model did not return non-empty assistant content. $chatText" }
+          $answerMatch = [regex]::Match($chatText, '(?m)^PRIMUS>\s*(.+) = @(& $exe --db $db search MEMORYPROBE2026 2>&1 | ForEach-Object { [string]$_ })
+          if ($LASTEXITCODE -ne 0) { throw "Persistent episode search failed." }
+          $searchText = $searchOutput -join "`n"
+          if ($searchText -notmatch "MEMORYPROBE2026") { throw "The chat episode was not found after the session ended. $searchText" }
+          $doctor = @(& $exe --db $db doctor 2>&1 | ForEach-Object { [string]$_ }) -join "`n"
+          if ($LASTEXITCODE -ne 0 -or $doctor -notmatch "sqlite_integrity=ok") { throw "SQLite doctor failed. $doctor" }
+          Write-Host "REAL QWEN INFERENCE: PASS"
+          Write-Host "PERSISTENT CHAT EPISODE: PASS"
+          Write-Host $doctor
+      - name: Preserve inference log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: primus-qwen-inference-log
+          path: |
+            ${{ runner.temp }}/primus-qwen-inference.txt
+            ${{ runner.temp }}/primus-llama-server.log
+          if-no-files-found: ignore
+          retention-days: 14
+)
+          if (!$answerMatch.Success) { throw "The model did not return assistant content. $chatText" }
+          $answer = $answerMatch.Groups[1].Value.Trim()
+          if ($answer.Length -lt 25 -or $answer -notmatch "MEMORYPROBE2026" -or $answer -notmatch "(?i)memoria") {
+            throw "The model did not produce a meaningful Spanish answer containing the persistence marker. Answer: $answer"
+          }
           $searchOutput = @(& $exe --db $db search MEMORYPROBE2026 2>&1 | ForEach-Object { [string]$_ })
           if ($LASTEXITCODE -ne 0) { throw "Persistent episode search failed." }
           $searchText = $searchOutput -join "`n"
