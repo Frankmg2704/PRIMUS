@@ -87,8 +87,8 @@ impl CuriositySessionConfig {
         if self.id.trim().is_empty() || self.id.len() > 128 {
             return Err("curiosity session ID is required and must be at most 128 bytes".into());
         }
-        if self.policy_version == 0 {
-            return Err("curiosity policy version must be positive".into());
+        if self.policy_version != 1 {
+            return Err("unsupported curiosity scoring policy version".into());
         }
         if self.budget.used != CuriosityCost::default() {
             return Err("new curiosity sessions must start with an unused budget".into());
