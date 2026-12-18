@@ -376,6 +376,27 @@ fn persistent_cancel_and_crash_recovery_never_auto_requeue() {
     assert_eq!(interrupted.state, PersistedJobState::Interrupted);
     assert!(interrupted.lease_token.is_none());
     assert!(lease_next_curiosity_job(&conn, "session-recovery", 79, 50).unwrap().is_none());
+
+    let too_soon = retry_interrupted_curiosity_job(
+        &conn,
+        &crashed.id,
+        "retry-too-soon",
+        79,
+    )
+    .unwrap();
+    assert_eq!(too_soon.status, PersistentEnqueueStatus::Cooldown);
+
+    let retry = retry_interrupted_curiosity_job(
+        &conn,
+        &crashed.id,
+        "retry-after-cooldown",
+        1_100,
+    )
+    .unwrap();
+    assert_eq!(retry.status, PersistentEnqueueStatus::Created);
+    let retry_job = retry.job.unwrap();
+    assert_eq!(retry_job.parent_job_id.as_deref(), Some(crashed.id.as_str()));
+    assert_eq!(retry_job.state, PersistedJobState::Queued);
 }
 
 #[test]
