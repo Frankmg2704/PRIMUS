@@ -1,7 +1,7 @@
-use super::shared::{insert_session_event, load_session};
 use super::super::persistence_types::{
     CuriositySessionConfig, PersistedCuriositySession, PersistedSessionState,
 };
+use super::shared::{insert_session_event, load_session};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection};
 
@@ -57,20 +57,26 @@ pub fn get_curiosity_session(
     load_session(conn, session_id)
 }
 
-pub fn pause_curiosity_session(
-    conn: &Connection,
-    session_id: &str,
-    now_ms: u64,
-) -> Result<bool> {
-    transition_session(conn, session_id, "active", "paused", "session_paused", now_ms)
+pub fn pause_curiosity_session(conn: &Connection, session_id: &str, now_ms: u64) -> Result<bool> {
+    transition_session(
+        conn,
+        session_id,
+        "active",
+        "paused",
+        "session_paused",
+        now_ms,
+    )
 }
 
-pub fn resume_curiosity_session(
-    conn: &Connection,
-    session_id: &str,
-    now_ms: u64,
-) -> Result<bool> {
-    transition_session(conn, session_id, "paused", "active", "session_resumed", now_ms)
+pub fn resume_curiosity_session(conn: &Connection, session_id: &str, now_ms: u64) -> Result<bool> {
+    transition_session(
+        conn,
+        session_id,
+        "paused",
+        "active",
+        "session_resumed",
+        now_ms,
+    )
 }
 
 fn transition_session(
@@ -115,7 +121,9 @@ pub fn complete_curiosity_session(
         |row| row.get(0),
     )?;
     if active_jobs != 0 {
-        return Err(anyhow!("cannot complete a curiosity session with queued or running jobs"));
+        return Err(anyhow!(
+            "cannot complete a curiosity session with queued or running jobs"
+        ));
     }
     let changed = tx.execute(
         "UPDATE curiosity_sessions
@@ -137,11 +145,7 @@ pub fn complete_curiosity_session(
     Ok(changed == 1)
 }
 
-pub fn cancel_curiosity_session(
-    conn: &Connection,
-    session_id: &str,
-    now_ms: u64,
-) -> Result<bool> {
+pub fn cancel_curiosity_session(conn: &Connection, session_id: &str, now_ms: u64) -> Result<bool> {
     let tx = conn.unchecked_transaction()?;
     let changed = tx.execute(
         "UPDATE curiosity_sessions
@@ -155,9 +159,8 @@ pub fn cancel_curiosity_session(
     }
 
     let queued: Vec<String> = {
-        let mut statement = tx.prepare(
-            "SELECT id FROM curiosity_jobs WHERE session_id = ?1 AND state = 'queued'",
-        )?;
+        let mut statement =
+            tx.prepare("SELECT id FROM curiosity_jobs WHERE session_id = ?1 AND state = 'queued'")?;
         statement
             .query_map([session_id], |row| row.get(0))?
             .collect::<rusqlite::Result<Vec<String>>>()?
