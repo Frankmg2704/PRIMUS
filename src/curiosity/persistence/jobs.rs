@@ -6,7 +6,7 @@ mod query;
 mod recovery;
 
 pub use cancel::request_curiosity_job_cancel;
-pub use enqueue::enqueue_curiosity_job;
+pub use enqueue::{enqueue_curiosity_job, retry_interrupted_curiosity_job};
 pub use finish::finish_curiosity_job;
 pub use lease::lease_next_curiosity_job;
 pub use query::{get_curiosity_job, list_curiosity_jobs};
