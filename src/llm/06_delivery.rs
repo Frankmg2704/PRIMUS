@@ -141,13 +141,14 @@ fn generate_bounded_response<F, D>(
     delivery_words: usize,
     max_response_words: usize,
     max_tokens_per_call: usize,
+    per_call_timeout: Duration,
     overall_timeout: Duration,
     cancel: &AtomicBool,
     mut call: F,
     mut on_delivery: D,
 ) -> Result<DeliveredResponse>
 where
-    F: FnMut(&[ChatMessage], usize) -> Result<ChatCompletion>,
+    F: FnMut(&[ChatMessage], usize, Duration) -> Result<ChatCompletion>,
     D: FnMut(&str, usize),
 {
     if !(50..=1_000).contains(&delivery_words) {
@@ -189,7 +190,9 @@ where
             break;
         }
         if calls > 0 { emit_desktop_event("GENERATION_CONTINUING"); }
-        let completion = match call(&request_messages, max_tokens_per_call) {
+        let remaining_timeout = overall_timeout.saturating_sub(started_at.elapsed());
+        let call_timeout = per_call_timeout.min(remaining_timeout);
+        let completion = match call(&request_messages, max_tokens_per_call, call_timeout) {
             Ok(completion) => completion,
             Err(error) if cancel.load(Ordering::SeqCst) => {
                 cancelled = true;
