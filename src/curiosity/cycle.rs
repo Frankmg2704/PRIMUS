@@ -121,7 +121,8 @@ pub fn run_local_curiosity_cycle(
     for candidate in questions.candidates.iter().cloned() {
         // Candidate IDs are deterministic across repeated snapshots and therefore
         // serve as stable per-session idempotency keys.
-        let result = enqueue_curiosity_job(conn, session_id, &candidate.id, candidate, now_ms)?;
+        let idempotency_key = candidate.id.clone();
+        let result = enqueue_curiosity_job(conn, session_id, &idempotency_key, candidate, now_ms)?;
         match result.status {
             PersistentEnqueueStatus::Created => enqueued += 1,
             PersistentEnqueueStatus::ExistingIdempotencyKey
