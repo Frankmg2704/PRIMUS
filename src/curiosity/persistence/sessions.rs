@@ -173,9 +173,8 @@ pub fn cancel_curiosity_session(conn: &Connection, session_id: &str, now_ms: u64
         let mut statement = tx.prepare(
             "SELECT id, dedupe_key FROM curiosity_jobs WHERE session_id = ?1 AND state = 'queued'",
         )?;
-        statement
-            .query_map([session_id], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<rusqlite::Result<Vec<_>>>()?
+        let rows = statement.query_map([session_id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
     };
     for (job_id, dedupe_key) in queued {
         tx.execute(
@@ -204,9 +203,8 @@ pub fn cancel_curiosity_session(conn: &Connection, session_id: &str, now_ms: u64
     let running: Vec<String> = {
         let mut statement = tx
             .prepare("SELECT id FROM curiosity_jobs WHERE session_id = ?1 AND state = 'running'")?;
-        statement
-            .query_map([session_id], |row| row.get(0))?
-            .collect::<rusqlite::Result<Vec<_>>>()?
+        let rows = statement.query_map([session_id], |row| row.get(0))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
     };
     for job_id in running {
         tx.execute(
