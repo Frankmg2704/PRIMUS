@@ -42,6 +42,7 @@ pub fn finish_curiosity_job(
         PersistedJobState::Completed
     };
     let eligible_for_commit = outcome == CuriosityOutcome::UsefulResult
+        && result_json.is_some()
         && state == PersistedJobState::Completed
         && !over_budget;
 
