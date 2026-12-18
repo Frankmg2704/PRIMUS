@@ -100,6 +100,8 @@ Initial scoring hypothesis:
 
 This is a starting heuristic, not a scientifically settled formula. It must be tested against baselines such as FIFO, random, highest-uncertainty, and user-priority-first.
 
+The first implementation slice is an isolated deterministic scheduler (ADR-0011), not a question generator or worker. It accepts candidate proposals from trusted internal producers, scores and leases one bounded job, and exposes a cooperative cancellation token. Persistent jobs, worker adapters, and autonomous research remain deferred.
+
 The engine must have:
 - per-job and per-session budgets;
 - maximum search/experiment depth;

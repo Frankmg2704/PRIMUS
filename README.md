@@ -65,6 +65,8 @@ Qwen3.5-0.8B (0.8 billion parameters), GGUF Q4_K_M, through llama.cpp. This is a
 - [Architecture](docs/ARCHITECTURE.md)
 - [Language evaluation](docs/LANGUAGE_EVALUATION.md)
 - [Learning and curiosity](docs/LEARNING_AND_CURIOSITY.md)
+- [ADR-0011 bounded curiosity scheduler](docs/DECISIONS/ADR-0011-bounded-curiosity-scheduler.md)
+- [Curiosity ranking benchmark protocol](docs/CURIOSITY_RANKING_BENCHMARK.md)
 - [Security model](docs/SECURITY_MODEL.md)
 - [Evaluation plan](docs/EVALUATION_PLAN.md)
 - [Roadmap](docs/ROADMAP.md)
