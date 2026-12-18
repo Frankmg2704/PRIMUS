@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$extensions = @(".rs", ".cs", ".ps1")
+$extensions = @(".rs", ".cs", ".ps1", ".py")
 $excluded = @("target", "dist", ".git", "vendor", "node_modules")
 $violations = @()
 $files = Get-ChildItem -LiteralPath $root -Recurse -File |
