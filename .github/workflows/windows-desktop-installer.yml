@@ -177,6 +177,17 @@ jobs:
           if ($followupAnswer.Length -lt 8 -or $followupAnswer -notmatch "NARANJA-731") {
             throw "The second turn failed to use retrieved episodic context or return its marker. Answer: $followupAnswer"
           }
+          # Validate recall from a fresh chat process using the same SQLite file.
+          $reopenInput = @($followup, "/salir") -join "`n"
+          $reopenOutput = @($reopenInput | & $exe --db $db chat --model $model --llama-server $env:PRIMUS_LLAMA_SERVER --threads 2 --context 1024 --max-tokens 128 --timeout-secs 300 2>&1 | ForEach-Object { [string]$_ })
+          $reopenExit = $LASTEXITCODE
+          $reopenText = $reopenOutput -join "`n"
+          if ($reopenExit -ne 0) { throw "Reopened chat exited with code $reopenExit. $reopenText" }
+          $reopenMatch = [regex]::Match($reopenText, '(?ms)PRIMUS>\s*(.+?)(?=\s*Tú>|$)')
+          if (!$reopenMatch.Success -or $reopenMatch.Groups[1].Value -notmatch "NARANJA-731") {
+            throw "The model failed to recall the marker after closing and reopening the chat process. $reopenText"
+          }
+          $chatText += "`n=== FRESH PROCESS RECALL ===`n$reopenText"
           $searchOutput = @(& $exe --db $db search NARANJA-731 2>&1 | ForEach-Object { [string]$_ })
           if ($LASTEXITCODE -ne 0) { throw "Persistent episode search failed." }
           $searchText = $searchOutput -join "`n"
