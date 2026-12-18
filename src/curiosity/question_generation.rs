@@ -274,7 +274,7 @@ fn truncate_chars(value: &str, maximum: usize) -> String {
 mod tests {
     use super::*;
     use crate::{
-        add_record, open_database, reflection::{ReflectionProposal, ReflectionProposalKind},
+        add_record, open_database, reflection::ReflectionProposalKind,
         CuriosityCost, CuriosityCandidate, CandidateOrigin, PersistedCuriosityJob,
         PersistedJobState,
     };
