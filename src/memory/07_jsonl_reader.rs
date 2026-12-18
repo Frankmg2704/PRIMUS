@@ -31,6 +31,8 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         curiosity_cooldowns: 0,
         curiosity_job_events: 0,
         curiosity_session_events: 0,
+        curiosity_research_requests: 0,
+        curiosity_research_request_events: 0,
     };
     let mut digest = Sha256State::new();
 
@@ -40,6 +42,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
     let mut links = Vec::new();
     let mut audit_events = Vec::new();
     let mut curiosity_records = CuriosityJsonlAccumulator::default();
+    let mut research_requests = JsonlResearchRequestAccumulator::default();
 
     let mut migration_versions = HashSet::new();
     let mut knowledge_ids = HashSet::new();
@@ -75,7 +78,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                 JsonlLine::Header(value) => {
                     let supported = matches!(
                         (value.format_version, value.schema_version),
-                        (1, 2) | (2, 3)
+                        (1, 2) | (2, 3) | (3, 4)
                     );
                     if value.format != "primus-jsonl" || !supported {
                         return Err(anyhow!("unsupported JSONL format or schema version"));
@@ -153,6 +156,20 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                 }
                 curiosity_records.push_session_event(record)?;
                 actual_counts.curiosity_session_events += 1;
+            }
+            JsonlLine::ResearchRequest(record) => {
+                if format_version != 3 {
+                    return Err(anyhow!("research requests require JSONL v3"));
+                }
+                research_requests.push_request(record)?;
+                actual_counts.curiosity_research_requests += 1;
+            }
+            JsonlLine::ResearchRequestEvent(record) => {
+                if format_version != 3 {
+                    return Err(anyhow!("research request events require JSONL v3"));
+                }
+                research_requests.push_event(record)?;
+                actual_counts.curiosity_research_request_events += 1;
             }
             JsonlLine::Knowledge(record) => {
                 if record.rowid <= 0 || !knowledge_rowids.insert(record.rowid) {
@@ -305,6 +322,10 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
     if header.format_version == 2 && header.schema_version != 3 {
         return Err(anyhow!("JSONL v2 must declare schema v3"));
     }
+    if header.format_version == 3 && header.schema_version != 4 {
+        return Err(anyhow!("JSONL v3 must declare schema v4"));
+    }
+    research_requests.validate_references()?;
 
     let mut superseded_ids = HashSet::new();
     for (knowledge_id, previous_id) in &supersedes {
@@ -434,6 +455,8 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         curiosity_cooldowns: curiosity_records.cooldowns,
         curiosity_job_events: curiosity_records.job_events,
         curiosity_session_events: curiosity_records.session_events,
+        research_requests: research_requests.requests,
+        research_request_events: research_requests.events,
     })
 }
 
