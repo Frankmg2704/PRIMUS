@@ -109,6 +109,7 @@ fn remove_repeated_prefix(previous: &str, next: &str) -> String {
 }
 
 fn compact_continuation_messages(
+    system_policy: &str,
     original_request: &str,
     delivered_segments: &[String],
     last_segment: &str,
@@ -124,14 +125,19 @@ fn compact_continuation_messages(
         }
     }
     let tail = last_segment.chars().rev().take(1_200).collect::<String>().chars().rev().collect::<String>();
-    let state = format!(
+    let continuation_state = format!(
         "Continúa una respuesta ya iniciada. No repitas contenido entregado. Responde en español, conserva el enfoque y continúa desde el siguiente punto pendiente. Si la respuesta ya está completa, indícalo brevemente.\n\nSolicitud original (referencia):\n{}\n\nSecciones ya entregadas:\n{}\n\nFinal de la última entrega (solo referencia para continuar, no repetir):\n{}",
         original_request,
         if completed_headings.is_empty() { "(sin encabezados detectados)".to_owned() } else { completed_headings.join("\n") },
         tail
     );
+    let system_content = if system_policy.trim().is_empty() {
+        continuation_state
+    } else {
+        format!("{}\\n\\n{}", system_policy.trim(), continuation_state)
+    };
     vec![
-        ChatMessage::new("system", state),
+        ChatMessage::new("system", system_content),
         ChatMessage::new("user", "Continúa exactamente desde donde quedó la respuesta, sin introducción repetida ni resumen de lo ya entregado."),
     ]
 }
@@ -161,6 +167,11 @@ where
         return Err(anyhow!("the initial chat request must end with a user message"));
     }
     let original_request = initial_messages.last().map(|message| message.content.as_str()).unwrap_or_default();
+    let system_policy = initial_messages
+        .first()
+        .filter(|message| message.role == "system")
+        .map(|message| message.content.split("\\n\\n").next().unwrap_or(&message.content).trim().to_owned())
+        .unwrap_or_default();
     let max_calls = MAX_DELIVERY_CALLS;
     let mut request_messages = initial_messages.to_vec();
     let mut segments: Vec<String> = Vec::new();
@@ -283,7 +294,7 @@ where
                     warning = Some("La respuesta alcanzó el límite de entregas configurado.".to_owned());
                     break;
                 }
-                request_messages = compact_continuation_messages(original_request, &segments, last_segment);
+                request_messages = compact_continuation_messages(&system_policy, original_request, &segments, last_segment);
             }
         }
     }
