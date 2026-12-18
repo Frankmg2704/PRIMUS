@@ -52,10 +52,13 @@ jobs:
         run: |
           $root = Join-Path $env:RUNNER_TEMP "primus-lab001-v04-persistence"
           $seeds = @(4201, 20261217, 8675309)
-          foreach ($seed in $seeds) {
-            $out = Join-Path $root "seed-$seed"
-            python experiments/primus-lab001-v04/persistent_integration.py --exe target/release/primus.exe --output $out --seed $seed
-            if ($LASTEXITCODE -ne 0) { throw "LAB-001 v0.4 SQLite persistence validation failed for seed $seed." }
+          $families = @("order_flow", "incident_flow")
+          foreach ($family in $families) {
+            foreach ($seed in $seeds) {
+              $out = Join-Path $root "$family-seed-$seed"
+              python experiments/primus-lab001-v04/persistent_integration.py --exe target/release/primus.exe --output $out --seed $seed --family $family
+              if ($LASTEXITCODE -ne 0) { throw "LAB-001 v0.4 SQLite persistence validation failed for $family seed $seed." }
+            }
           }
 
       - name: Upload LAB-001 v0.4 multi-seed reports and portable profiles
