@@ -34,7 +34,7 @@ pub fn enqueue_curiosity_job(
     let Some(session) = load_session(&tx, session_id)? else {
         return Err(anyhow!("curiosity session does not exist"));
     };
-    if session.state != super::super::persistence_types::PersistedSessionState::Active {
+    if session.state != PersistedSessionState::Active {
         return Err(anyhow!("curiosity session is not active"));
     }
     candidate.validate(session.max_depth).map_err(anyhow)?;
