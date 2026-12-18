@@ -1,4 +1,11 @@
 fn build_memory_confirmation(input: &str) -> Option<String> {
+    // A question asks for retrieval; it must never be turned into a save
+    // command merely because it contains the word "recuerda".
+    let trimmed_input = input.trim();
+    if trimmed_input.starts_with('¿') || trimmed_input.contains('?') {
+        return None;
+    }
+
     const COMMANDS: &[&str] = &[
         "no olvides",
         "ten presente",
@@ -44,6 +51,14 @@ fn build_memory_confirmation(input: &str) -> Option<String> {
         "nuestra conversacion",
         "la conversación anterior",
         "la conversacion anterior",
+        "la palabra que te dije",
+        "el código que te di",
+        "el codigo que te di",
+        "el dato que te dije",
+        "la decisión que tomamos",
+        "la decision que tomamos",
+        "el tema que tratamos",
+        "el tema que hablamos",
         "lo que hablamos",
         "lo que hemos hablado",
         "de lo que hablamos",
