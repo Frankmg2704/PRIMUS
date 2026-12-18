@@ -210,7 +210,7 @@ $backupDoctor = Invoke-PrimusCommand -Label "doctor-verified-backup" -Arguments 
 )
 $backupDoctorText = $backupDoctor.Output -join [Environment]::NewLine
 if ($backupDoctorText -notmatch "sqlite_integrity=ok" -or
-    $backupDoctorText -notmatch "schema_version=3" -or
+    $backupDoctorText -notmatch "schema_version=4" -or
     $backupDoctorText -notmatch "evidence_records=2") {
     throw "Backup integrity, schema, or evidence counts did not validate. Output: $backupDoctorText"
 }
