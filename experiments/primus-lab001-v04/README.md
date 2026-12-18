@@ -1,6 +1,6 @@
 # PRIMUS-LAB-001 v0.4 — typed graph and persistent procedure experiment
 
-**Status:** Both `order_flow` and `incident_flow` passed the complete Rust/SQLite persistent lifecycle across three seeds each in [Windows CI run 50279834005](https://github.com/Frankmg2704/PRIMUS/actions/runs/50279834005). C0–C4 classifier-control comparisons and adversarial tests are being validated in a separate workflow run.
+**Status:** Both `order_flow` and `incident_flow` passed the complete Rust/SQLite persistent lifecycle across three seeds each in [Windows CI run 50279834005](https://github.com/Frankmg2704/PRIMUS/actions/runs/50279834005). C0–C4 classifier-control comparisons passed six blind holdouts in [run 50281299148](https://github.com/Frankmg2704/PRIMUS/actions/runs/50281299148); simulator-level adversarial tests passed. Persistent memory-poisoning tests remain open.
 **Scope:** deterministic, model-free, in-memory simulator plus isolated local SQLite profiles.
 
 ## Run simulator tests
@@ -29,4 +29,4 @@ Each output directory contains `integration-report.json` and `primus-lab001-v04.
 
 The simulator and procedure executor have no access to host files, shell, processes, networks, accounts, or real-world actions. All tasks run in a closed typed in-memory world.
 
-This experiment checks persistence of the procedure lifecycle in PRIMUS's real memory store. The six family/seed integrations establish reproducibility of the generic proposal/applicability and persistence pipeline in these synthetic families; they do not establish broad real-world generalization. The new C0–C4 classifier controls measure the applicability layer and remain distinct from the original v0.3 B0–B4 baselines. Task semantics and ground-truth applicability labels remain explicit simulator definitions, and candidates are derived by deterministic abstraction.
+This experiment checks persistence of the procedure lifecycle in PRIMUS's real memory store. The six family/seed integrations establish reproducibility of the generic proposal/applicability and persistence pipeline in these synthetic families; they do not establish broad real-world generalization. The new C0–C4 classifier controls measure the applicability layer and remain distinct from the original v0.3 B0–B4 baselines. Across six 200-task holdouts, C4 achieved 100% precision/recall with zero false positives; C3 exact lookup abstained on all holdouts because of the unique irrelevant context nonce. This is a synthetic result, not evidence of real-world general intelligence. Task semantics and ground-truth applicability labels remain explicit simulator definitions, and candidates are derived by deterministic abstraction.
