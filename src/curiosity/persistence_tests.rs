@@ -92,3 +92,40 @@ fn persistent_budget_overrun_blocks_commit_and_rejects_unaffordable_queue() {
         PersistedJobState::Rejected
     );
 }
+
+
+#[test]
+fn persistent_curiosity_survives_verified_sqlite_backup_and_restore() {
+    let temp = tempfile::tempdir().unwrap();
+    let source_path = temp.path().join("curiosity-backup-source.db");
+    let backup_path = temp.path().join("curiosity-backup.db");
+    let restored_path = temp.path().join("curiosity-backup-restored.db");
+    let source = crate::open_database(&source_path).unwrap();
+    create_curiosity_session(&source, &persisted_session_config("session-backup")).unwrap();
+    let queued = enqueue_curiosity_job(
+        &source, "session-backup", "backup-idem", candidate("backup-job", "backup-key"), 20,
+    ).unwrap().job.unwrap();
+    let lease = lease_next_curiosity_job(&source, "session-backup", 21, 500).unwrap().unwrap();
+    finish_curiosity_job(
+        &source,
+        &queued.id,
+        lease.lease_token.as_deref().unwrap(),
+        CuriosityOutcome::UsefulResult,
+        lease.estimated_cost,
+        Some(r#"{"summary":"backup retained"}"#),
+        30,
+    ).unwrap();
+    crate::backup_database(&source, &backup_path).unwrap();
+    drop(source);
+
+    crate::restore_database(&backup_path, &restored_path).unwrap();
+    let restored = crate::open_database(&restored_path).unwrap();
+    assert_eq!(
+        get_curiosity_session(&restored, "session-backup").unwrap().unwrap().state,
+        PersistedSessionState::Active
+    );
+    assert_eq!(
+        get_curiosity_job(&restored, &queued.id).unwrap().unwrap().state,
+        PersistedJobState::Completed
+    );
+}
