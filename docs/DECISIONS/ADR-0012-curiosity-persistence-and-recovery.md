@@ -1,6 +1,6 @@
 # ADR-0012: Durable curiosity sessions, jobs, and recovery
 
-**Status:** Implemented and Windows CI-validated on `feature/curiosity-persistence`; integration into `integration/next` is pending  
+**Status:** Implemented and integrated into `develop`; Windows CI-validated.  
 **Date:** 2026-12-18  
 **Depends on:** ADR-0011 bounded scheduler, ADR-0007 SQLite backup/recovery, ADR-0008 portable JSONL
 
