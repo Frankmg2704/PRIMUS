@@ -192,7 +192,7 @@ pub fn run_chat(
             Ok(result) => {
                 if result.cancelled {
                     emit_desktop_event("GENERATION_CANCELLED");
-                    println!("\\n[PRIMUS] Respuesta detenida por el usuario.");
+                    println!("\n[PRIMUS] Respuesta detenida por el usuario.");
                 }
                 if result.limit_reached {
                     emit_desktop_event("GENERATION_LIMIT_REACHED");
