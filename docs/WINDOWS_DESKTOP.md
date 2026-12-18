@@ -31,3 +31,11 @@ Windows CI run [50164192246](https://github.com/Frankmg2704/PRIMUS/actions/runs/
 The GUI and core use distinct filenames because Windows file systems are case-insensitive. The model remains user-managed and is not part of the installer.
 
 CI does not validate actual Qwen inference, model performance, or interactive usability on the reference PC. Manual installation and inference tests on the H81M-CT / i3-4170 / 8 GB machine remain mandatory before a stable release.
+
+## Acceptance and release candidate validation
+
+The manual hardware acceptance checklist is maintained in [TEST_PLAN_WINDOWS.md](TEST_PLAN_WINDOWS.md). It covers clean install, GGUF discovery, loading, Spanish chat, same-session context, persistent episodes after restart, settings, process shutdown, offline operation, invalid models, and uninstall/data preservation.
+
+The source tree now enforces a maximum of 500 lines per Rust, C#, and PowerShell source file through `scripts/check-line-limits.ps1`. The memory core and local LLM adapter are split into responsibility-based implementation units without changing their public entry points.
+
+The Windows workflow also offers an opt-in `run_qwen_inference` dispatch input. Enabling it downloads the Qwen GGUF and runs an actual CPU inference, checks the expected response marker, verifies the conversation episode remains searchable after the process exits, and runs SQLite integrity validation. This longer test is intentionally not part of every normal push build.
