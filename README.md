@@ -38,7 +38,7 @@ Across 120 held-out tasks, selective procedure policy B4 achieved 80/120 success
 
 Rust remains provisional until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**. GitHub-hosted Windows CI does not replace that hardware validation.
 
-This is a persistent-memory foundation with an experimental local-chat integration, **not yet an autonomous learning AI**. A bounded, model-independent curiosity scheduler is integrated into `integration/next`; its synthetic ranking benchmark beat four baselines across 100/100 seeds. Durable curiosity sessions/jobs, idempotency, recovery, audit, SQLite backup, and JSONL interchange are implemented and Windows CI-validated on `feature/curiosity-persistence` (55 library tests and 5 additional target tests passed in run [50301645728](https://github.com/Frankmg2704/PRIMUS/actions/runs/50301645728)), but that branch has not yet been merged into `integration/next`. Autonomous question generation, bounded research workers, and reflection remain future stages. The Qwen3.5-0.8B + llama.cpp CPU path exists, but real GGUF inference, memory continuity, and performance have not yet been validated on the reference PC. Embeddings, broader procedural transfer, and security hardening also remain open.
+This is a persistent-memory foundation with an experimental local-chat integration, **not yet an autonomous learning AI**. A bounded, model-independent curiosity scheduler and its durable sessions/jobs, idempotency, recovery, audit, SQLite backup, and JSONL interchange are integrated into `integration/next` through PR #3. Windows CI run [50301645728](https://github.com/Frankmg2704/PRIMUS/actions/runs/50301645728) passed 55 library tests, 5 additional target tests, Clippy, formatting, and the release build; the PR integration workflows also passed. A first deterministic, read-only reflection proposal engine is now being developed separately on `feature/reflection-engine` (ADR-0013); it identifies review candidates but does not mutate memory or promote knowledge. Reflection persistence/decisions, autonomous question generation, and bounded research workers remain future stages. The Qwen3.5-0.8B + llama.cpp CPU path exists, but real GGUF inference, memory continuity, and performance have not yet been validated on the reference PC. Embeddings, broader procedural transfer, and security hardening also remain open.
 
 ## Roadmap
 
@@ -66,6 +66,8 @@ Qwen3.5-0.8B (0.8 billion parameters), GGUF Q4_K_M, through llama.cpp. This is a
 - [Language evaluation](docs/LANGUAGE_EVALUATION.md)
 - [Learning and curiosity](docs/LEARNING_AND_CURIOSITY.md)
 - [ADR-0011 bounded curiosity scheduler](docs/DECISIONS/ADR-0011-bounded-curiosity-scheduler.md)
+- [ADR-0012 durable curiosity persistence](docs/DECISIONS/ADR-0012-curiosity-persistence-and-recovery.md)
+- [ADR-0013 deterministic reflection proposals](docs/DECISIONS/ADR-0013-deterministic-reflection-proposals.md)
 - [Curiosity ranking benchmark protocol](docs/CURIOSITY_RANKING_BENCHMARK.md)
 - [Branching and integration policy](docs/BRANCHING_AND_INTEGRATION.md)
 - [Security model](docs/SECURITY_MODEL.md)
