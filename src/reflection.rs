@@ -49,7 +49,10 @@ impl ReflectionPolicy {
         if !(8..=512).contains(&self.minimum_duplicate_chars) {
             return Err("minimum_duplicate_chars must be between 8 and 512".into());
         }
-        if self.evidence_age_review_after_secs.is_some_and(|age| age <= 0) {
+        if self
+            .evidence_age_review_after_secs
+            .is_some_and(|age| age <= 0)
+        {
             return Err("evidence age review threshold must be positive".into());
         }
         Ok(())
@@ -122,7 +125,10 @@ pub fn propose_reflections(
     let mut proposals = Vec::new();
     let mut keys = HashSet::new();
     for record in &records {
-        let evidence = evidence_by_record.get(&record.id).map(Vec::as_slice).unwrap_or(&[]);
+        let evidence = evidence_by_record
+            .get(&record.id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
         collect_record_proposals(
             record,
             evidence,
@@ -134,12 +140,7 @@ pub fn propose_reflections(
     }
 
     if policy.include_exact_duplicates {
-        collect_duplicate_proposals(
-            &records,
-            policy,
-            &mut proposals,
-            &mut keys,
-        );
+        collect_duplicate_proposals(&records, policy, &mut proposals, &mut keys);
     }
 
     proposals.sort_by(|left, right| {
@@ -232,12 +233,18 @@ fn collect_record_proposals(
 
     if policy.include_aged_evidence {
         if let Some(threshold) = policy.evidence_age_review_after_secs {
-            if matches!(record.support_state, ClaimSupport::Supported | ClaimSupport::Corroborated) {
+            if matches!(
+                record.support_state,
+                ClaimSupport::Supported | ClaimSupport::Corroborated
+            ) {
                 let aged = evidence
                     .iter()
                     .filter(|linked| linked.evidence.trust_zone == EvidenceTrustZone::Curated)
                     .filter(|linked| {
-                        let observed = linked.evidence.observed_at.unwrap_or(linked.evidence.captured_at);
+                        let observed = linked
+                            .evidence
+                            .observed_at
+                            .unwrap_or(linked.evidence.captured_at);
                         now.saturating_sub(observed) >= threshold
                     })
                     .map(|linked| linked.evidence.id.clone())
