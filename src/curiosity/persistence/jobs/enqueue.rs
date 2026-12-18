@@ -5,6 +5,7 @@ use super::super::super::CuriosityCandidate;
 use super::super::shared::{insert_job_event, load_job, load_session};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection, OptionalExtension};
+use serde_json::json;
 use uuid::Uuid;
 
 pub fn enqueue_curiosity_job(
@@ -88,7 +89,7 @@ fn enqueue_curiosity_job_internal(
             ));
         }
     }
-    candidate.validate(session.max_depth).map_err(anyhow)?;
+    candidate.validate(session.max_depth).map_err(|error| anyhow!(error))?;
     if candidate.created_at_ms > now_ms || candidate.deadline_ms <= now_ms {
         return Ok(PersistentEnqueueResult {
             status: PersistentEnqueueStatus::Expired,
