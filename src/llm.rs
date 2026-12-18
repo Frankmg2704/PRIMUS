@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
+
+const DEFAULT_STARTUP_TIMEOUT_SECS: u64 = 240;
 include!("llm/01_server.rs");
 include!("llm/02_http_protocol.rs");
 include!("llm/03_retrieval_and_chat.rs");
