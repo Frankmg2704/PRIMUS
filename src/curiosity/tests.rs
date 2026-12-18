@@ -272,6 +272,7 @@ fn persisted_session_config(id: &str) -> CuriositySessionConfig {
         created_at_ms: 20,
         budget: test_budget(),
         policy: test_policy(),
+        policy_version: 1,
         max_queue: 8,
         max_jobs: 4,
         max_depth: 3,
