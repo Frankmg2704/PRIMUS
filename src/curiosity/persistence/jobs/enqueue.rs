@@ -80,9 +80,12 @@ fn enqueue_curiosity_job_internal(
         let parent = load_job(&tx, parent_id)?
             .ok_or_else(|| anyhow!("curiosity retry parent does not exist"))?;
         if parent.session_id != session_id
-            || parent.state != super::super::super::persistence_types::PersistedJobState::Interrupted
+            || parent.state
+                != super::super::super::persistence_types::PersistedJobState::Interrupted
         {
-            return Err(anyhow!("curiosity retry parent must be interrupted in the same session"));
+            return Err(anyhow!(
+                "curiosity retry parent must be interrupted in the same session"
+            ));
         }
     }
     candidate.validate(session.max_depth).map_err(anyhow)?;
