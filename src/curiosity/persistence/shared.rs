@@ -71,7 +71,7 @@ pub(super) fn load_session(
             "SELECT id, status, created_at_ms, updated_at_ms,
                 max_compute_units, max_wall_time_ms, max_model_calls, max_evidence_items,
                 used_compute_units, used_wall_time_ms, used_model_calls, used_evidence_items,
-                max_queue, max_jobs, dispatched_jobs, max_depth, version, policy_json
+                max_queue, max_jobs, dispatched_jobs, max_depth, version, policy_json, policy_version
              FROM curiosity_sessions WHERE id = ?1",
             [session_id],
             |row| {
