@@ -45,4 +45,10 @@ fn research_request_can_only_be_fulfilled_or_declined_once_before_expiry() {
     let mut expired = ResearchRequest::from_candidate("request-c", &candidate, "reason", 100, 50).unwrap();
     assert!(expired.mark_supplied(150).is_err());
     assert_eq!(expired.status, ResearchRequestStatus::Expired);
+
+    let mut expired_decline = ResearchRequest::from_candidate(
+        "request-d", &candidate, "reason", 100, 50,
+    ).unwrap();
+    assert!(expired_decline.decline(150).is_err());
+    assert_eq!(expired_decline.status, ResearchRequestStatus::Expired);
 }
