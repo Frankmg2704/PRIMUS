@@ -4,7 +4,7 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-18  
-**Current work branch:** `feature/curiosity-engine`  
+**Current work branch:** `integration/next`  
 **Validated memory-core baseline:** `stable/v0.1.0-memory-core`  
 **Memory implementation branch:** `prototype/desktop-core`  
 **Integration branch:** `integration/next` (staged consolidation)  
@@ -173,7 +173,7 @@ The memory foundation and the first three-seed LAB-001 evaluation are green in W
 
 ## 9. Curiosity scheduler development checkpoint — 2026-12-18
 
-- Active isolated branch: `feature/curiosity-engine`, based on `integration/next`.
+- The bounded scheduler was merged from `feature/curiosity-engine` into `integration/next` through PR #2 (squash merge). The feature branch remains as development history.
 - Branching and integration policy: `docs/BRANCHING_AND_INTEGRATION.md` on `integration/next`. Feature work is isolated and enters `integration/next) only through reviewed PRs; `main` remains release-only.
 - ADR-0011 defines the first bounded curiosity scheduler slice.
 - Implemented deterministic candidate scoring, normalized signal validation, stable tie-breaking, deduplication, cooldowns, queue limits, deadlines, depth limits, one active lease, session job caps, multi-dimensional budget reservation/reconciliation, pause/resume, and cooperative cancellation.
