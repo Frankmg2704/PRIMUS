@@ -26,6 +26,9 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Enforce 500-line source-file limit
+        run: python scripts/check_line_limits.py
+
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
 
