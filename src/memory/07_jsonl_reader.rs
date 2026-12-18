@@ -26,6 +26,11 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         evidence: 0,
         knowledge_evidence: 0,
         audit_events: 0,
+        curiosity_sessions: 0,
+        curiosity_jobs: 0,
+        curiosity_cooldowns: 0,
+        curiosity_job_events: 0,
+        curiosity_session_events: 0,
     };
     let mut digest = Sha256State::new();
 
@@ -34,6 +39,19 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
     let mut evidence = Vec::new();
     let mut links = Vec::new();
     let mut audit_events = Vec::new();
+    let mut curiosity_sessions = Vec::new();
+    let mut curiosity_jobs = Vec::new();
+    let mut curiosity_cooldowns = Vec::new();
+    let mut curiosity_job_events = Vec::new();
+    let mut curiosity_session_events = Vec::new();
+
+    let mut curiosity_session_ids = HashSet::new();
+    let mut curiosity_job_ids = HashSet::new();
+    let mut curiosity_idempotency_keys = HashSet::new();
+    let mut curiosity_active_dedupe = HashSet::new();
+    let mut curiosity_cooldown_keys = HashSet::new();
+    let mut curiosity_job_event_ids = HashSet::new();
+    let mut curiosity_session_event_ids = HashSet::new();
 
     let mut migration_versions = HashSet::new();
     let mut knowledge_ids = HashSet::new();
@@ -67,10 +85,11 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         if header.is_none() {
             match line {
                 JsonlLine::Header(value) => {
-                    if value.format != "primus-jsonl"
-                        || value.format_version != JSONL_FORMAT_VERSION
-                        || value.schema_version != SCHEMA_VERSION
-                    {
+                    let supported = matches!(
+                        (value.format_version, value.schema_version),
+                        (1, 2) | (2, 3)
+                    );
+                    if value.format != "primus-jsonl" || !supported {
                         return Err(anyhow!("unsupported JSONL format or schema version"));
                     }
                     header = Some(value);
@@ -84,7 +103,9 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
             return Err(anyhow!("JSONL footer must be the final record"));
         }
 
-        let order = jsonl_record_order(&line);
+        let format_version = header.as_ref().map(|value| value.format_version).unwrap_or(0);
+        let order = jsonl_record_order(&line, format_version);
+        let is_footer = matches!(&line, JsonlLine::Footer(_));
         if order == 0 {
             return Err(anyhow!("JSONL file contains more than one header"));
         }
@@ -227,7 +248,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         if records_seen > MAX_JSONL_RECORDS {
             return Err(anyhow!("JSONL file exceeds the record-count limit"));
         }
-        if order != 6 {
+        if !is_footer {
             digest.update(&raw_line);
         }
     }
