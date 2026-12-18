@@ -18,6 +18,8 @@ use std::collections::BTreeMap;
 pub struct QuestionGenerationPolicy {
     pub max_candidates: usize,
     pub minimum_recurring_failures: usize,
+    pub max_failure_jobs: usize,
+    pub failure_lookback_ms: u64,
     pub candidate_ttl_ms: u64,
     pub estimated_cost: CuriosityCost,
 }
@@ -27,6 +29,8 @@ impl Default for QuestionGenerationPolicy {
         Self {
             max_candidates: 50,
             minimum_recurring_failures: 2,
+            max_failure_jobs: 500,
+            failure_lookback_ms: 30 * 24 * 60 * 60 * 1_000,
             candidate_ttl_ms: 7 * 24 * 60 * 60 * 1_000,
             estimated_cost: CuriosityCost {
                 compute_units: 10,
@@ -46,6 +50,12 @@ impl QuestionGenerationPolicy {
         if !(2..=10).contains(&self.minimum_recurring_failures) {
             return Err("recurring failure threshold must be between 2 and 10".into());
         }
+        if !(1..=1_000).contains(&self.max_failure_jobs) {
+            return Err("failure job scan limit must be between 1 and 1000".into());
+        }
+        if self.failure_lookback_ms == 0 || self.failure_lookback_ms > 365 * 24 * 60 * 60 * 1_000 {
+            return Err("failure lookback must be between 1 ms and 365 days".into());
+        }
         if self.candidate_ttl_ms == 0 || self.candidate_ttl_ms > 30 * 24 * 60 * 60 * 1_000 {
             return Err("candidate lifetime must be between 1 ms and 30 days".into());
         }
@@ -61,6 +71,7 @@ pub struct QuestionGenerationReport {
     pub candidates: Vec<CuriosityCandidate>,
     pub reflection_proposals_seen: usize,
     pub recurring_failure_groups_seen: usize,
+    pub failure_jobs_inspected: usize,
     pub skipped_non_actionable: usize,
     pub skipped_missing_subjects: usize,
     pub truncated: bool,
@@ -132,9 +143,20 @@ pub fn generate_curiosity_questions(
         candidates.entry(key).or_insert(candidate);
     }
 
+    let failure_scan = recent_jobs.iter().take(policy.max_failure_jobs);
+    report.failure_jobs_inspected = recent_jobs.len().min(policy.max_failure_jobs);
+    if recent_jobs.len() > policy.max_failure_jobs {
+        report.truncated = true;
+    }
+    let oldest_failure_ms = now_ms.saturating_sub(policy.failure_lookback_ms);
+    let mut seen_failure_ids = std::collections::HashSet::new();
     let mut failure_groups = BTreeMap::<String, Vec<&PersistedCuriosityJob>>::new();
-    for job in recent_jobs {
-        if job.state == PersistedJobState::Failed {
+    for job in failure_scan {
+        if job.state == PersistedJobState::Failed
+            && job.updated_at_ms >= oldest_failure_ms
+            && job.updated_at_ms <= now_ms
+            && seen_failure_ids.insert(job.id.as_str())
+        {
             failure_groups
                 .entry(job.candidate.dedupe_key.clone())
                 .or_default()
