@@ -114,10 +114,7 @@ fn generate_samples(seed: u64, policy: CuriosityPolicy, budget: &CuriosityBudget
                 evidence_items,
             },
         };
-        let hidden_utility = (true_uncertainty
-            * true_relevance
-            * true_progress
-            * true_success
+        let hidden_utility = (true_uncertainty * true_relevance * true_progress * true_success
             - 0.35 * true_risk
             - 0.15 * true_interruption
             - 0.08 * compute_units as f64 / 15.0
