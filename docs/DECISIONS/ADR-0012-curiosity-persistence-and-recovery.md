@@ -24,7 +24,7 @@ Add SQLite schema v3 in the same database. Keep job scheduling and execution sep
    - optimistic version for compare-and-swap updates.
 
 2. `curiosity_jobs`
-   - job ID, session ID, stable idempotency key, deduplication key;
+   - job ID, session ID, optional parent/interrupted job ID, stable idempotency key, deduplication key;
    - bounded question, origin, normalized candidate payload, and scheduler score;
    - state (`queued`, `running`, `completed`, `cancelled`, `failed`, `expired`, `rejected`, `interrupted`);
    - estimated and actual resource costs;
@@ -65,7 +65,7 @@ Completion verifies the lease token and current state, reconciles estimated cost
 - Cancelling a running job persists `cancel_requested=1`; the worker must poll at bounded checkpoints and stop cooperatively.
 - A worker can complete only with the current lease token. A stale worker cannot overwrite a newer state.
 - On startup, expired running leases become `interrupted` (or `expired` if the deadline passed). They are **not automatically requeued or rerun**.
-- Resume is an explicit host/user action that creates a new lease attempt after validating remaining budget, deadline, idempotency, and worker retry safety. Prior attempt and budget history remain auditable.
+- Retry is an explicit host/user action that creates a **new child job** linked to the interrupted job, with a new idempotency key. It must revalidate remaining budget, deadline, cooldown, and worker retry safety. The interrupted job and its original budget reservation remain immutable/auditable; a retry is a new cost.
 - If a process dies while running, reserved cost is retained conservatively until recovery reconciles known usage. No silent budget refund.
 
 ### Knowledge and evidence boundary
@@ -91,7 +91,7 @@ The database is local-only and currently does not provide SQLCipher encryption. 
 - Atomic budget reservation, per-dimension exhaustion, overrun reconciliation, and no double-spend.
 - Legal/illegal state transitions, lease-token ownership, stale completion rejection, cancellation request persistence, and cancellation after restart.
 - Crash recovery of running jobs to interrupted/expired without automatic replay.
-- Explicit resume, attempt history, idempotency, and budget accounting.
+- Explicit child-job retry, parent linkage, idempotency, and budget accounting.
 - Append-only event history and audit completeness for every state transition.
 - SQLite backup/restore and JSONL v2 export/import, plus backward import of v1/schema-v2 JSONL.
 - 500-line source-file limit, formatting, unit tests, Clippy, and Windows release build.
