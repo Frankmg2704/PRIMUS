@@ -158,7 +158,7 @@ jobs:
           $chatExit = $LASTEXITCODE
           $chatText = $chatOutput -join "`n"
           $chatText | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP "primus-qwen-inference.txt") -Encoding UTF8
-          $logMatch = [regex]::Match($chatText, "Registro técnico:\\s*(.+)")
+          $logMatch = [regex]::Match($chatText, 'Registro técnico:\s*(.+)')
           if ($logMatch.Success) {
             $serverLog = $logMatch.Groups[1].Value.Trim()
             if (Test-Path -LiteralPath $serverLog) {
