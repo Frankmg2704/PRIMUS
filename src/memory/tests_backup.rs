@@ -1,3 +1,4 @@
+    #[test]
     fn online_backup_is_a_verified_standalone_snapshot() {
         let source_dir = tempfile::tempdir().unwrap();
         let backup_dir = tempfile::tempdir().unwrap();
@@ -219,4 +220,3 @@
         assert_eq!(matches[0].id, record.id);
     }
 
-    #[test]
