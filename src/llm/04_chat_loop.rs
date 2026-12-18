@@ -168,11 +168,13 @@ pub fn run_chat(
         let mut first_completion = true;
         let delivery_result = generate_bounded_response(
             &messages,
-            delivery_words,
-            max_response_words,
-            max_tokens,
-            Duration::from_secs(timeout_secs),
-            Duration::from_secs(timeout_secs.saturating_mul(3).min(900)),
+            DeliveryConfig {
+                delivery_words,
+                max_response_words,
+                max_tokens_per_call: max_tokens,
+                per_call_timeout: Duration::from_secs(timeout_secs),
+                overall_timeout: Duration::from_secs(timeout_secs.saturating_mul(3).min(900)),
+            },
             &cancel_requested,
             |request_messages, token_limit, call_timeout| {
                 let mut completion = call_chat(
