@@ -35,11 +35,13 @@
         ];
         let delivered = vec!["## Primera parte\nContenido ya entregado.".to_owned()];
         let next = compact_continuation_messages(
+            "Reglas originales de PRIMUS.",
             "Explica un diseño largo con detalle.",
             &delivered,
             &delivered[0],
         );
         assert_eq!(next.len(), 2);
+        assert!(next[0].content.contains("Reglas originales de PRIMUS."));
         assert!(next[0].content.contains("Explica un diseño largo con detalle."));
         assert!(next[0].content.contains("Primera parte"));
         assert!(!next.iter().any(|message| message.content.contains("HISTORIAL_ANTERIOR")));
@@ -116,6 +118,7 @@
         assert!(result.completed);
         assert!(result.answer.contains("Primera entrega"));
         assert!(result.answer.contains("La continuación"));
+        assert!(second_prompt[0].content.contains("Instrucciones"));
         assert!(!second_prompt.iter().any(|message| message.content.contains("HISTORIAL_QUE_NO_DEBE_REPETIRSE")));
         assert!(!second_prompt.iter().any(|message| message.content.contains("RESPUESTA_ANTERIOR")));
     }
