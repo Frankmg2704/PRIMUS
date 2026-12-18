@@ -15,10 +15,13 @@ fn persisted_local_research_worker_stores_provenance_without_promoting_memory() 
 
     let directory = tempdir().unwrap();
     let conn = open_database(directory.path().join("worker-local-research.db")).unwrap();
-    let now_ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_millis() as u64;
+    let now_ms = u64::try_from(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis(),
+    )
+    .unwrap();
 
     let policy = CuriosityPolicy {
         minimum_score: -1.0,
