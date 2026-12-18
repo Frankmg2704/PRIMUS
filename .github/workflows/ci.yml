@@ -65,6 +65,30 @@ jobs:
           & $exe --db $requestsDb research-requests list --status pending
           if ($LASTEXITCODE -ne 0) { throw "Research request CLI list failed." }
 
+          $researchDb = Join-Path $env:RUNNER_TEMP "local-research-cli.db"
+          & $exe --db $researchDb init
+          if ($LASTEXITCODE -ne 0) { throw "Local research database init failed." }
+          $recordOutput = & $exe --db $researchDb add --kind fact --source "ci-local" "El servicio local conserva el historial de conversaciones en SQLite."
+          if ($LASTEXITCODE -ne 0) { throw "Local research fixture creation failed." }
+          $recordMatch = [regex]::Match(($recordOutput -join "`n"), "Saved ([0-9a-f-]+)")
+          if (-not $recordMatch.Success) { throw "Could not read local research fixture ID." }
+          $recordId = $recordMatch.Groups[1].Value
+          $evidenceOutput = & $exe --db $researchDb evidence-add --origin document --source-family "ci-local-doc" --title "Local research fixture" --excerpt "The conversation history is stored in SQLite."
+          if ($LASTEXITCODE -ne 0) { throw "Local research evidence creation failed." }
+          $evidenceMatch = [regex]::Match(($evidenceOutput -join "`n"), "Evidence saved: ([0-9a-f-]+)")
+          if (-not $evidenceMatch.Success) { throw "Could not read local research evidence ID." }
+          $evidenceId = $evidenceMatch.Groups[1].Value
+          & $exe --db $researchDb evidence-link $recordId $evidenceId --relation supports
+          if ($LASTEXITCODE -ne 0) { throw "Local research evidence linking failed." }
+          $researchOutput = & $exe --db $researchDb research-local "¿Qué evidencia respalda esta afirmación: «El servicio local conserva el historial de conversaciones en SQLite»?"
+          if ($LASTEXITCODE -ne 0) { throw "Local research CLI failed." }
+          $researchReport = ($researchOutput -join "`n") | ConvertFrom-Json
+          $researchMatch = $researchReport.records | Where-Object { $_.id -eq $recordId } | Select-Object -First 1
+          if ($null -eq $researchMatch) { throw "Local research did not retrieve the matching record." }
+          if ($researchMatch.evidence.Count -ne 1 -or $researchMatch.evidence[0].trust_zone -ne "untrusted") {
+            throw "Local research did not preserve the evidence trust boundary."
+          }
+
       - name: Test PRIMUS-LAB-001 simulator
         run: python -m unittest discover -s experiments/primus-lab001 -p "test_*.py"
 
