@@ -1,5 +1,5 @@
-use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
 use super::super::super::persistence_types::{PersistedCuriosityJob, PersistedSessionState};
+use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection};
 use serde_json::json;
@@ -19,9 +19,7 @@ pub fn lease_next_curiosity_job(
     let Some(session) = load_session(&tx, session_id)? else {
         return Err(anyhow!("curiosity session does not exist"));
     };
-    if session.state != PersistedSessionState::Active
-        || session.dispatched_jobs >= session.max_jobs
-    {
+    if session.state != PersistedSessionState::Active || session.dispatched_jobs >= session.max_jobs {
         tx.commit()?;
         return Ok(None);
     }
@@ -105,7 +103,9 @@ pub fn lease_next_curiosity_job(
         ],
     )?;
     if updated != 1 {
-        return Err(anyhow!("curiosity session changed while reserving its budget"));
+        return Err(anyhow!(
+            "curiosity session changed while reserving its budget"
+        ));
     }
 
     let lease_token = Uuid::new_v4().to_string();
@@ -132,6 +132,5 @@ pub fn lease_next_curiosity_job(
         }),
     )?;
     tx.commit()?;
-    load_job(conn, &job.id)
-        .map(|job| job)
+    load_job(conn, &job.id).map(|job| job)
 }
