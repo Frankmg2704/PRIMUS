@@ -1,6 +1,6 @@
 # ADR-0014: Curiosity requests information; it does not search
 
-**Status:** Request-only handoff and durable SQLite/JSONL persistence implemented in `develop` through PR #11; CLI/desktop presentation and supplied-content intake remain pending.  
+**Status:** Durable request-only handoff, CLI commands, Windows desktop request queue, and bounded untrusted text response intake are implemented in `develop`. Manual interactive Windows acceptance remains pending. External research execution remains disabled.  
 **Date:** 2026-12-18  
 **Depends on:** ADR-0006 epistemic/provenance model, ADR-0011 bounded curiosity scheduler, ADR-0012 durable curiosity persistence
 
