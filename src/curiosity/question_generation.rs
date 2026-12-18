@@ -95,6 +95,7 @@ pub fn generate_curiosity_questions(
         .ok_or_else(|| anyhow::anyhow!("candidate deadline overflow"))?;
     let mut report = QuestionGenerationReport {
         reflection_proposals_seen: reflection.proposals.len(),
+        truncated: reflection.truncated,
         ..QuestionGenerationReport::default()
     };
     let mut candidates = BTreeMap::<String, CuriosityCandidate>::new();
@@ -143,15 +144,21 @@ pub fn generate_curiosity_questions(
         candidates.entry(key).or_insert(candidate);
     }
 
-    let failure_scan = recent_jobs.iter().take(policy.max_failure_jobs);
-    report.failure_jobs_inspected = recent_jobs.len().min(policy.max_failure_jobs);
-    if recent_jobs.len() > policy.max_failure_jobs {
+    // The persistence query returns jobs oldest-first. Sort newest-first before
+    // applying the scan limit so a large history cannot hide recent failures.
+    let mut ordered_jobs = recent_jobs.iter().collect::<Vec<_>>();
+    ordered_jobs.sort_by(|left, right| {
+        right.updated_at_ms.cmp(&left.updated_at_ms)
+            .then_with(|| right.id.cmp(&left.id))
+    });
+    report.failure_jobs_inspected = ordered_jobs.len().min(policy.max_failure_jobs);
+    if ordered_jobs.len() > policy.max_failure_jobs {
         report.truncated = true;
     }
     let oldest_failure_ms = now_ms.saturating_sub(policy.failure_lookback_ms);
     let mut seen_failure_ids = std::collections::HashSet::new();
     let mut failure_groups = BTreeMap::<String, Vec<&PersistedCuriosityJob>>::new();
-    for job in failure_scan {
+    for job in ordered_jobs.into_iter().take(policy.max_failure_jobs) {
         if job.state == PersistedJobState::Failed
             && job.updated_at_ms >= oldest_failure_ms
             && job.updated_at_ms <= now_ms
