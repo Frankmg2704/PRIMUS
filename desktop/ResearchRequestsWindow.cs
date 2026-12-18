@@ -97,13 +97,36 @@ internal sealed class ResearchRequestsWindow : Form
         return await Task.Run(() =>
         {
             var info = new ProcessStartInfo(core, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-            using (var process = Process.Start(info))
+            using (var process = new Process { StartInfo = info })
             {
-                string output = process.StandardOutput.ReadToEnd();
-                string error = process.StandardError.ReadToEnd();
-                if (!process.WaitForExit(15000)) { process.Kill(); throw new TimeoutException("PRIMUS tardó demasiado."); }
-                if (process.ExitCode != 0) throw new InvalidOperationException(String.IsNullOrWhiteSpace(error) ? output : error);
-                return output;
+                var output = new StringBuilder();
+                var error = new StringBuilder();
+                process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs eventArgs)
+                {
+                    if (eventArgs.Data != null) lock (output) output.AppendLine(eventArgs.Data);
+                };
+                process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs eventArgs)
+                {
+                    if (eventArgs.Data != null) lock (error) error.AppendLine(eventArgs.Data);
+                };
+                process.Start();
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+                if (!process.WaitForExit(15000))
+                {
+                    try { process.Kill(); } catch (InvalidOperationException) { }
+                    process.WaitForExit();
+                    throw new TimeoutException("PRIMUS tardó demasiado.");
+                }
+                // The second wait lets asynchronous output/error handlers drain their final events.
+                process.WaitForExit();
+                string stdoutText;
+                string stderrText;
+                lock (output) stdoutText = output.ToString();
+                lock (error) stderrText = error.ToString();
+                if (process.ExitCode != 0)
+                    throw new InvalidOperationException(String.IsNullOrWhiteSpace(stderrText) ? stdoutText : stderrText);
+                return stdoutText;
             }
         });
     }
