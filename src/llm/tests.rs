@@ -47,6 +47,7 @@
     fn recent_history_intent_detects_last_conversation_questions() {
         assert!(is_recent_history_query("¿Qué fue lo último que hablamos?"));
         assert!(is_recent_history_query("Recuerda nuestra conversación anterior"));
+        assert!(is_recent_history_query("¿Ya hablamos de esa palabra?"));
         assert!(!is_recent_history_query("Explícame qué es memoria persistente"));
     }
 
@@ -155,6 +156,8 @@ fn system_prompt_requires_user_supplied_research_and_forbids_autonomous_search()
     assert!(prompt.contains("espera a que te proporcione la información"));
     assert!(prompt.contains("Está prohibido buscar por tu cuenta"));
     assert!(prompt.contains("La curiosidad solo puede solicitar información"));
+    assert!(prompt.contains("Si preguntan si un tema ya se habló"));
+    assert!(prompt.contains("confirma que ya se habló y resume qué se dijo"));
 }
 
 #[test]
@@ -250,6 +253,26 @@ fn episodic_recall_survives_closing_and_reopening_database() {
     assert!(
         context.iter().any(|message| message.content.contains("NARANJA-731")),
         "recall after closing and reopening SQLite must include the exact user-provided marker"
+    );
+}
+
+
+#[test]
+fn recognizes_topic_when_user_asks_if_already_discussed_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("primus-topic-history.db");
+    let conn = primus::open_database(database).unwrap();
+
+    persist_chat_turn(
+        &conn,
+        "Recuerda esta palabra de prueba: NARANJA-731.",
+        "La palabra de prueba que acordamos es NARANJA-731.",
+    );
+
+    let context = build_context_messages(&conn, "¿Ya hablamos de esa palabra?").unwrap();
+    assert!(
+        context.iter().any(|message| message.content.contains("NARANJA-731")),
+        "topic-history intent should retrieve the prior episode even when the user paraphrases the question"
     );
 }
 
