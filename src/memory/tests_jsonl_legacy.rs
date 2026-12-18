@@ -149,7 +149,13 @@ fn jsonl_import_rejects_research_request_status_event_mismatch() {
     )
     .unwrap();
     create_research_request(&source, &request).unwrap();
-    mark_research_request_supplied(&source, &request.id, 2_000).unwrap();
+    submit_research_request_response(
+        &source,
+        &request.id,
+        "User response for request tamper validation.",
+        2_000,
+    )
+    .unwrap();
     export_jsonl_database(&source, &export_path).unwrap();
 
     rewrite_jsonl_entity_field(
