@@ -128,6 +128,8 @@ fn start_server(
         .arg("--n-gpu-layers")
         .arg("0")
         .arg("--jinja")
+        .arg("--reasoning")
+        .arg("off")
         .stdin(Stdio::null())
         .stdout(Stdio::from(stdout))
         .stderr(Stdio::from(stderr));
