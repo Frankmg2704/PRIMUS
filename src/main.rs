@@ -272,12 +272,14 @@ fn main() -> Result<()> {
                 &conn,
                 &model,
                 llama_server.as_deref(),
-                threads,
-                context,
-                max_tokens,
-                timeout_secs,
-                delivery_words,
-                max_response_words,
+                llm::ChatOptions {
+                    threads,
+                    context,
+                    max_tokens,
+                    timeout_secs,
+                    delivery_words,
+                    max_response_words,
+                },
             )?;
             return Ok(());
         }
