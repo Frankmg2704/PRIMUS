@@ -67,7 +67,7 @@ Regression tests cover same-session retrieval, prior-session retrieval, referent
 
 The real Qwen integration test exposed a remaining reliability gap: the model could return the exact identifier from a prior episode but omit its source attribution or add unsupported claims such as “verified” or “unique”. A prompt-only instruction was insufficient for the small local model.
 
-A narrow Rust response safeguard is now being implemented on `fix/conversation-provenance-attribution` (see [ADR-0015](DECISIONS/ADR-0015-episodic-recall-provenance.md)):
+A narrow Rust response safeguard was implemented on `fix/conversation-provenance-attribution` and merged into `develop` through PR #9 (see accepted [ADR-0015](DECISIONS/ADR-0015-episodic-recall-provenance.md)):
 - It activates only when a retrieved episodic-context section is present.
 - It looks for an identifier containing letters and digits in the model answer, then requires an exact match in the retrieved episode text.
 - For an exact match, it replaces the free-form answer with a deterministic attribution that says the identifier appeared in the prior conversation episode and explicitly does not establish truth, verification, or uniqueness.
