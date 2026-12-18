@@ -158,7 +158,6 @@ jobs:
           $chatOutput = @($chatInput | & $exe --db $db chat --model $model --llama-server $env:PRIMUS_LLAMA_SERVER --threads 2 --context 1024 --max-tokens 128 --timeout-secs 300 2>&1 | ForEach-Object { [string]$_ })
           $chatExit = $LASTEXITCODE
           $chatText = $chatOutput -join "`n"
-          $chatText | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP "primus-qwen-inference.txt") -Encoding UTF8
           $logMatch = [regex]::Match($chatText, 'Registro técnico:\s*(.+)')
           if ($logMatch.Success) {
             $serverLog = $logMatch.Groups[1].Value.Trim()
@@ -178,7 +177,8 @@ jobs:
             throw "The second turn failed to use retrieved episodic context or return its marker. Answer: $followupAnswer"
           }
           # Validate recall from a fresh chat process using the same SQLite file.
-          $reopenInput = @($followup, "/salir") -join "`n"
+          $reopenPrompt = "¿Ya hablamos de esa palabra? ¿Cuál era exactamente?"
+          $reopenInput = @($reopenPrompt, "/salir") -join "`n"
           $reopenOutput = @($reopenInput | & $exe --db $db chat --model $model --llama-server $env:PRIMUS_LLAMA_SERVER --threads 2 --context 1024 --max-tokens 128 --timeout-secs 300 2>&1 | ForEach-Object { [string]$_ })
           $reopenExit = $LASTEXITCODE
           $reopenText = $reopenOutput -join "`n"
@@ -188,6 +188,7 @@ jobs:
             throw "The model failed to recall the marker after closing and reopening the chat process. $reopenText"
           }
           $chatText += "`n=== FRESH PROCESS RECALL ===`n$reopenText"
+          $chatText | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP "primus-qwen-inference.txt") -Encoding UTF8
           $searchOutput = @(& $exe --db $db search NARANJA-731 2>&1 | ForEach-Object { [string]$_ })
           if ($LASTEXITCODE -ne 0) { throw "Persistent episode search failed." }
           $searchText = $searchOutput -join "`n"
@@ -195,6 +196,8 @@ jobs:
           $doctor = @(& $exe --db $db doctor 2>&1 | ForEach-Object { [string]$_ }) -join "`n"
           if ($LASTEXITCODE -ne 0 -or $doctor -notmatch "sqlite_integrity=ok") { throw "SQLite doctor failed. $doctor" }
           Write-Host "REAL QWEN INFERENCE: PASS"
+          Write-Host "SAME-SESSION EXACT RECALL: PASS"
+          Write-Host "FRESH-PROCESS TOPIC HISTORY RECALL: PASS"
           Write-Host "PERSISTENT CHAT EPISODE: PASS"
           Write-Host $doctor
       - name: Preserve inference log
