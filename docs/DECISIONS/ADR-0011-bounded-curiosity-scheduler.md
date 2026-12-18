@@ -1,6 +1,6 @@
 # ADR-0011: Bounded curiosity scheduling
 
-**Status:** Accepted for the first deterministic scheduler slice  
+**Status:** First deterministic scheduler slice implemented; synthetic ranking comparison passed  
 **Date:** 2026-12-18  
 **Scope:** Candidate scoring, deduplication, cooldown, budget reservation, scheduling, and cancellation. Persistent job storage and autonomous research adapters are explicitly deferred.
 
@@ -58,4 +58,4 @@ No always-on polling, automatic web access, model calls, or real-world actions a
 
 Unit tests must cover deterministic ranking, invalid values, deduplication, cooldown, queue limits, deadline expiry and late-completion rejection, pause/resume, one-active-job behavior, budget reservation and overrun accounting, session job caps, and cancellation token propagation.
 
-A separate evaluation must compare the scoring policy against FIFO, deterministic random, uncertainty-only, and user-priority-first baselines using the same candidate set and budgets. Until then, scoring is an experimental heuristic, not evidence of useful autonomous curiosity.
+A separate evaluation must compare the scoring policy against FIFO, deterministic random, uncertainty-only, and user-priority-first baselines using the same candidate set and budgets. The frozen synthetic comparison in [CURIOSITY_RANKING_BENCHMARK.md](../CURIOSITY_RANKING_BENCHMARK.md) passed 100/100 seeds against FIFO, deterministic-random, uncertainty-only, and user-priority-first baselines. This is encouraging evidence for the ranking heuristic inside its authored simulator only. Scoring remains provisional and is not evidence of real-world autonomous curiosity.
