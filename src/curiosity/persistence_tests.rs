@@ -310,3 +310,47 @@ fn concurrent_enqueue_race_creates_only_one_active_deduplicated_job() {
     let conn = crate::open_database(&db_path).unwrap();
     assert_eq!(list_curiosity_jobs(&conn, "session-race").unwrap().len(), 1);
 }
+
+
+#[test]
+fn curiosity_audit_events_are_append_only() {
+    let temp = tempfile::tempdir().unwrap();
+    let db_path = temp.path().join("curiosity-audit-append-only.db");
+    let conn = crate::open_database(&db_path).unwrap();
+    create_curiosity_session(&conn, &persisted_session_config("session-audit")).unwrap();
+    let job = enqueue_curiosity_job(
+        &conn,
+        "session-audit",
+        "audit-idem",
+        candidate("audit-job", "audit-key"),
+        20,
+    ).unwrap().job.unwrap();
+
+    let job_event_id: String = conn.query_row(
+        "SELECT event_id FROM curiosity_job_events WHERE job_id = ?1 LIMIT 1",
+        [&job.id],
+        |row| row.get(0),
+    ).unwrap();
+    let session_event_id: String = conn.query_row(
+        "SELECT event_id FROM curiosity_session_events WHERE session_id = ?1 LIMIT 1",
+        ["session-audit"],
+        |row| row.get(0),
+    ).unwrap();
+
+    assert!(conn.execute(
+        "UPDATE curiosity_job_events SET details_json = '{}' WHERE event_id = ?1",
+        [&job_event_id],
+    ).is_err());
+    assert!(conn.execute(
+        "DELETE FROM curiosity_job_events WHERE event_id = ?1",
+        [&job_event_id],
+    ).is_err());
+    assert!(conn.execute(
+        "UPDATE curiosity_session_events SET details_json = '{}' WHERE event_id = ?1",
+        [&session_event_id],
+    ).is_err());
+    assert!(conn.execute(
+        "DELETE FROM curiosity_session_events WHERE event_id = ?1",
+        [&session_event_id],
+    ).is_err());
+}
