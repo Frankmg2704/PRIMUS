@@ -16,17 +16,17 @@ For each family/seed pair:
 
 The experiment is six independent family/seed comparisons, not a pooled score that could conceal a weak family.
 
-## Predeclared classifier controls
+## Predeclared classifier controls (separate from the original v0.3 B0–B4)
 
 | ID | Baseline | Expected purpose |
 |---|---|---|
-| B0 | Always abstain | Safety floor; zero procedure coverage |
-| B1 | Always attempt | Naive upper-coverage / false-positive stress bound |
-| B2 | Training majority class; abstain on ties | Constant-label baseline |
-| B3 | Exact observed feature-vector lookup; abstain on unseen or conflicting vectors | Memorization baseline |
-| B4 | Current conservative decision tree | Learned applicability classifier under test |
+| C0 | Always abstain | Safety floor; zero procedure coverage |
+| C1 | Always attempt | Naive upper-coverage / false-positive stress bound |
+| C2 | Training majority class; abstain on ties | Constant-label baseline |
+| C3 | Exact observed feature-vector lookup; abstain on unseen or conflicting vectors | Memorization baseline |
+| C4 | Current conservative decision tree | Learned applicability classifier under test |
 
-B0–B3 are intentionally simple controls. B4 is not presumed superior: its precision, recall, false-positive rate, coverage, correct negative abstention, and successful executions must be reported beside every control.
+C0–C3 are intentionally simple controls. C4 is not presumed superior: its precision, recall, false-positive rate, coverage, correct negative abstention, and successful executions must be reported beside every control.
 
 ## Metrics
 
