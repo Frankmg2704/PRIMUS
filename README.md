@@ -87,17 +87,18 @@ The `prototype/desktop-core` branch contains the initial Rust CLI and SQLite/FTS
 
 ## LAB-001 v0.4 experiment
 
-The branch [`feature/lab001-v04-typed-graph`](https://github.com/Frankmg2704/PRIMUS/tree/feature/lab001-v04-typed-graph) contains the first simulator-only v0.4 slice. It adds dependency graphs, multi-slot typed parameter abstraction, conservative applicability learning and candidate validation gates.
+The branch [`feature/lab001-v04-typed-graph`](https://github.com/Frankmg2704/PRIMUS/tree/feature/lab001-v04-typed-graph) contains the v0.4 typed-graph experiment: dependency graphs with independent branches, typed parameter slots, conservative applicability learning, candidate validation gates, contradiction handling, and revision lifecycle.
 
 - [v0.4 design brief](docs/LAB_001_V04_DESIGN.md)
 - [v0.4 simulator and tests](experiments/primus-lab001-v04/README.md)
-- [v0.4 CI run 50121882179](https://github.com/Frankmg2704/PRIMUS/actions/runs/50121882179)
+- [Single-seed persistent integration CI](https://github.com/Frankmg2704/PRIMUS/actions/runs/50124940801)
+- [Current three-seed validation](https://github.com/Frankmg2704/PRIMUS/actions/runs/50274082557)
 
-The first slice passes its 13 Python tests and development pilot, but its procedure lifecycle is still in memory. Integration with Rust/SQLite persistence and JSONL restart checks remains pending. This experiment is separate from the Qwen3.5 chat candidate and the stable v0.1.0 memory branch.
+The simulator passes 13 Python tests and its development pilot. The persistent lifecycle has passed a real Rust/SQLite CLI integration, including evidence review, contradiction/refutation, revision, JSONL export/import, restart retrieval, and SQLite/FTS5 integrity. A three-seed repeatability run is currently underway. This remains a synthetic one-family experiment, not proof of general autonomous learning. It is separate from the Qwen3.5 chat candidate and stable v0.1.0 memory branch.
 
 
 ## Current development branches
 
 - Stable memory baseline: [`stable/v0.1.0-memory-core`](https://github.com/Frankmg2704/PRIMUS/tree/stable/v0.1.0-memory-core).
 - Qwen3.5 chat candidate: [`feature/qwen35-llama-integration`](https://github.com/Frankmg2704/PRIMUS/tree/feature/qwen35-llama-integration). Download the Windows CPU bundle from [CI run 50120350181](https://github.com/Frankmg2704/PRIMUS/actions/runs/50120350181); validate actual GGUF inference on the reference PC before declaring a stable Qwen release.
-- LAB-001 v0.4: [`feature/lab001-v04-typed-graph`](https://github.com/Frankmg2704/PRIMUS/tree/feature/lab001-v04-typed-graph). Its simulator and persistent lifecycle passed [Windows CI run 50123532752](https://github.com/Frankmg2704/PRIMUS/actions/runs/50123532752). It remains a one-family synthetic experiment, not proof of general autonomous learning.
+- LAB-001 v0.4: [`feature/lab001-v04-typed-graph`](https://github.com/Frankmg2704/PRIMUS/tree/feature/lab001-v04-typed-graph). Its simulator and single-seed persistent lifecycle passed [Windows CI run 50124940801](https://github.com/Frankmg2704/PRIMUS/actions/runs/50124940801). Three-seed persistence validation is in progress in [run 50274082557](https://github.com/Frankmg2704/PRIMUS/actions/runs/50274082557). It remains a one-family synthetic experiment, not proof of general autonomous learning.
