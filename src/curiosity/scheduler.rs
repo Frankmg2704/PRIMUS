@@ -53,9 +53,10 @@ impl CuriosityScheduler {
             .iter()
             .any(|item| item.id == candidate.id || item.dedupe_key == candidate.dedupe_key)
             || self.active.as_ref().is_some_and(|active| {
-            active.candidate.id == candidate.id
-                || active.candidate.dedupe_key == candidate.dedupe_key
-        }) {
+                active.candidate.id == candidate.id
+                    || active.candidate.dedupe_key == candidate.dedupe_key
+            })
+        {
             return Ok(EnqueueDecision::Duplicate);
         }
         if self
