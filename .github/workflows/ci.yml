@@ -52,6 +52,18 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/validate-windows.ps1 -ExePath "target/release/primus.exe" -ReportPath "$env:RUNNER_TEMP/primus-validation.json" -RecordCount 10
+          $exe = Join-Path $env:GITHUB_WORKSPACE "target/release/primus.exe"
+          & $exe research-requests --help
+          if ($LASTEXITCODE -ne 0) { throw "Research request CLI help failed." }
+          foreach ($subcommand in @("list", "show", "supply", "decline")) {
+            & $exe research-requests $subcommand --help
+            if ($LASTEXITCODE -ne 0) { throw "Research request CLI help failed for $subcommand." }
+          }
+          $requestsDb = Join-Path $env:RUNNER_TEMP "research-requests-cli.db"
+          & $exe --db $requestsDb init
+          if ($LASTEXITCODE -ne 0) { throw "Research request CLI database init failed." }
+          & $exe --db $requestsDb research-requests list --status pending
+          if ($LASTEXITCODE -ne 0) { throw "Research request CLI list failed." }
 
       - name: Test PRIMUS-LAB-001 simulator
         run: python -m unittest discover -s experiments/primus-lab001 -p "test_*.py"

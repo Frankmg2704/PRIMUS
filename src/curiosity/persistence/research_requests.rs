@@ -256,6 +256,7 @@ fn transition_request(
     desired: ResearchRequestStatus,
     now_ms: u64,
     actor: &str,
+    event_details: Option<serde_json::Value>,
 ) -> Result<bool> {
     if desired == ResearchRequestStatus::Pending {
         return Err(anyhow!(
@@ -302,11 +303,19 @@ fn transition_request(
             event_type,
             actor,
             now_ms,
-            serde_json::json!({
-                "from": "pending",
-                "to": next.as_str(),
-                "requested_transition": desired.as_str()
-            }),
+            match event_details {
+                Some(mut details) => {
+                    details["from"] = serde_json::json!("pending");
+                    details["to"] = serde_json::json!(next.as_str());
+                    details["requested_transition"] = serde_json::json!(desired.as_str());
+                    details
+                }
+                None => serde_json::json!({
+                    "from": "pending",
+                    "to": next.as_str(),
+                    "requested_transition": desired.as_str()
+                }),
+            },
         )?;
     }
     tx.commit()?;
@@ -324,6 +333,7 @@ pub fn mark_research_request_supplied(
         ResearchRequestStatus::Supplied,
         now_ms,
         "user",
+        None,
     )
 }
 
@@ -334,6 +344,43 @@ pub fn decline_research_request(conn: &Connection, request_id: &str, now_ms: u64
         ResearchRequestStatus::Declined,
         now_ms,
         "user",
+        None,
+    )
+}
+
+/// Store a bounded response supplied by the user as untrusted, append-only request history.
+///
+/// The response is not parsed, promoted to evidence, or added to answerable knowledge.
+pub fn submit_research_request_response(
+    conn: &Connection,
+    request_id: &str,
+    response_text: &str,
+    now_ms: u64,
+) -> Result<bool> {
+    let response = response_text.trim();
+    if response.is_empty() {
+        return Err(anyhow!("research request response cannot be empty"));
+    }
+    if response.len() > 8_000 || response.chars().count() > 5_000 {
+        return Err(anyhow!(
+            "research request response exceeds the 8000-byte/5000-character limit"
+        ));
+    }
+
+    transition_request(
+        conn,
+        request_id,
+        ResearchRequestStatus::Supplied,
+        now_ms,
+        "user",
+        Some(serde_json::json!({
+            "from": "pending",
+            "to": "supplied",
+            "requested_transition": "supplied",
+            "response_text": response,
+            "content_type": "text/plain; charset=utf-8",
+            "trust_state": "untrusted"
+        })),
     )
 }
 

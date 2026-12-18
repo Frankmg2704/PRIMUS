@@ -8,6 +8,7 @@ use primus::{
     EvidenceInput, EvidenceOrigin, EvidenceRelation, EvidenceTrustZone,
 };
 mod llm;
+mod research_requests_cli;
 
 use std::path::PathBuf;
 
@@ -127,6 +128,11 @@ enum Command {
         max_tokens: usize,
         #[arg(long, default_value_t = 180)]
         timeout_secs: u64,
+    },
+    /// Manage user-mediated curiosity requests; supplied text remains untrusted.
+    ResearchRequests {
+        #[command(subcommand)]
+        command: research_requests_cli::ResearchRequestsCommand,
     },
     Doctor,
 }
@@ -433,6 +439,9 @@ fn main() -> Result<()> {
         Command::RebuildFts => {
             rebuild_fts_index(&conn)?;
             println!("FTS5 index rebuilt and verified; canonical knowledge was not modified.");
+        }
+        Command::ResearchRequests { command } => {
+            research_requests_cli::run(&conn, command)?;
         }
         Command::Doctor => {
             verify_fts_index(&conn)?;

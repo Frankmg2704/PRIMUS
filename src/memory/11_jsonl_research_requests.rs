@@ -50,7 +50,42 @@ impl JsonlResearchRequestAccumulator {
         if record.occurred_at_ms < 0 || record.details_json.len() > 16_384 {
             return Err(anyhow!("invalid JSONL research request event timestamp or size"));
         }
-        serde_json::from_str::<serde_json::Value>(&record.details_json)?;
+        let details = serde_json::from_str::<serde_json::Value>(&record.details_json)?;
+        let response_text = details.get("response_text");
+        if let Some(response) = response_text {
+            let response = response.as_str().ok_or_else(|| {
+                anyhow!("JSONL research request response_text must be a string")
+            })?;
+            let expected_target = match record.event_type.as_str() {
+                "request_supplied" => Some("supplied"),
+                "request_expired" => Some("expired"),
+                _ => None,
+            };
+            if expected_target.is_none()
+                || record.actor != "user"
+                || details.get("from").and_then(serde_json::Value::as_str) != Some("pending")
+                || details.get("to").and_then(serde_json::Value::as_str) != expected_target
+                || details
+                    .get("requested_transition")
+                    .and_then(serde_json::Value::as_str)
+                    != Some("supplied")
+                || response.trim().is_empty()
+                || response.len() > 8_000
+                || response.chars().count() > 5_000
+                || details.get("trust_state").and_then(serde_json::Value::as_str)
+                    != Some("untrusted")
+                || details.get("content_type").and_then(serde_json::Value::as_str)
+                    != Some("text/plain; charset=utf-8")
+            {
+                return Err(anyhow!(
+                    "JSONL user response must remain bounded, user-supplied, and untrusted"
+                ));
+            }
+        } else if details.get("trust_state").is_some() || details.get("content_type").is_some() {
+            return Err(anyhow!(
+                "JSONL response metadata cannot exist without response_text"
+            ));
+        }
         if !self.event_ids.insert(record.event_id.clone()) {
             return Err(anyhow!("duplicate JSONL research request event ID"));
         }
