@@ -5,13 +5,28 @@ fn http_request(
     body: &[u8],
     timeout: Duration,
 ) -> Result<(u16, Vec<u8>)> {
+    http_request_with_cancel(address, method, path, body, timeout, None)
+}
+
+fn http_request_with_cancel(
+    address: &str,
+    method: &str,
+    path: &str,
+    body: &[u8],
+    timeout: Duration,
+    cancel: Option<&AtomicBool>,
+) -> Result<(u16, Vec<u8>)> {
     let socket = address
         .parse()
         .with_context(|| format!("invalid local llama.cpp address: {address}"))?;
     let connect_timeout = timeout.min(Duration::from_secs(5));
     let mut stream = TcpStream::connect_timeout(&socket, connect_timeout)
         .with_context(|| format!("connecting to local llama.cpp at {address}"))?;
-    stream.set_read_timeout(Some(timeout))?;
+    stream.set_read_timeout(Some(if cancel.is_some() {
+        Duration::from_millis(200)
+    } else {
+        timeout
+    }))?;
     stream.set_write_timeout(Some(timeout))?;
 
     let headers = format!(
@@ -25,9 +40,32 @@ fn http_request(
     stream.flush()?;
 
     let mut response = Vec::new();
-    stream
-        .read_to_end(&mut response)
-        .context("reading response from local llama.cpp")?;
+    if let Some(cancel_flag) = cancel {
+        let started = Instant::now();
+        let mut buffer = [0u8; 8_192];
+        loop {
+            if cancel_flag.load(Ordering::SeqCst) {
+                return Err(anyhow!("generation cancelled by user"));
+            }
+            match stream.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(read) => response.extend_from_slice(&buffer[..read]),
+                Err(error)
+                    if error.kind() == io::ErrorKind::WouldBlock
+                        || error.kind() == io::ErrorKind::TimedOut =>
+                {
+                    if started.elapsed() >= timeout {
+                        return Err(anyhow!("timed out reading response from local llama.cpp"));
+                    }
+                }
+                Err(error) => return Err(error).context("reading response from local llama.cpp"),
+            }
+        }
+    } else {
+        stream
+            .read_to_end(&mut response)
+            .context("reading response from local llama.cpp")?;
+    }
     parse_http_response(&response)
 }
 
