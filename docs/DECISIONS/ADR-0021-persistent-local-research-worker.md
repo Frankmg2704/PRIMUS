@@ -1,6 +1,6 @@
 # ADR-0021: Persistent local research worker execution
 
-**Status:** Implemented on `feature/persistent-local-research-worker`; awaiting Windows CI.  
+**Status:** Implemented and integrated into `develop` through PR #20; Windows CI-validated.  
 **Date:** 2026-12-18  
 **Depends on:** ADR-0011 bounded scheduler, ADR-0012 durable curiosity jobs, ADR-0019 deterministic question generation, ADR-0020 bounded local evidence research.
 
@@ -43,6 +43,10 @@ Only local SQLite/FTS5 is accessible. No HTTP, browser, web search, model infere
 - Local retrieval completion is never eligible for automatic knowledge commit.
 - Empty queue and invalid worker limits are handled safely.
 - Windows CI: format, full tests, Clippy, release build, CLI/desktop smoke, installer, and Qwen inference regression.
+
+## Validation record
+
+PR #20 passed Windows Rust format, full tests, Clippy, release build, CLI smoke/benchmark and LAB-001 model-free smoke; the installer GUI/package/install/launch/uninstall workflow and real Qwen inference/cross-session recall also passed. Worker tests verify lease execution, report persistence, cancellation checkpoints, resource caps, provenance retention, and unchanged knowledge/evidence/memory-audit row counts. No physical-PC test is claimed.
 
 ## Non-goals
 
