@@ -7,9 +7,7 @@ use super::{
     finish_curiosity_job, get_curiosity_job, lease_next_curiosity_job, CuriosityCost,
     CuriosityOutcome, PersistedJobState, PersistentCompletion,
 };
-use crate::research::{
-    run_local_research_cancellable, LocalResearchPolicy, LocalResearchReport,
-};
+use crate::research::{run_local_research_cancellable, LocalResearchPolicy, LocalResearchReport};
 use anyhow::{anyhow, Result};
 use rusqlite::Connection;
 use serde::Serialize;
@@ -39,7 +37,9 @@ impl Default for LocalResearchWorkerPolicy {
 impl LocalResearchWorkerPolicy {
     pub fn validate(&self) -> Result<()> {
         if !(1..=300_000).contains(&self.lease_duration_ms) {
-            return Err(anyhow!("local research lease must be between 1 and 300000 ms"));
+            return Err(anyhow!(
+                "local research lease must be between 1 and 300000 ms"
+            ));
         }
         self.research.validate()?;
         if self.research.max_query_terms > 8
@@ -79,12 +79,8 @@ pub fn run_next_local_research_job(
     policy: &LocalResearchWorkerPolicy,
 ) -> Result<Option<LocalResearchJobReport>> {
     policy.validate()?;
-    let Some(job) = lease_next_curiosity_job(
-        conn,
-        session_id,
-        now_ms,
-        policy.lease_duration_ms,
-    )? else {
+    let Some(job) = lease_next_curiosity_job(conn, session_id, now_ms, policy.lease_duration_ms)?
+    else {
         return Ok(None);
     };
     let lease_token = job
@@ -93,17 +89,13 @@ pub fn run_next_local_research_job(
         .ok_or_else(|| anyhow!("leased curiosity job has no lease token"))?;
     let started = Instant::now();
 
-    let research_result = run_local_research_cancellable(
-        conn,
-        &job.candidate.question,
-        &policy.research,
-        || {
+    let research_result =
+        run_local_research_cancellable(conn, &job.candidate.question, &policy.research, || {
             let current = get_curiosity_job(conn, &job.id)?;
             Ok(current.is_none_or(|current| {
                 current.state != PersistedJobState::Running || current.cancel_requested
             }))
-        },
-    );
+        });
 
     let elapsed_ms = u64::try_from(started.elapsed().as_millis())
         .unwrap_or(u64::MAX)
@@ -177,7 +169,9 @@ pub fn run_next_local_research_job(
             Some(&failed),
             completed_at_ms,
         )?;
-        return Err(anyhow!("bounded local research report exceeded persistence limit"));
+        return Err(anyhow!(
+            "bounded local research report exceeded persistence limit"
+        ));
     }
 
     let completion = finish_curiosity_job(
