@@ -1,3 +1,5 @@
+use super::*;
+
 #[test]
 fn persisted_local_research_worker_stores_provenance_without_promoting_memory() {
     use super::*;
