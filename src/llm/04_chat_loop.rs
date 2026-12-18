@@ -6,6 +6,8 @@ pub fn run_chat(
     context: usize,
     max_tokens: usize,
     timeout_secs: u64,
+    delivery_words: usize,
+    max_response_words: usize,
 ) -> Result<()> {
     if !(1..=4).contains(&threads) {
         return Err(anyhow!(
@@ -23,12 +25,19 @@ pub fn run_chat(
     if !(30..=600).contains(&timeout_secs) {
         return Err(anyhow!("--timeout-secs must be between 30 and 600"));
     }
+    if !(50..=1_000).contains(&delivery_words) {
+        return Err(anyhow!("--delivery-words must be between 50 and 1000"));
+    }
+    if !(100..=3_000).contains(&max_response_words) || delivery_words > max_response_words {
+        return Err(anyhow!("--max-response-words must be 100..3000 and at least --delivery-words"));
+    }
 
     let model = validate_gguf(model_path)?;
     let server = resolve_server_path(server_override)?;
     println!("PRIMUS · Qwen3.5-0.8B · llama.cpp CPU");
     println!("Modelo: {}", model.display());
-    println!("Hilos CPU: {threads} · Contexto: {context} · Máx. salida: {max_tokens}");
+    println!("Hilos CPU: {threads} · Contexto: {context} · Máx. tokens/entrega: {max_tokens}");
+    println!("Entregas: ~{delivery_words} palabras · Límite total: {max_response_words} palabras.");
     println!("Memoria conversacional: activa y persistente en SQLite.");
 
     let managed = start_server(&server, &model, threads, context)?;
@@ -103,22 +112,56 @@ pub fn run_chat(
         emit_desktop_event("GENERATION_STARTED");
         print!("PRIMUS> ");
         io::stdout().flush()?;
-        match call_chat(
-            &address,
+        let mut first_completion = true;
+        let delivery_result = generate_bounded_response(
             &messages,
+            delivery_words,
+            max_response_words,
             max_tokens,
-            Duration::from_secs(timeout_secs),
-        ) {
-            Ok(answer) => {
-                let answer = attribute_recalled_episode(&answer, &messages, prompt);
-                println!("{answer}");
-                history.push(ChatMessage::new("user", prompt));
-                history.push(ChatMessage::new("assistant", answer.clone()));
-                if history.len() > MAX_HISTORY_MESSAGES {
-                    let remove = history.len() - MAX_HISTORY_MESSAGES;
-                    history.drain(0..remove);
+            |request_messages, token_limit| {
+                let mut completion = call_chat(
+                    &address,
+                    request_messages,
+                    token_limit,
+                    Duration::from_secs(timeout_secs),
+                )?;
+                if first_completion {
+                    completion.content = attribute_recalled_episode(
+                        &completion.content,
+                        &messages,
+                        prompt,
+                    );
+                    first_completion = false;
                 }
-                persist_chat_turn(conn, prompt, &answer);
+                Ok(completion)
+            },
+            |segment, index| {
+                emit_desktop_event("GENERATION_SEGMENT");
+                if index > 1 {
+                    println!();
+                }
+                println!("{segment}");
+            },
+        );
+
+        match delivery_result {
+            Ok(result) => {
+                if result.limit_reached {
+                    emit_desktop_event("GENERATION_LIMIT_REACHED");
+                    println!("\n[PRIMUS] Se alcanzó el límite de longitud configurado.");
+                }
+                if let Some(warning) = result.warning.as_deref() {
+                    println!("\n[PRIMUS] {warning}");
+                }
+                if !result.answer.is_empty() {
+                    history.push(ChatMessage::new("user", prompt));
+                    history.push(ChatMessage::new("assistant", result.answer.clone()));
+                    if history.len() > MAX_HISTORY_MESSAGES {
+                        let remove = history.len() - MAX_HISTORY_MESSAGES;
+                        history.drain(0..remove);
+                    }
+                    persist_chat_turn(conn, prompt, &result.answer);
+                }
             }
             Err(error) => {
                 println!("\nError de generación: {error:#}");
