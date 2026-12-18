@@ -131,6 +131,89 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                 actual_counts.schema_migrations += 1;
                 schema_migrations.push(record);
             }
+            JsonlLine::CuriositySession(record) => {
+                if format_version != 2 {
+                    return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
+                }
+                validate_curiosity_session_record(&record)?;
+                if !curiosity_session_ids.insert(record.id.clone()) {
+                    return Err(anyhow!("duplicate curiosity session ID"));
+                }
+                actual_counts.curiosity_sessions += 1;
+                curiosity_sessions.push(record);
+            }
+            JsonlLine::CuriosityJob(record) => {
+                if format_version != 2 {
+                    return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
+                }
+                let session = curiosity_sessions
+                    .iter()
+                    .find(|session| session.id == record.session_id)
+                    .ok_or_else(|| anyhow!("curiosity job appears before its session record"))?;
+                validate_curiosity_job_record(
+                    &record,
+                    session,
+                    &mut curiosity_idempotency_keys,
+                    &mut curiosity_active_dedupe,
+                )?;
+                if !curiosity_job_ids.insert(record.id.clone()) {
+                    return Err(anyhow!("duplicate curiosity job ID"));
+                }
+                actual_counts.curiosity_jobs += 1;
+                curiosity_jobs.push(record);
+            }
+            JsonlLine::CuriosityCooldown(record) => {
+                if format_version != 2 {
+                    return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
+                }
+                validate_curiosity_cooldown_record(&record)?;
+                if !curiosity_cooldown_keys.insert((
+                    record.session_id.clone(),
+                    record.dedupe_key.clone(),
+                )) {
+                    return Err(anyhow!("duplicate curiosity cooldown key"));
+                }
+                actual_counts.curiosity_cooldowns += 1;
+                curiosity_cooldowns.push(record);
+            }
+            JsonlLine::CuriosityJobEvent(record) => {
+                if format_version != 2 {
+                    return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
+                }
+                validate_curiosity_event_fields(
+                    &record.event_id,
+                    &record.event_type,
+                    &record.actor,
+                    &record.details_json,
+                )?;
+                validate_jsonl_text(&record.job_id, "curiosity_job_event.job_id", 128)?;
+                if record.occurred_at_ms < 0
+                    || !curiosity_job_event_ids.insert(record.event_id.clone())
+                {
+                    return Err(anyhow!("invalid or duplicate curiosity job event"));
+                }
+                actual_counts.curiosity_job_events += 1;
+                curiosity_job_events.push(record);
+            }
+            JsonlLine::CuriositySessionEvent(record) => {
+                if format_version != 2 {
+                    return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
+                }
+                validate_curiosity_event_fields(
+                    &record.event_id,
+                    &record.event_type,
+                    &record.actor,
+                    &record.details_json,
+                )?;
+                validate_jsonl_text(&record.session_id, "curiosity_session_event.session_id", 128)?;
+                if record.occurred_at_ms < 0
+                    || !curiosity_session_event_ids.insert(record.event_id.clone())
+                {
+                    return Err(anyhow!("invalid or duplicate curiosity session event"));
+                }
+                actual_counts.curiosity_session_events += 1;
+                curiosity_session_events.push(record);
+            }
             JsonlLine::Knowledge(record) => {
                 if record.rowid <= 0 || !knowledge_rowids.insert(record.rowid) {
                     return Err(anyhow!("invalid or duplicate JSONL knowledge rowid"));
@@ -269,10 +352,18 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
     {
         return Err(anyhow!("JSONL SHA-256 digest mismatch"));
     }
-    if migration_versions != HashSet::from([1, 2]) {
+    let expected_migrations: HashSet<i64> = (1..=header.schema_version).collect();
+    if migration_versions != expected_migrations {
         return Err(anyhow!(
-            "JSONL export must include schema migrations 1 and 2"
+            "JSONL export must include every schema migration through version {}",
+            header.schema_version
         ));
+    }
+    if header.format_version == 1 && header.schema_version != 2 {
+        return Err(anyhow!("legacy JSONL v1 must declare schema v2"));
+    }
+    if header.format_version == 2 && header.schema_version != 3 {
+        return Err(anyhow!("JSONL v2 must declare schema v3"));
     }
 
     let mut superseded_ids = HashSet::new();
@@ -379,6 +470,14 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         }
     }
 
+    validate_curiosity_references(
+        &curiosity_sessions,
+        &curiosity_jobs,
+        &curiosity_cooldowns,
+        &curiosity_job_events,
+        &curiosity_session_events,
+    )?;
+
     for event in &audit_events {
         match event.entity_type.as_str() {
             "knowledge" if !knowledge_ids.contains(&event.entity_id) => {
@@ -387,7 +486,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
             "evidence" if !evidence_ids.contains(&event.entity_id) => {
                 return Err(anyhow!("JSONL audit event references missing evidence"));
             }
-            "schema" if event.entity_id != "1" && event.entity_id != "2" => {
+            "schema" if !matches!(event.entity_id.as_str(), "1" | "2" | "3") => {
                 return Err(anyhow!(
                     "JSONL audit event references an unknown schema version"
                 ));
@@ -404,6 +503,11 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         evidence,
         links,
         audit_events,
+        curiosity_sessions,
+        curiosity_jobs,
+        curiosity_cooldowns,
+        curiosity_job_events,
+        curiosity_session_events,
     })
 }
 
