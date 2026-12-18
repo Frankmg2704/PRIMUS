@@ -155,6 +155,9 @@
         assert!(prompt.contains("espera a que te proporcione la información"));
         assert!(prompt.contains("Está prohibido buscar por tu cuenta"));
         assert!(prompt.contains("La curiosidad solo puede solicitar información"));
+        assert!(prompt.contains("No accedes directamente a SQLite"));
+        assert!(prompt.contains("backend de PRIMUS guarda automáticamente cada turno"));
+        assert!(prompt.contains("recupera de SQLite los episodios"));
     }
 
     #[test]
