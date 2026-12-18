@@ -42,6 +42,8 @@
         );
         assert_eq!(next.len(), 2);
         assert!(next[0].content.contains("Reglas originales de PRIMUS."));
+        assert!(next[0].content.contains('\n'));
+        assert!(!next[0].content.contains("\\n"));
         assert!(!next[0].content.contains("Explica un diseño largo con detalle."));
         assert!(!next[0].content.contains("Primera parte"));
         assert!(next[1].content.contains("Explica un diseño largo con detalle."));
