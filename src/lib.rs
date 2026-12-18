@@ -1,6 +1,7 @@
 pub mod curiosity;
 // PRIMUS persistent-memory core, split by responsibility without changing its API.
 include!("memory/01_types_and_hash.rs");
+include!("memory/09_jsonl_types.rs");
 include!("memory/02_database_schema.rs");
 include!("memory/03_knowledge_records.rs");
 include!("memory/04_evidence_lifecycle.rs");
