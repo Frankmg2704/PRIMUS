@@ -225,7 +225,7 @@
         let imported = open_database(&imported_path).unwrap();
 
         assert_eq!(jsonl_counts(&imported).unwrap(), before_counts);
-        assert_eq!(schema_version(&imported).unwrap(), 2);
+        assert_eq!(schema_version(&imported).unwrap(), 3);
         assert_eq!(integrity_check(&imported).unwrap(), "ok");
 
         assert_eq!(
@@ -318,3 +318,86 @@
         assert_eq!(audit_count as u64, before_counts.audit_events);
     }
 
+
+
+#[test]
+fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v3() {
+    let temp = tempfile::tempdir().unwrap();
+    let source_path = temp.path().join("legacy-source.db");
+    let legacy_path = temp.path().join("legacy-v1.jsonl");
+    let imported_path = temp.path().join("legacy-imported.db");
+    let source = open_database(&source_path).unwrap();
+    add_record(
+        &source,
+        "fact",
+        "legacy claim preserved through v1 import",
+        "verified",
+        "legacy:jsonl-v1-claim",
+        None,
+    )
+    .unwrap();
+    let current_path = temp.path().join("current-v2.jsonl");
+    export_jsonl_database(&source, &current_path).unwrap();
+
+    let raw = std::fs::read_to_string(&current_path).unwrap();
+    let mut lines: Vec<String> = raw.lines().map(str::to_owned).collect();
+    let mut header: serde_json::Value = serde_json::from_str(&lines[0]).unwrap();
+    let mut footer: serde_json::Value =
+        serde_json::from_str(lines.last().unwrap()).unwrap();
+    header["format_version"] = serde_json::json!(1);
+    header["schema_version"] = serde_json::json!(2);
+    for key in [
+        "curiosity_sessions",
+        "curiosity_jobs",
+        "curiosity_cooldowns",
+        "curiosity_job_events",
+        "curiosity_session_events",
+    ] {
+        header["counts"].as_object_mut().unwrap().remove(key);
+        footer["counts"].as_object_mut().unwrap().remove(key);
+    }
+    header["counts"]["schema_migrations"] = serde_json::json!(2);
+    footer["counts"]["schema_migrations"] = serde_json::json!(2);
+    header["counts"]["audit_events"] = serde_json::json!(2);
+    footer["counts"]["audit_events"] = serde_json::json!(2);
+
+    let mut middle = Vec::new();
+    let footer_index = lines.len() - 1;
+    for line in lines.drain(1..footer_index) {
+        let value: serde_json::Value = serde_json::from_str(&line).unwrap();
+        if (value["type"] == "schema_migration" && value["version"] == 3)
+            || (value["type"] == "audit_event"
+                && value["entity_type"] == "schema"
+                && value["entity_id"] == "3")
+        {
+            continue;
+        }
+        middle.push(line);
+    }
+    let mut digest = Sha256State::new();
+    for line in &middle {
+        digest.update(line.as_bytes());
+        digest.update(b"\n");
+    }
+    footer["sha256"] = serde_json::json!(digest.finish_hex());
+    let mut legacy_lines = vec![serde_json::to_string(&header).unwrap()];
+    legacy_lines.extend(middle);
+    legacy_lines.push(serde_json::to_string(&footer).unwrap());
+    std::fs::write(&legacy_path, format!("{}\n", legacy_lines.join("\n"))).unwrap();
+
+    import_jsonl_database(&legacy_path, &imported_path).unwrap();
+    let imported = open_database(&imported_path).unwrap();
+    assert_eq!(schema_version(&imported).unwrap(), 3);
+    let preserved_text: String = imported
+        .query_row(
+            "SELECT text FROM knowledge WHERE source = 'legacy:jsonl-v1-claim'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(preserved_text, "legacy claim preserved through v1 import");
+    let curiosity_sessions: i64 = imported
+        .query_row("SELECT COUNT(*) FROM curiosity_sessions", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(curiosity_sessions, 0);
+}

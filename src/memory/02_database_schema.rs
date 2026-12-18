@@ -101,6 +101,14 @@ fn migrate(conn: &Connection) -> Result<()> {
     if current < 2 {
         migrate_v2(conn)?;
     }
+    let current: i64 = conn.query_row(
+        "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+        [],
+        |row| row.get(0),
+    )?;
+    if current < 3 {
+        migrate_v3(conn)?;
+    }
 
     // Fail early if this SQLite build does not include FTS5.
     conn.query_row("SELECT count(*) FROM knowledge_fts", [], |row| {
@@ -197,3 +205,158 @@ fn migrate_v2(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+
+
+fn migrate_v3(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(
+        "CREATE TABLE curiosity_sessions (
+            id TEXT PRIMARY KEY,
+            status TEXT NOT NULL CHECK(status IN ('active','paused','completed','cancelled')),
+            created_at_ms INTEGER NOT NULL,
+            updated_at_ms INTEGER NOT NULL,
+            max_compute_units INTEGER NOT NULL CHECK(max_compute_units >= 0),
+            max_wall_time_ms INTEGER NOT NULL CHECK(max_wall_time_ms > 0),
+            max_model_calls INTEGER NOT NULL CHECK(max_model_calls >= 0),
+            max_evidence_items INTEGER NOT NULL CHECK(max_evidence_items >= 0),
+            used_compute_units INTEGER NOT NULL DEFAULT 0 CHECK(used_compute_units >= 0),
+            used_wall_time_ms INTEGER NOT NULL DEFAULT 0 CHECK(used_wall_time_ms >= 0),
+            used_model_calls INTEGER NOT NULL DEFAULT 0 CHECK(used_model_calls >= 0),
+            used_evidence_items INTEGER NOT NULL DEFAULT 0 CHECK(used_evidence_items >= 0),
+            max_queue INTEGER NOT NULL CHECK(max_queue > 0),
+            max_jobs INTEGER NOT NULL CHECK(max_jobs > 0),
+            dispatched_jobs INTEGER NOT NULL DEFAULT 0 CHECK(dispatched_jobs >= 0),
+            max_depth INTEGER NOT NULL CHECK(max_depth >= 0),
+            policy_json TEXT NOT NULL CHECK(length(policy_json) <= 4096),
+            policy_version INTEGER NOT NULL DEFAULT 1 CHECK(policy_version > 0),
+            version INTEGER NOT NULL DEFAULT 1 CHECK(version > 0)
+        );
+
+        CREATE TABLE curiosity_jobs (
+            id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL REFERENCES curiosity_sessions(id) ON DELETE RESTRICT,
+            parent_job_id TEXT REFERENCES curiosity_jobs(id) ON DELETE RESTRICT,
+            idempotency_key TEXT NOT NULL,
+            dedupe_key TEXT NOT NULL,
+            question TEXT NOT NULL CHECK(length(trim(question)) > 0 AND length(question) <= 2000),
+            origin TEXT NOT NULL CHECK(origin IN (
+                'blocking_unknown','contradiction','stale_claim','recurring_failure',
+                'procedure_uncertainty','discriminating_experiment','user_requested'
+            )),
+            candidate_json TEXT NOT NULL CHECK(length(candidate_json) <= 32768),
+            score REAL NOT NULL,
+            state TEXT NOT NULL CHECK(state IN (
+                'queued','running','completed','cancelled','failed','expired','rejected','interrupted'
+            )),
+            estimated_compute_units INTEGER NOT NULL CHECK(estimated_compute_units >= 0),
+            estimated_wall_time_ms INTEGER NOT NULL CHECK(estimated_wall_time_ms > 0),
+            estimated_model_calls INTEGER NOT NULL CHECK(estimated_model_calls >= 0),
+            estimated_evidence_items INTEGER NOT NULL CHECK(estimated_evidence_items >= 0),
+            actual_compute_units INTEGER CHECK(actual_compute_units IS NULL OR actual_compute_units >= 0),
+            actual_wall_time_ms INTEGER CHECK(actual_wall_time_ms IS NULL OR actual_wall_time_ms >= 0),
+            actual_model_calls INTEGER CHECK(actual_model_calls IS NULL OR actual_model_calls >= 0),
+            actual_evidence_items INTEGER CHECK(actual_evidence_items IS NULL OR actual_evidence_items >= 0),
+            created_at_ms INTEGER NOT NULL,
+            updated_at_ms INTEGER NOT NULL,
+            deadline_ms INTEGER NOT NULL,
+            lease_token TEXT,
+            lease_expires_at_ms INTEGER,
+            cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK(cancel_requested IN (0,1)),
+            result_json TEXT CHECK(result_json IS NULL OR length(result_json) <= 65536),
+            error_code TEXT,
+            UNIQUE(session_id, idempotency_key)
+        );
+
+        CREATE TABLE curiosity_cooldowns (
+            session_id TEXT NOT NULL REFERENCES curiosity_sessions(id) ON DELETE RESTRICT,
+            dedupe_key TEXT NOT NULL,
+            expires_at_ms INTEGER NOT NULL,
+            reason TEXT NOT NULL,
+            last_job_id TEXT REFERENCES curiosity_jobs(id) ON DELETE RESTRICT,
+            PRIMARY KEY(session_id, dedupe_key)
+        );
+
+        CREATE TABLE curiosity_job_events (
+            event_id TEXT PRIMARY KEY,
+            job_id TEXT NOT NULL REFERENCES curiosity_jobs(id) ON DELETE RESTRICT,
+            event_type TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            occurred_at_ms INTEGER NOT NULL,
+            details_json TEXT NOT NULL CHECK(length(details_json) <= 16384)
+        );
+
+        CREATE TABLE curiosity_session_events (
+            event_id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL REFERENCES curiosity_sessions(id) ON DELETE RESTRICT,
+            event_type TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            occurred_at_ms INTEGER NOT NULL,
+            details_json TEXT NOT NULL CHECK(length(details_json) <= 16384)
+        );
+
+        CREATE UNIQUE INDEX idx_curiosity_active_dedupe
+            ON curiosity_jobs(session_id, dedupe_key)
+            WHERE state IN ('queued','running');
+        CREATE TRIGGER curiosity_queue_capacity_insert
+            BEFORE INSERT ON curiosity_jobs
+            WHEN NEW.state = 'queued'
+             AND (
+                SELECT COUNT(*) FROM curiosity_jobs
+                WHERE session_id = NEW.session_id AND state = 'queued'
+             ) >= (
+                SELECT max_queue FROM curiosity_sessions WHERE id = NEW.session_id
+             )
+            BEGIN SELECT RAISE(ABORT, 'curiosity queue capacity reached'); END;
+        CREATE TRIGGER curiosity_queue_capacity_update
+            BEFORE UPDATE OF state ON curiosity_jobs
+            WHEN NEW.state = 'queued' AND OLD.state != 'queued'
+             AND (
+                SELECT COUNT(*) FROM curiosity_jobs
+                WHERE session_id = NEW.session_id AND state = 'queued'
+             ) >= (
+                SELECT max_queue FROM curiosity_sessions WHERE id = NEW.session_id
+             )
+            BEGIN SELECT RAISE(ABORT, 'curiosity queue capacity reached'); END;
+
+        CREATE INDEX idx_curiosity_jobs_session_state
+            ON curiosity_jobs(session_id, state, score DESC, created_at_ms ASC);
+        CREATE INDEX idx_curiosity_jobs_deadline
+            ON curiosity_jobs(state, deadline_ms, lease_expires_at_ms);
+        CREATE INDEX idx_curiosity_job_events_job_time
+            ON curiosity_job_events(job_id, occurred_at_ms);
+        CREATE INDEX idx_curiosity_session_events_session_time
+            ON curiosity_session_events(session_id, occurred_at_ms);
+
+        CREATE TRIGGER curiosity_job_events_no_update
+            BEFORE UPDATE ON curiosity_job_events
+            BEGIN SELECT RAISE(ABORT, 'curiosity job events are append-only'); END;
+        CREATE TRIGGER curiosity_job_events_no_delete
+            BEFORE DELETE ON curiosity_job_events
+            BEGIN SELECT RAISE(ABORT, 'curiosity job events are append-only'); END;
+        CREATE TRIGGER curiosity_session_events_no_update
+            BEFORE UPDATE ON curiosity_session_events
+            BEGIN SELECT RAISE(ABORT, 'curiosity session events are append-only'); END;
+        CREATE TRIGGER curiosity_session_events_no_delete
+            BEFORE DELETE ON curiosity_session_events
+            BEGIN SELECT RAISE(ABORT, 'curiosity session events are append-only'); END;"
+    )?;
+
+    insert_audit_event(
+        &tx,
+        AuditEvent {
+            entity_type: "schema",
+            entity_id: "3",
+            event_type: "schema_migrated",
+            actor: "migration",
+            reason: "Added durable bounded curiosity sessions, jobs, cooldowns, and append-only events.",
+            from_value: Some("2"),
+            to_value: Some("3"),
+        },
+    )?;
+    tx.execute(
+        "INSERT INTO schema_migrations(version, applied_at) VALUES (?1, ?2)",
+        params![3, now_unix()?],
+    )?;
+    tx.commit()?;
+    Ok(())
+}

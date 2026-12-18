@@ -73,12 +73,12 @@
 
 **Scoped simulator exit criterion met:** retained experience improved recovery in all three seeds with no paired regression in order flow. This does not establish generalization beyond the declared simulator or autonomous procedure discovery.
 ## Phase 4 — Curiosity and reflection
-**Status:** First bounded scheduler is implemented and integrated in `integration/next`; autonomous curiosity and reflection are still incomplete.
+**Status:** The bounded scheduler is integrated in `integration/next`. Durable sessions/jobs, idempotency, recovery, audit, SQLite backup, and JSONL interchange are implemented and Windows CI-validated on `feature/curiosity-persistence` (run [50301645728](https://github.com/Frankmg2704/PRIMUS/actions/runs/50301645728)); that branch still awaits integration. Autonomous question generation, research workers, and reflection remain incomplete.
 
 - [x] Add a bounded candidate queue, expected-value scoring, duplicate suppression, cooldowns, queue/depth/deadline/session limits, multi-dimensional budget reservation, pause/resume, and cooperative cancellation.
 - [x] Compare the actual scheduler against FIFO, deterministic-random, uncertainty-only, and user-priority-first over 100 synthetic seeds; it beat the strongest baseline in 100/100 seeds. See [benchmark protocol and results](CURIOSITY_RANKING_BENCHMARK.md).
 - [ ] Generate candidate questions from blocking unknowns, contradictions, stale claims, and recurring failures.
-- [ ] Add SQLite-backed job checkpoints, idempotency, crash recovery, audit, and backup/JSONL support.
+- [x] Add SQLite-backed job checkpoints, idempotency, crash recovery, audit, and backup/JSONL support (validated on `feature/curiosity-persistence`; integration pending).
 - [ ] Implement bounded research workers with explicit capability/permission gates; no network/model use by default.
 - [ ] Implement resumable reflection/consolidation with evidence-gated proposals.
 - [ ] Measure useful discoveries per CPU-second and per model call, and test no-progress/runaway conditions.

@@ -26,6 +26,11 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         evidence: 0,
         knowledge_evidence: 0,
         audit_events: 0,
+        curiosity_sessions: 0,
+        curiosity_jobs: 0,
+        curiosity_cooldowns: 0,
+        curiosity_job_events: 0,
+        curiosity_session_events: 0,
     };
     let mut digest = Sha256State::new();
 
@@ -34,6 +39,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
     let mut evidence = Vec::new();
     let mut links = Vec::new();
     let mut audit_events = Vec::new();
+    let mut curiosity_records = CuriosityJsonlAccumulator::default();
 
     let mut migration_versions = HashSet::new();
     let mut knowledge_ids = HashSet::new();
@@ -67,10 +73,11 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         if header.is_none() {
             match line {
                 JsonlLine::Header(value) => {
-                    if value.format != "primus-jsonl"
-                        || value.format_version != JSONL_FORMAT_VERSION
-                        || value.schema_version != SCHEMA_VERSION
-                    {
+                    let supported = matches!(
+                        (value.format_version, value.schema_version),
+                        (1, 2) | (2, 3)
+                    );
+                    if value.format != "primus-jsonl" || !supported {
                         return Err(anyhow!("unsupported JSONL format or schema version"));
                     }
                     header = Some(value);
@@ -84,7 +91,9 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
             return Err(anyhow!("JSONL footer must be the final record"));
         }
 
-        let order = jsonl_record_order(&line);
+        let format_version = header.as_ref().map(|value| value.format_version).unwrap_or(0);
+        let order = jsonl_record_order(&line, format_version);
+        let is_footer = matches!(&line, JsonlLine::Footer(_));
         if order == 0 {
             return Err(anyhow!("JSONL file contains more than one header"));
         }
@@ -109,6 +118,41 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
                 }
                 actual_counts.schema_migrations += 1;
                 schema_migrations.push(record);
+            }
+            JsonlLine::CuriositySession(record) => {
+                if format_version != 2 {
+                    return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
+                }
+                curiosity_records.push_session(record)?;
+                actual_counts.curiosity_sessions += 1;
+            }
+            JsonlLine::CuriosityJob(record) => {
+                if format_version != 2 {
+                    return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
+                }
+                curiosity_records.push_job(record)?;
+                actual_counts.curiosity_jobs += 1;
+            }
+            JsonlLine::CuriosityCooldown(record) => {
+                if format_version != 2 {
+                    return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
+                }
+                curiosity_records.push_cooldown(record)?;
+                actual_counts.curiosity_cooldowns += 1;
+            }
+            JsonlLine::CuriosityJobEvent(record) => {
+                if format_version != 2 {
+                    return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
+                }
+                curiosity_records.push_job_event(record)?;
+                actual_counts.curiosity_job_events += 1;
+            }
+            JsonlLine::CuriositySessionEvent(record) => {
+                if format_version != 2 {
+                    return Err(anyhow!("legacy JSONL v1 cannot contain curiosity records"));
+                }
+                curiosity_records.push_session_event(record)?;
+                actual_counts.curiosity_session_events += 1;
             }
             JsonlLine::Knowledge(record) => {
                 if record.rowid <= 0 || !knowledge_rowids.insert(record.rowid) {
@@ -227,7 +271,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         if records_seen > MAX_JSONL_RECORDS {
             return Err(anyhow!("JSONL file exceeds the record-count limit"));
         }
-        if order != 6 {
+        if !is_footer {
             digest.update(&raw_line);
         }
     }
@@ -248,10 +292,18 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
     {
         return Err(anyhow!("JSONL SHA-256 digest mismatch"));
     }
-    if migration_versions != HashSet::from([1, 2]) {
+    let expected_migrations: HashSet<i64> = (1..=header.schema_version).collect();
+    if migration_versions != expected_migrations {
         return Err(anyhow!(
-            "JSONL export must include schema migrations 1 and 2"
+            "JSONL export must include every schema migration through version {}",
+            header.schema_version
         ));
+    }
+    if header.format_version == 1 && header.schema_version != 2 {
+        return Err(anyhow!("legacy JSONL v1 must declare schema v2"));
+    }
+    if header.format_version == 2 && header.schema_version != 3 {
+        return Err(anyhow!("JSONL v2 must declare schema v3"));
     }
 
     let mut superseded_ids = HashSet::new();
@@ -358,23 +410,17 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         }
     }
 
-    for event in &audit_events {
-        match event.entity_type.as_str() {
-            "knowledge" if !knowledge_ids.contains(&event.entity_id) => {
-                return Err(anyhow!("JSONL audit event references missing knowledge"));
-            }
-            "evidence" if !evidence_ids.contains(&event.entity_id) => {
-                return Err(anyhow!("JSONL audit event references missing evidence"));
-            }
-            "schema" if event.entity_id != "1" && event.entity_id != "2" => {
-                return Err(anyhow!(
-                    "JSONL audit event references an unknown schema version"
-                ));
-            }
-            "schema" | "knowledge" | "evidence" => {}
-            _ => return Err(anyhow!("JSONL audit event has an unsupported entity type")),
-        }
-    }
+    validate_all_jsonl_references(JsonlReferenceValidation {
+        sessions: &curiosity_records.sessions,
+        jobs: &curiosity_records.jobs,
+        cooldowns: &curiosity_records.cooldowns,
+        job_events: &curiosity_records.job_events,
+        session_events: &curiosity_records.session_events,
+        audit_events: &audit_events,
+        knowledge_ids: &knowledge_ids,
+        evidence_ids: &evidence_ids,
+        schema_version: header.schema_version,
+    })?;
 
     Ok(ValidatedJsonl {
         header,
@@ -383,6 +429,11 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         evidence,
         links,
         audit_events,
+        curiosity_sessions: curiosity_records.sessions,
+        curiosity_jobs: curiosity_records.jobs,
+        curiosity_cooldowns: curiosity_records.cooldowns,
+        curiosity_job_events: curiosity_records.job_events,
+        curiosity_session_events: curiosity_records.session_events,
     })
 }
 

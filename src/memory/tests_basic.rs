@@ -54,9 +54,9 @@
     #[test]
     fn migration_is_idempotent_and_fts5_is_available() {
         let (_dir, conn) = db();
-        assert_eq!(schema_version(&conn).unwrap(), 2);
+        assert_eq!(schema_version(&conn).unwrap(), 3);
         migrate(&conn).unwrap();
-        assert_eq!(schema_version(&conn).unwrap(), 2);
+        assert_eq!(schema_version(&conn).unwrap(), 3);
     }
 
     #[test]
@@ -249,7 +249,7 @@
         }
 
         let conn = open_database(&path).unwrap();
-        assert_eq!(schema_version(&conn).unwrap(), 2);
+        assert_eq!(schema_version(&conn).unwrap(), 3);
 
         let old = get_record(&conn, "old").unwrap().unwrap();
         assert_eq!(old.text, "Old memory");
@@ -276,7 +276,7 @@
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(migration_events, 1);
+        assert_eq!(migration_events, 2);
     }
 
     #[test]

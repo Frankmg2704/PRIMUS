@@ -264,3 +264,175 @@ fn rejects_invalid_scores_and_investigation_depth() {
     too_deep.depth = 4;
     assert!(scheduler.enqueue(too_deep, 20).is_err());
 }
+
+
+fn persisted_session_config(id: &str) -> CuriositySessionConfig {
+    CuriositySessionConfig {
+        id: id.into(),
+        created_at_ms: 20,
+        budget: test_budget(),
+        policy: test_policy(),
+        policy_version: 1,
+        max_queue: 8,
+        max_jobs: 4,
+        max_depth: 3,
+    }
+}
+
+#[test]
+fn persistent_jobs_enforce_idempotency_dedupe_budget_and_cooldown() {
+    let temp = tempfile::tempdir().unwrap();
+    let db_path = temp.path().join("curiosity.db");
+    let conn = crate::open_database(&db_path).unwrap();
+    create_curiosity_session(&conn, &persisted_session_config("session-persist")).unwrap();
+
+    let first = enqueue_curiosity_job(
+        &conn, "session-persist", "idem-1", candidate("persist-1", "persist-key"), 20,
+    ).unwrap();
+    assert_eq!(first.status, PersistentEnqueueStatus::Created);
+    let job_id = first.job.as_ref().unwrap().id.clone();
+
+    let retry = enqueue_curiosity_job(
+        &conn, "session-persist", "idem-1", candidate("persist-1", "persist-key"), 21,
+    ).unwrap();
+    assert_eq!(retry.status, PersistentEnqueueStatus::ExistingIdempotencyKey);
+    assert_eq!(retry.job.as_ref().unwrap().id, job_id);
+
+    let duplicate = enqueue_curiosity_job(
+        &conn, "session-persist", "idem-2", candidate("persist-2", "persist-key"), 22,
+    ).unwrap();
+    assert_eq!(duplicate.status, PersistentEnqueueStatus::Duplicate);
+
+    let lease = lease_next_curiosity_job(&conn, "session-persist", 23, 500).unwrap().unwrap();
+    assert_eq!(lease.id, job_id);
+    assert_eq!(lease.state, PersistedJobState::Running);
+    assert_eq!(
+        get_curiosity_session(&conn, "session-persist").unwrap().unwrap().budget.used,
+        lease.estimated_cost
+    );
+
+    let completed = finish_curiosity_job(
+        &conn,
+        &job_id,
+        lease.lease_token.as_deref().unwrap(),
+        CuriosityOutcome::UsefulResult,
+        lease.estimated_cost,
+        Some(r#"{"summary":"validated locally"}"#),
+        30,
+    ).unwrap();
+    assert!(completed.eligible_for_commit);
+    assert_eq!(completed.state, PersistedJobState::Completed);
+    assert_eq!(
+        get_curiosity_job(&conn, &job_id).unwrap().unwrap().state,
+        PersistedJobState::Completed
+    );
+    let cooldown = enqueue_curiosity_job(
+        &conn, "session-persist", "idem-3", candidate("persist-3", "persist-key"), 31,
+    ).unwrap();
+    assert_eq!(cooldown.status, PersistentEnqueueStatus::Cooldown);
+}
+
+#[test]
+fn persistent_cancel_and_crash_recovery_never_auto_requeue() {
+    let temp = tempfile::tempdir().unwrap();
+    let db_path = temp.path().join("curiosity-recovery.db");
+    let conn = crate::open_database(&db_path).unwrap();
+    create_curiosity_session(&conn, &persisted_session_config("session-recovery")).unwrap();
+
+    let queued = enqueue_curiosity_job(
+        &conn, "session-recovery", "cancel-queued", candidate("queued", "queued-key"), 20,
+    ).unwrap().job.unwrap();
+    assert!(request_curiosity_job_cancel(&conn, &queued.id, 21).unwrap());
+    assert_eq!(
+        get_curiosity_job(&conn, &queued.id).unwrap().unwrap().state,
+        PersistedJobState::Cancelled
+    );
+
+    let running = enqueue_curiosity_job(
+        &conn, "session-recovery", "cancel-running", candidate("running", "running-key"), 22,
+    ).unwrap().job.unwrap();
+    let lease = lease_next_curiosity_job(&conn, "session-recovery", 23, 50).unwrap().unwrap();
+    assert_eq!(lease.id, running.id);
+    assert!(request_curiosity_job_cancel(&conn, &running.id, 24).unwrap());
+    assert!(get_curiosity_job(&conn, &running.id).unwrap().unwrap().cancel_requested);
+    let cancelled = finish_curiosity_job(
+        &conn,
+        &running.id,
+        lease.lease_token.as_deref().unwrap(),
+        CuriosityOutcome::UsefulResult,
+        lease.estimated_cost,
+        Some(r#"{"discarded":true}"#),
+        25,
+    ).unwrap();
+    assert_eq!(cancelled.state, PersistedJobState::Cancelled);
+    assert!(!cancelled.eligible_for_commit);
+
+    let crashed = enqueue_curiosity_job(
+        &conn, "session-recovery", "crash-job", candidate("crashed", "crash-key"), 26,
+    ).unwrap().job.unwrap();
+    let crash_lease = lease_next_curiosity_job(&conn, "session-recovery", 27, 50).unwrap().unwrap();
+    assert_eq!(crash_lease.id, crashed.id);
+    assert_eq!(recover_expired_curiosity_leases(&conn, 78).unwrap(), 1);
+    let interrupted = get_curiosity_job(&conn, &crashed.id).unwrap().unwrap();
+    assert_eq!(interrupted.state, PersistedJobState::Interrupted);
+    assert!(interrupted.lease_token.is_none());
+    assert!(lease_next_curiosity_job(&conn, "session-recovery", 79, 50).unwrap().is_none());
+
+    let too_soon = retry_interrupted_curiosity_job(
+        &conn,
+        &crashed.id,
+        "retry-too-soon",
+        79,
+    )
+    .unwrap();
+    assert_eq!(too_soon.status, PersistentEnqueueStatus::Cooldown);
+
+    let retry = retry_interrupted_curiosity_job(
+        &conn,
+        &crashed.id,
+        "retry-after-cooldown",
+        1_100,
+    )
+    .unwrap();
+    assert_eq!(retry.status, PersistentEnqueueStatus::Created);
+    let retry_job = retry.job.unwrap();
+    assert_eq!(retry_job.parent_job_id.as_deref(), Some(crashed.id.as_str()));
+    assert_eq!(retry_job.state, PersistedJobState::Queued);
+}
+
+#[test]
+fn persistent_curiosity_round_trips_through_jsonl_v2_and_restart() {
+    let temp = tempfile::tempdir().unwrap();
+    let source_path = temp.path().join("curiosity-source.db");
+    let export_path = temp.path().join("curiosity.jsonl");
+    let imported_path = temp.path().join("curiosity-imported.db");
+    let source = crate::open_database(&source_path).unwrap();
+    create_curiosity_session(&source, &persisted_session_config("session-jsonl")).unwrap();
+
+    let queued = enqueue_curiosity_job(
+        &source, "session-jsonl", "jsonl-idem", candidate("jsonl-job", "jsonl-key"), 20,
+    ).unwrap().job.unwrap();
+    let lease = lease_next_curiosity_job(&source, "session-jsonl", 21, 500).unwrap().unwrap();
+    finish_curiosity_job(
+        &source,
+        &queued.id,
+        lease.lease_token.as_deref().unwrap(),
+        CuriosityOutcome::UsefulResult,
+        lease.estimated_cost,
+        Some(r#"{"summary":"portable result"}"#),
+        30,
+    ).unwrap();
+    assert!(complete_curiosity_session(&source, "session-jsonl", 31).unwrap());
+    crate::export_jsonl_database(&source, &export_path).unwrap();
+    crate::import_jsonl_database(&export_path, &imported_path).unwrap();
+
+    let imported = crate::open_database(&imported_path).unwrap();
+    assert_eq!(crate::schema_version(&imported).unwrap(), 3);
+    let session = get_curiosity_session(&imported, "session-jsonl").unwrap().unwrap();
+    assert_eq!(session.state, PersistedSessionState::Completed);
+    let jobs = list_curiosity_jobs(&imported, "session-jsonl").unwrap();
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs[0].id, queued.id);
+    assert_eq!(jobs[0].state, PersistedJobState::Completed);
+    assert_eq!(jobs[0].result_json.as_deref(), Some(r#"{"summary":"portable result"}"#));
+}

@@ -185,14 +185,44 @@ pub fn restore_database(
         .context("restoring validated backup into a new destination")
 }
 
-fn database_content_counts(conn: &Connection) -> Result<(i64, i64, i64, i64)> {
-    let knowledge: i64 = conn.query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))?;
-    let evidence: i64 = conn.query_row("SELECT COUNT(*) FROM evidence", [], |row| row.get(0))?;
-    let links: i64 = conn.query_row("SELECT COUNT(*) FROM knowledge_evidence", [], |row| {
-        row.get(0)
-    })?;
-    let audit: i64 = conn.query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))?;
-    Ok((knowledge, evidence, links, audit))
+fn optional_table_count(conn: &Connection, table: &str) -> Result<i64> {
+    let exists: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+        [table],
+        |row| row.get(0),
+    )?;
+    if !exists {
+        return Ok(0);
+    }
+    let sql = format!("SELECT COUNT(*) FROM {table}");
+    Ok(conn.query_row(&sql, [], |row| row.get(0))?)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct DatabaseContentCounts {
+    knowledge: i64,
+    evidence: i64,
+    knowledge_evidence: i64,
+    audit_events: i64,
+    curiosity_sessions: i64,
+    curiosity_jobs: i64,
+    curiosity_cooldowns: i64,
+    curiosity_job_events: i64,
+    curiosity_session_events: i64,
+}
+
+fn database_content_counts(conn: &Connection) -> Result<DatabaseContentCounts> {
+    Ok(DatabaseContentCounts {
+        knowledge: conn.query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))?,
+        evidence: conn.query_row("SELECT COUNT(*) FROM evidence", [], |row| row.get(0))?,
+        knowledge_evidence: conn.query_row("SELECT COUNT(*) FROM knowledge_evidence", [], |row| row.get(0))?,
+        audit_events: conn.query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))?,
+        curiosity_sessions: optional_table_count(conn, "curiosity_sessions")?,
+        curiosity_jobs: optional_table_count(conn, "curiosity_jobs")?,
+        curiosity_cooldowns: optional_table_count(conn, "curiosity_cooldowns")?,
+        curiosity_job_events: optional_table_count(conn, "curiosity_job_events")?,
+        curiosity_session_events: optional_table_count(conn, "curiosity_session_events")?,
+    })
 }
 
 fn jsonl_counts(conn: &Connection) -> Result<JsonlCounts> {
@@ -200,13 +230,18 @@ fn jsonl_counts(conn: &Connection) -> Result<JsonlCounts> {
         conn.query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| {
             row.get(0)
         })?;
-    let (knowledge, evidence, knowledge_evidence, audit_events) = database_content_counts(conn)?;
+    let counts = database_content_counts(conn)?;
     Ok(JsonlCounts {
         schema_migrations: schema_migrations as u64,
-        knowledge: knowledge as u64,
-        evidence: evidence as u64,
-        knowledge_evidence: knowledge_evidence as u64,
-        audit_events: audit_events as u64,
+        knowledge: counts.knowledge as u64,
+        evidence: counts.evidence as u64,
+        knowledge_evidence: counts.knowledge_evidence as u64,
+        audit_events: counts.audit_events as u64,
+        curiosity_sessions: counts.curiosity_sessions as u64,
+        curiosity_jobs: counts.curiosity_jobs as u64,
+        curiosity_cooldowns: counts.curiosity_cooldowns as u64,
+        curiosity_job_events: counts.curiosity_job_events as u64,
+        curiosity_session_events: counts.curiosity_session_events as u64,
     })
 }
 
