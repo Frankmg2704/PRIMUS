@@ -347,7 +347,10 @@ mod tests {
             score: 0.5,
             state,
             estimated_cost: CuriosityCost {
-                compute_units: 1, wall_time_ms: 100, model_calls: 1, evidence_items: 1,
+                compute_units: 1,
+                wall_time_ms: 100,
+                model_calls: 1,
+                evidence_items: 1,
             },
             actual_cost: None,
             created_at_ms: 100,
@@ -513,16 +516,42 @@ mod tests {
     fn candidate_generation_is_deterministic_bounded_and_does_not_mutate_memory() {
         let temp = tempdir().unwrap();
         let conn = open_database(temp.path().join("bounded.db")).unwrap();
-        let record = add_record(&conn, "fact", "A sufficiently long candidate claim needs evidence.", "provisional", "test", None).unwrap();
+        let record = add_record(
+            &conn,
+            "fact",
+            "A sufficiently long candidate claim needs evidence.",
+            "provisional",
+            "test",
+            None,
+        )
+        .unwrap();
         let report = ReflectionReport {
             records_inspected: 1,
             proposals: vec![proposal(ReflectionProposalKind::EvidenceGap, &record.id)],
             truncated: false,
         };
-        let before: i64 = conn.query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0)).unwrap();
-        let first = generate_curiosity_questions(&conn, &report, &[], &QuestionGenerationPolicy::default(), 500).unwrap();
-        let second = generate_curiosity_questions(&conn, &report, &[], &QuestionGenerationPolicy::default(), 500).unwrap();
-        let after: i64 = conn.query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0)).unwrap();
+        let before: i64 = conn
+            .query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))
+            .unwrap();
+        let first = generate_curiosity_questions(
+            &conn,
+            &report,
+            &[],
+            &QuestionGenerationPolicy::default(),
+            500,
+        )
+        .unwrap();
+        let second = generate_curiosity_questions(
+            &conn,
+            &report,
+            &[],
+            &QuestionGenerationPolicy::default(),
+            500,
+        )
+        .unwrap();
+        let after: i64 = conn
+            .query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))
+            .unwrap();
         assert_eq!(first, second);
         assert_eq!(before, after);
         assert_eq!(first.candidates.len(), 1);
@@ -539,14 +568,19 @@ mod tests {
         duplicate.id = fresh.id.clone();
         let generated = generate_curiosity_questions(
             &conn,
-            &ReflectionReport { records_inspected: 0, proposals: vec![], truncated: false },
+            &ReflectionReport {
+                records_inspected: 0,
+                proposals: vec![],
+                truncated: false,
+            },
             &[old, fresh, duplicate],
             &QuestionGenerationPolicy {
                 failure_lookback_ms: 100,
                 ..QuestionGenerationPolicy::default()
             },
             500,
-        ).unwrap();
+        )
+        .unwrap();
         assert!(generated.candidates.is_empty(), "a duplicate job ID must not count twice");
 
         let jobs = vec![
@@ -556,14 +590,19 @@ mod tests {
         ];
         let bounded = generate_curiosity_questions(
             &conn,
-            &ReflectionReport { records_inspected: 0, proposals: vec![], truncated: false },
+            &ReflectionReport {
+                records_inspected: 0,
+                proposals: vec![],
+                truncated: false,
+            },
             &jobs,
             &QuestionGenerationPolicy {
                 max_failure_jobs: 2,
                 ..QuestionGenerationPolicy::default()
             },
             500,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(bounded.failure_jobs_inspected, 2);
         assert!(bounded.truncated);
         assert_eq!(bounded.candidates.len(), 1);
