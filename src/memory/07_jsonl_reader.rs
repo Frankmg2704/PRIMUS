@@ -410,17 +410,17 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         }
     }
 
-    validate_all_jsonl_references(
-        &curiosity_records.sessions,
-        &curiosity_records.jobs,
-        &curiosity_records.cooldowns,
-        &curiosity_records.job_events,
-        &curiosity_records.session_events,
-        &audit_events,
-        &knowledge_ids,
-        &evidence_ids,
-        header.schema_version,
-    )?;
+    validate_all_jsonl_references(JsonlReferenceValidation {
+        sessions: &curiosity_records.sessions,
+        jobs: &curiosity_records.jobs,
+        cooldowns: &curiosity_records.cooldowns,
+        job_events: &curiosity_records.job_events,
+        session_events: &curiosity_records.session_events,
+        audit_events: &audit_events,
+        knowledge_ids: &knowledge_ids,
+        evidence_ids: &evidence_ids,
+        schema_version: header.schema_version,
+    })?;
 
     Ok(ValidatedJsonl {
         header,
