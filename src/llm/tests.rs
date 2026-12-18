@@ -151,13 +151,13 @@
     #[test]
     fn system_prompt_requires_user_supplied_research_and_forbids_autonomous_search() {
         let prompt = make_system_prompt().content;
-        assert!(prompt.contains("formula una solicitud concreta al usuario"));
-        assert!(prompt.contains("espera a que te proporcione la información"));
+        assert!(prompt.contains("solicita la información al usuario y espera"));
         assert!(prompt.contains("Está prohibido buscar por tu cuenta"));
         assert!(prompt.contains("La curiosidad solo puede solicitar información"));
         assert!(prompt.contains("No accedes directamente a SQLite"));
-        assert!(prompt.contains("backend de PRIMUS guarda automáticamente cada turno"));
-        assert!(prompt.contains("recupera de SQLite los episodios"));
+        assert!(prompt.contains("guarda cada intercambio como episodio en SQLite"));
+        assert!(prompt.contains("episodios de conversación solo son testimonios"));
+        assert!(prompt.contains("Nunca transformes un recuerdo conversacional en una afirmación factual"));
     }
 
     #[test]
