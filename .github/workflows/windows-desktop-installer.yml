@@ -181,6 +181,12 @@ jobs:
           if ($secondAnswer.Length -lt 8 -or $secondAnswer -notmatch "NARANJA-731") {
             throw "Cross-session recall failed: the new process did not retrieve NARANJA-731. Answer: $secondAnswer"
           }
+          if ($secondAnswer -notmatch "(?i)(conversaci[oó]n anterior|en nuestra conversaci[oó]n|episodio anterior|me dijiste|mencionaste|según lo que hablamos|segun lo que hablamos)") {
+            throw "Recall answer must attribute the marker to the prior conversation. Answer: $secondAnswer"
+          }
+          if ($secondAnswer -match "(?i)(dato verificado|dato aprobado|es único|es unico|es la única|es la unica|único que identifica|unico que identifica|base de datos actual|registrado como un dato)") {
+            throw "Recall answer incorrectly promoted a conversation episode to a verified or unique database fact. Answer: $secondAnswer"
+          }
 
           $combinedText = "=== SESSION 1 ===`n$firstText`n=== SESSION 2 (new process) ===`n$secondText"
           $combinedText | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP "primus-qwen-inference.txt") -Encoding UTF8
