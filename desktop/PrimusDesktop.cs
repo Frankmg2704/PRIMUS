@@ -295,13 +295,15 @@ internal sealed class MainWindow : Form
         };
         // Rust writes UTF-8 bytes; decode redirected pipes as UTF-8 instead of
         // the current Windows OEM/ANSI code page (which corrupts accents).
+        info.StandardInputEncoding = new System.Text.UTF8Encoding(false);
         info.StandardOutputEncoding = new System.Text.UTF8Encoding(false);
         info.StandardErrorEncoding = new System.Text.UTF8Encoding(false);
         info.Arguments =
             "chat --model " + QuoteArgument(models.SelectedItem.ToString()) +
             " --llama-server " + QuoteArgument(server) +
             " --threads " + threads.Value +
-            " --context " + context.Value;
+            " --context " + context.Value +
+            " --max-tokens 384";
         info.EnvironmentVariables["PRIMUS_DESKTOP_EVENTS"] = "1";
         chat = new Process { StartInfo = info, EnableRaisingEvents = true };
         try
