@@ -110,7 +110,7 @@
                     })
                 }
             },
-            |_, _, _| {},
+            |_, _| {},
         ).unwrap();
         assert_eq!(calls, 2);
         assert!(result.completed);
@@ -136,7 +136,7 @@
                 content: text.clone(),
                 finish_reason: CompletionFinishReason::Stop,
             }),
-            |_, _, _| {},
+            |_, _| {},
         ).unwrap();
         assert_eq!(count_response_words(&result.answer), 150);
         assert!(result.limit_reached);
@@ -162,7 +162,7 @@
                     finish_reason: CompletionFinishReason::Unknown,
                 })
             },
-            |_, _, _| {},
+            |_, _| {},
         ).unwrap();
         assert_eq!(calls, 1);
         assert!(!result.completed);
@@ -188,7 +188,7 @@
                     finish_reason: CompletionFinishReason::Length,
                 })
             },
-            |_, _, _| {},
+            |_, _| {},
         ).unwrap();
         assert_eq!(calls, MAX_DELIVERY_CALLS);
         assert!(result.limit_reached);
@@ -214,7 +214,7 @@
                     finish_reason: CompletionFinishReason::Stop,
                 })
             },
-            |_, _, _| {},
+            |_, _| {},
         ).unwrap();
         assert_eq!(calls, 0);
         assert!(result.limit_reached);
@@ -242,7 +242,7 @@
                     finish_reason: CompletionFinishReason::Stop,
                 })
             },
-            |_, _, _| {},
+            |_, _| {},
         ).unwrap();
         assert_eq!(calls, 0);
         assert!(result.cancelled);
@@ -269,7 +269,7 @@
                     finish_reason: CompletionFinishReason::Length,
                 })
             },
-            |_, _, _| cancel.store(true, Ordering::SeqCst),
+            |_, _| cancel.store(true, Ordering::SeqCst),
         ).unwrap();
         assert_eq!(calls, 1);
         assert!(result.cancelled);
