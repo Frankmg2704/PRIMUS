@@ -419,6 +419,7 @@ fn read_validated_jsonl(path: &Path) -> Result<ValidatedJsonl> {
         &audit_events,
         &knowledge_ids,
         &evidence_ids,
+        header.schema_version,
     )?;
 
     Ok(ValidatedJsonl {
