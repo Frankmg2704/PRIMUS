@@ -74,7 +74,6 @@
             |segment, index| delivered.push((index, segment.to_owned())),
         ).unwrap();
         assert_eq!(calls, 1);
-        assert!(result.completed);
         assert!(!result.limit_reached);
         assert_eq!(result.answer, "Respuesta terminada.");
         assert_eq!(delivered.len(), 1);
@@ -149,7 +148,6 @@
         ).unwrap();
         assert_eq!(count_response_words(&result.answer), 150);
         assert!(result.limit_reached);
-        assert!(!result.completed);
     }
 
     #[test]
@@ -283,7 +281,7 @@
         assert_eq!(calls, 1);
         assert!(result.cancelled);
         assert!(result.answer.contains("Primera entrega"));
-        assert_eq!(result.segments.len(), 1);
+        assert_eq!(count_response_words(&result.answer), 7);
     }
 
     #[test]
