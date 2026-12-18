@@ -252,4 +252,3 @@
         let (_dir, conn) = db();
         assert_eq!(integrity_check(&conn).unwrap(), "ok");
     }
-}
