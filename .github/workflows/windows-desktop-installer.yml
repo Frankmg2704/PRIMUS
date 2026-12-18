@@ -165,8 +165,8 @@ jobs:
           $firstMatches = [regex]::Matches($firstText, '(?ms)PRIMUS>\s*(.+?)(?=\s*Tú>|$)')
           if ($firstMatches.Count -lt 1) { throw "The first Qwen session returned no assistant answer. $firstText" }
           $firstAnswer = $firstMatches[0].Groups[1].Value.Trim()
-          if ($firstAnswer.Length -lt 8 -or $firstAnswer -notmatch "NARANJA-731") {
-            throw "The first session did not repeat the user-supplied marker. Answer: $firstAnswer"
+          if ($firstAnswer.Length -lt 8 -or $firstAnswer -notmatch "NARANJA-731" -or $firstAnswer -notmatch "Guardaré este dato") {
+            throw "The backend did not deterministically confirm and persist the user-supplied marker. Answer: $firstAnswer"
           }
 
           # Session 2: a fresh CLI/model process, the same SQLite file, no chat history in RAM.
