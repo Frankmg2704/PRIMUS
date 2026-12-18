@@ -1,6 +1,6 @@
 # ADR-0012: Durable curiosity sessions, jobs, and recovery
 
-**Status:** Proposed for implementation on `feature/curiosity-persistence`  
+**Status:** Implemented and Windows CI-validated on `feature/curiosity-persistence`; integration into `integration/next` is pending  
 **Date:** 2026-12-18  
 **Depends on:** ADR-0011 bounded scheduler, ADR-0007 SQLite backup/recovery, ADR-0008 portable JSONL
 
@@ -30,7 +30,7 @@ Add SQLite schema v3 in the same database. Keep job scheduling and execution sep
    - state (`queued`, `running`, `completed`, `cancelled`, `failed`, `expired`, `rejected`, `interrupted`);
    - estimated and actual resource costs;
    - creation/update/deadline timestamps;
-   - lease token, lease expiry, cancellation-request flag, attempt count;
+   - lease token, lease expiry, cancellation-request flag; retry lineage is represented by `parent_job_id`, so attempt history is derived from the linked job chain;
    - result metadata and bounded error code.
 
 3. `curiosity_cooldowns`
@@ -50,12 +50,12 @@ Add SQLite schema v3 in the same database. Keep job scheduling and execution sep
 
 ### Atomic dispatch and budgets
 
-Dispatch runs in one SQLite transaction:
+Dispatch runs in one immediate SQLite write transaction, serializing competing workers before they inspect queue state:
 1. Verify the session is active and not paused.
 2. Verify the job is queued, unexpired, within depth, and not cancelled.
 3. Verify every resource dimension has remaining budget.
 4. Reserve estimated cost in the session row.
-5. Change job to running, increment attempt count, create a random lease token and lease expiry.
+5. Change job to running, create a random lease token and lease expiry.
 6. Append a `job_leased` event and commit.
 
 Completion verifies the lease token and current state, reconciles estimated cost with actual usage, records the result and outcome, applies cooldown, clears the lease, and appends an event atomically. Resource overruns exhaust the affected session budget; they are never hidden.
@@ -97,6 +97,17 @@ The database is local-only and currently does not provide SQLCipher encryption. 
 - SQLite backup/restore and JSONL v2 export/import, plus backward import of v1/schema-v2 JSONL.
 - 500-line source-file limit, formatting, unit tests, Clippy, and Windows release build.
 
+## Validation record
+
+Windows CI run [50301645728](https://github.com/Frankmg2704/PRIMUS/actions/runs/50301645728) passed:
+- 500-line source-file gate and `cargo fmt --all -- --check`;
+- 55 Rust library tests and 5 additional target tests, with no failures;
+- Clippy with warnings denied;
+- Windows release CLI build.
+
+The test suite covers concurrent enqueue deduplication, idempotency, cooldowns, atomic single-worker leases, budget overruns, deadline boundaries, session/job cancellation, stale lease rejection, crash recovery, explicit child retries, append-only event triggers, SQLite backup/restore, JSONL v2 round-trip, legacy v1/schema-v2 import, and rollback of a failed schema-v3 migration.
+
+The branch is independently validated but has not yet been merged into `integration/next`. The autonomous research worker, question generation, external capabilities, and reflection remain separate future work.
 ## Non-goals
 
 This ADR does not implement question generation, internet research, model calls, shell/browser tools, autonomous external actions, or automatic knowledge promotion. Those require separate worker and permission design.
