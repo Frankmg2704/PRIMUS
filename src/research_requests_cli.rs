@@ -18,18 +18,11 @@ pub enum ResearchRequestsCommand {
         limit: usize,
     },
     /// Show a request and its immutable decision history.
-    Show {
-        id: String,
-    },
+    Show { id: String },
     /// Store the user's response as bounded, untrusted text.
-    Supply {
-        id: String,
-        response: String,
-    },
+    Supply { id: String, response: String },
     /// Decline a pending request.
-    Decline {
-        id: String,
-    },
+    Decline { id: String },
 }
 
 fn now_ms() -> Result<u64> {
@@ -103,9 +96,7 @@ pub fn run(conn: &Connection, command: ResearchRequestsCommand) -> Result<()> {
                 println!(
                     "Response stored in the append-only request history as UNTRUSTED user content."
                 );
-                println!(
-                    "It was not parsed, promoted to evidence, or added to answerable memory."
-                );
+                println!("It was not parsed, promoted to evidence, or added to answerable memory.");
             } else {
                 let state = get_research_request(conn, &id, now)?
                     .map(|request| request.status.as_str().to_owned())
