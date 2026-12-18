@@ -111,7 +111,7 @@ pub fn run_local_research(
         ));
     }
 
-    let focus = truncate_chars(extract_focus(question), 600);
+    let focus = truncate_chars(&extract_focus(question), 600);
     let query_terms = extract_terms(&focus, policy.max_query_terms);
     let mut matches = BTreeMap::<String, (KnowledgeRecord, BTreeSet<String>)>::new();
 
