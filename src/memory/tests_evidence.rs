@@ -1,3 +1,4 @@
+    #[test]
     fn failed_v2_migration_rolls_back_all_schema_changes() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("migration-rollback.db");
@@ -341,4 +342,3 @@
         );
     }
 
-    #[test]
