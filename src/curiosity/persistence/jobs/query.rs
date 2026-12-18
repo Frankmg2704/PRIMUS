@@ -1,12 +1,9 @@
-use super::super::shared::load_job;
 use super::super::super::persistence_types::PersistedCuriosityJob;
+use super::super::shared::load_job;
 use anyhow::Result;
 use rusqlite::Connection;
 
-pub fn get_curiosity_job(
-    conn: &Connection,
-    job_id: &str,
-) -> Result<Option<PersistedCuriosityJob>> {
+pub fn get_curiosity_job(conn: &Connection, job_id: &str) -> Result<Option<PersistedCuriosityJob>> {
     load_job(conn, job_id)
 }
 
