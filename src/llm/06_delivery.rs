@@ -158,7 +158,7 @@ where
         return Err(anyhow!("the initial chat request must end with a user message"));
     }
     let original_request = initial_messages.last().map(|message| message.content.as_str()).unwrap_or_default();
-    let max_calls = ((max_response_words + delivery_words - 1) / delivery_words).min(MAX_DELIVERY_CALLS).max(1);
+    let max_calls = MAX_DELIVERY_CALLS;
     let mut request_messages = initial_messages.to_vec();
     let mut segments = Vec::new();
     let mut answer = String::new();
