@@ -156,3 +156,85 @@ fn system_prompt_requires_user_supplied_research_and_forbids_autonomous_search()
     assert!(prompt.contains("Está prohibido buscar por tu cuenta"));
     assert!(prompt.contains("La curiosidad solo puede solicitar información"));
 }
+
+#[test]
+fn retrieves_recent_episodes_for_referential_questions_without_topic_terms() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("primus-test.db");
+    let conn = primus::open_database(database).unwrap();
+
+    persist_chat_turn(
+        &conn,
+        "Acordamos conservar la memoria local de PRIMUS en SQLite: REFERENCIA-PRIMUS-204.",
+        "Sí, mantendremos esa memoria local. REFERENCIA-PRIMUS-204.",
+    );
+
+    let context = build_context_messages(&conn, "¿Eso ya lo hablamos?").unwrap();
+    assert!(
+        context.iter().any(|message| message.content.contains("REFERENCIA-PRIMUS-204")),
+        "a referential question must receive recent conversation context even without topic keywords"
+    );
+}
+
+#[test]
+fn automatically_checks_related_history_for_an_ordinary_topic_question() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("primus-test.db");
+    let conn = primus::open_database(database).unwrap();
+
+    persist_chat_turn(
+        &conn,
+        "Configuramos el instalador de PRIMUS para Windows y acordamos incluir el botón Detener modelo.",
+        "El instalador incluirá el botón Detener modelo para poder cambiar hilos y contexto.",
+    );
+    persist_chat_turn(
+        &conn,
+        "Hoy hablamos de otra cosa completamente distinta: recetas de cocina.",
+        "La conversación de hoy fue sobre recetas.",
+    );
+
+    let context = build_context_messages(
+        &conn,
+        "¿Cómo dejamos el instalador de PRIMUS para Windows?",
+    )
+    .unwrap();
+    assert!(
+        context.iter().any(|message| message.content.contains("botón Detener modelo")),
+        "ordinary topic questions must search earlier matching episodes, not only the latest turn"
+    );
+}
+
+#[test]
+fn recalls_persisted_user_information_after_database_reopen() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("primus-test.db");
+
+    {
+        let conn = primus::open_database(&database).unwrap();
+        persist_chat_turn(
+            &conn,
+            "Recuerda este código personal de prueba: RECUERDO-8842.",
+            "He guardado en el episodio el código RECUERDO-8842.",
+        );
+    }
+
+    let reopened = primus::open_database(&database).unwrap();
+    let context = build_context_messages(
+        &reopened,
+        "¿Qué código de prueba te pedí que recordaras?",
+    )
+    .unwrap();
+    assert!(
+        context.iter().any(|message| message.content.contains("RECUERDO-8842")),
+        "a new database connection must retrieve the previous session's saved conversation"
+    );
+}
+
+#[test]
+fn history_intent_recognizes_deictic_and_recall_phrases() {
+    assert!(is_recent_history_query("¿Eso ya lo hablamos?"));
+    assert!(is_recent_history_query("¿Qué me dijiste anteriormente?"));
+    assert!(is_recent_history_query("Retomemos lo que hablamos sobre PRIMUS."));
+    assert!(!is_recent_history_query("Explícame cómo funciona SQLite."));
+}
+
