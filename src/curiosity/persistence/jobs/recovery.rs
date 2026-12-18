@@ -11,9 +11,8 @@ pub fn recover_expired_curiosity_leases(conn: &Connection, now_ms: u64) -> Resul
             "SELECT id FROM curiosity_jobs
              WHERE state = 'running' AND lease_expires_at_ms <= ?1",
         )?;
-        statement
-            .query_map([i64::try_from(now_ms)?], |row| row.get(0))?
-            .collect::<rusqlite::Result<Vec<_>>>()?
+        let rows = statement.query_map([i64::try_from(now_ms)?], |row| row.get(0))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
     };
     for job_id in &expired {
         let Some(job) = load_job(&tx, job_id)? else {
