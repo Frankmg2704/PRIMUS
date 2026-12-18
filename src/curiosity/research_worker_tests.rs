@@ -205,7 +205,7 @@ fn worker_returns_none_when_no_queued_job_is_available() {
 
 #[test]
 fn local_research_cancellation_stops_between_query_checkpoints() {
-    use crate::research::{run_local_research_cancellable, LocalResearchPolicy, open_database};
+    use crate::{open_database, research::{run_local_research_cancellable, LocalResearchPolicy}};
     use tempfile::tempdir;
 
     let directory = tempdir().unwrap();
