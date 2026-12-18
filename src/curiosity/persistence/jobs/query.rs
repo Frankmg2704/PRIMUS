@@ -23,9 +23,10 @@ pub fn list_recent_curiosity_jobs(
             "SELECT id FROM curiosity_jobs WHERE session_id = ?1
              ORDER BY updated_at_ms DESC, created_at_ms DESC, id DESC LIMIT ?2",
         )?;
-        let rows = statement.query_map(rusqlite::params![session_id, i64::try_from(limit)?], |row| {
-            row.get(0)
-        })?;
+        let rows = statement.query_map(
+            rusqlite::params![session_id, i64::try_from(limit)?],
+            |row| row.get(0),
+        )?;
         rows.collect::<rusqlite::Result<Vec<_>>>()?
     };
     ids.iter()
