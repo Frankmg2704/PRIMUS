@@ -6,12 +6,34 @@ fn retrieval_terms(input: &str) -> Vec<String> {
         "tus", "nos", "the", "and", "for", "with", "from", "what", "when", "where", "which", "how",
         "can", "could", "would", "should", "your", "you", "my",
     ];
-    input
+    let terms = input
         .split(|character: char| !character.is_alphanumeric())
         .filter(|term| term.chars().count() >= 3)
         .filter(|term| !STOP_WORDS.contains(&term.to_ascii_lowercase().as_str()))
-        .take(12)
         .map(str::to_owned)
+        .collect::<Vec<_>>();
+
+    // Exact identifiers (e.g. COBALTO731 or MEMORYPROBE2026) must be
+    // searched before broad natural-language terms, otherwise common words
+    // can fill the episode limit before the unique marker is examined.
+    let mut identifiers = terms
+        .iter()
+        .filter(|term| {
+            term.chars().any(|ch| ch.is_ascii_digit())
+                && term.chars().any(|ch| ch.is_ascii_alphabetic())
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    identifiers.sort_by_key(|term| std::cmp::Reverse(term.len()));
+    identifiers.dedup();
+
+    let mut prioritized = identifiers;
+    prioritized.extend(terms);
+    let mut seen = HashSet::new();
+    prioritized
+        .into_iter()
+        .filter(|term| seen.insert(term.to_ascii_lowercase()))
+        .take(16)
         .collect()
 }
 
