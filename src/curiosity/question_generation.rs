@@ -582,7 +582,10 @@ mod tests {
             500,
         )
         .unwrap();
-        assert!(generated.candidates.is_empty(), "a duplicate job ID must not count twice");
+        assert!(
+            generated.candidates.is_empty(),
+            "a duplicate job ID must not count twice"
+        );
 
         let jobs = vec![
             failed_job("fresh-1", "repeat", PersistedJobState::Failed),
