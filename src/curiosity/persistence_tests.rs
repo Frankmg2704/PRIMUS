@@ -277,12 +277,14 @@ fn concurrent_enqueue_race_creates_only_one_active_deduplicated_job() {
     drop(setup);
 
     let barrier = Arc::new(Barrier::new(2));
+    let connections = [
+        crate::open_database(&db_path).unwrap(),
+        crate::open_database(&db_path).unwrap(),
+    ];
     let mut workers = Vec::new();
-    for index in 0..2 {
-        let path = db_path.clone();
+    for (index, conn) in connections.into_iter().enumerate() {
         let gate = Arc::clone(&barrier);
         workers.push(std::thread::spawn(move || {
-            let conn = crate::open_database(path).unwrap();
             gate.wait();
             enqueue_curiosity_job(
                 &conn,
@@ -290,7 +292,9 @@ fn concurrent_enqueue_race_creates_only_one_active_deduplicated_job() {
                 &format!("race-idempotency-{index}"),
                 candidate(&format!("race-{index}"), "one-shared-dedupe-key"),
                 30,
-            ).unwrap().status
+            )
+            .unwrap()
+            .status
         }));
     }
     let statuses: Vec<_> = workers.into_iter().map(|worker| worker.join().unwrap()).collect();
