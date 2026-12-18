@@ -23,6 +23,9 @@ The project must distinguish:
 
 ## Working rules
 
+- Before implementation, read and apply the project-local skills in `.agents/skills/`: `primus-design-first`, `primus-tdd`, `primus-systematic-debugging`, `primus-branch-isolation`, `primus-code-review`, and `primus-verification`. These are versioned contributor/agent procedures, not permission to bypass project policy.
+- Curiosity is request-only: it may formulate a research request for the user/host, but must never search, browse, call HTTP, invoke tools, or launch a research worker itself. Only user/host-supplied material may enter the evidence review path.
+
 - Keep `main` stable. Perform research, experiments, and implementation on named branches.
 - Never force-push, rewrite public history, delete user work, or change repository settings.
 - Prefer small, reviewable commits with descriptive messages.
