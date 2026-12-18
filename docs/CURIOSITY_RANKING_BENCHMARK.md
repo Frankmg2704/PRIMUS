@@ -1,6 +1,6 @@
 # Curiosity ranking benchmark protocol v0.1
 
-**Status:** Frozen before the first reported run  
+**Status:** Frozen before the first reported run; run 50284274424 passed  
 **Implementation:** `src/bin/curiosity-benchmark.rs`  
 **Workflow:** `.github/workflows/curiosity-engine.yml`
 
@@ -33,6 +33,20 @@ Hidden utility is calculated from latent ground-truth factors, not from the scor
  − 0.08 × normalized_compute_cost − 0.05 × normalized_time_cost`
 
 The result is clamped to [0,1]. Each policy reports selected count, mean hidden utility, and total hidden utility per seed. Aggregate output reports mean utility per policy and the proportion of seeds where the curiosity score beats the strongest baseline.
+
+## Results — Windows CI run 50284274424
+
+The 100-seed run passed and retained its JSON report as artifact [primus-curiosity-ranking-benchmark](https://github.com/Frankmg2704/PRIMUS/actions/runs/50284274424).
+
+| Policy | Mean hidden utility |
+|---|---:|
+| Curiosity score (actual scheduler) | 0.067688 |
+| Uncertainty only | 0.025843 |
+| Deterministic random | 0.010911 |
+| User priority first | 0.008884 |
+| FIFO | 0.008091 |
+
+The curiosity scheduler's top-16 selection beat the strongest of the four baselines in **100/100 seeds (100% win rate)**. The curiosity policy was selected through the real `CuriosityScheduler` queue, lease, budget reservation, and completion path; baseline policies used the same candidate sets and top-16 count.
 
 ## Interpretation
 
