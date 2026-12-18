@@ -45,6 +45,11 @@ impl CuriosityCyclePolicy {
                 "curiosity cycle recent-job limit must be between 1 and 1000"
             ));
         }
+        if self.max_recent_jobs < self.questions.max_failure_jobs {
+            return Err(anyhow!(
+                "recent-job window must cover the configured failure scan limit"
+            ));
+        }
         if self.questions.estimated_cost.model_calls != 0 {
             return Err(anyhow!(
                 "local-only curiosity cycles must estimate zero model calls"
@@ -60,9 +65,10 @@ impl CuriosityCyclePolicy {
         if self.questions.estimated_cost.compute_units < minimum_compute
             || usize::try_from(self.questions.estimated_cost.evidence_items)?
                 < minimum_evidence
+            || self.questions.estimated_cost.wall_time_ms > self.worker.lease_duration_ms
         {
             return Err(anyhow!(
-                "question estimates must cover the configured local worker bounds"
+                "question estimates must cover the configured local worker bounds and lease"
             ));
         }
         Ok(())
@@ -97,6 +103,11 @@ pub fn run_local_curiosity_cycle(
         .ok_or_else(|| anyhow!("curiosity session does not exist"))?;
     if session.state != PersistedSessionState::Active {
         return Err(anyhow!("curiosity cycle requires an active session"));
+    }
+    if session.max_depth < 1 {
+        return Err(anyhow!(
+            "curiosity cycle requires a session depth limit of at least one"
+        ));
     }
 
     let now_unix_seconds = i64::try_from(now_ms / 1_000)?;
