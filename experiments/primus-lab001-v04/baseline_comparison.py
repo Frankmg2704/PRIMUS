@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Predeclared B0-B4 applicability baselines on untouched holdout tasks."""
+"""Predeclared C0-C4 applicability controls on untouched holdout tasks."""
 from __future__ import annotations
 
 import argparse
@@ -47,13 +47,13 @@ def fit_baselines(
     tree = build_applicability_model(training)
 
     return {
-        "B0_abstain_all": lambda _features: None,
-        "B1_always_apply": lambda _features: True,
-        "B2_majority_class": lambda _features: majority,
-        "B3_exact_feature_lookup": lambda features: exact.get(
+        "C0_abstain_all": lambda _features: None,
+        "C1_always_apply": lambda _features: True,
+        "C2_majority_class": lambda _features: majority,
+        "C3_exact_feature_lookup": lambda features: exact.get(
             _feature_key(features)
         ),
-        "B4_conservative_decision_tree": tree.predict,
+        "C4_conservative_decision_tree": tree.predict,
     }
 
 
