@@ -1,7 +1,7 @@
 use super::super::persistence_types::{
     CuriositySessionConfig, PersistedCuriositySession, PersistedSessionState,
 };
-use super::shared::{insert_session_event, load_session};
+use super::shared::{apply_cooldown, insert_job_event, insert_session_event, load_session};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection};
 
@@ -147,6 +147,15 @@ pub fn complete_curiosity_session(
 
 pub fn cancel_curiosity_session(conn: &Connection, session_id: &str, now_ms: u64) -> Result<bool> {
     let tx = conn.unchecked_transaction()?;
+    let Some(session) = load_session(&tx, session_id)? else {
+        return Ok(false);
+    };
+    if !matches!(
+        session.state,
+        PersistedSessionState::Active | PersistedSessionState::Paused
+    ) {
+        return Ok(false);
+    }
     let changed = tx.execute(
         "UPDATE curiosity_sessions
          SET status = 'cancelled', updated_at_ms = ?1, version = version + 1
@@ -158,20 +167,28 @@ pub fn cancel_curiosity_session(conn: &Connection, session_id: &str, now_ms: u64
         return Ok(false);
     }
 
-    let queued: Vec<String> = {
+    let queued: Vec<(String, String)> = {
         let mut statement =
-            tx.prepare("SELECT id FROM curiosity_jobs WHERE session_id = ?1 AND state = 'queued'")?;
+            tx.prepare("SELECT id, dedupe_key FROM curiosity_jobs WHERE session_id = ?1 AND state = 'queued'")?;
         statement
-            .query_map([session_id], |row| row.get(0))?
-            .collect::<rusqlite::Result<Vec<String>>>()?
+            .query_map([session_id], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
     };
-    for job_id in queued {
+    for (job_id, dedupe_key) in queued {
         tx.execute(
             "UPDATE curiosity_jobs SET state = 'cancelled', updated_at_ms = ?1
              WHERE id = ?2 AND state = 'queued'",
             params![i64::try_from(now_ms)?, job_id],
         )?;
-        super::shared::insert_job_event(
+        apply_cooldown(
+            &tx,
+            session_id,
+            &dedupe_key,
+            now_ms.saturating_add(session.policy.cooldown_ms),
+            "session_cancelled",
+            &job_id,
+        )?;
+        insert_job_event(
             &tx,
             &job_id,
             "job_cancelled_by_session",
@@ -180,11 +197,29 @@ pub fn cancel_curiosity_session(conn: &Connection, session_id: &str, now_ms: u64
             serde_json::json!({}),
         )?;
     }
-    tx.execute(
-        "UPDATE curiosity_jobs SET cancel_requested = 1, updated_at_ms = ?1
-         WHERE session_id = ?2 AND state = 'running'",
-        params![i64::try_from(now_ms)?, session_id],
-    )?;
+
+    let running: Vec<String> = {
+        let mut statement =
+            tx.prepare("SELECT id FROM curiosity_jobs WHERE session_id = ?1 AND state = 'running'")?;
+        statement
+            .query_map([session_id], |row| row.get(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    for job_id in running {
+        tx.execute(
+            "UPDATE curiosity_jobs SET cancel_requested = 1, updated_at_ms = ?1
+             WHERE id = ?2 AND state = 'running'",
+            params![i64::try_from(now_ms)?, job_id],
+        )?;
+        insert_job_event(
+            &tx,
+            &job_id,
+            "job_cancel_requested_by_session",
+            "host",
+            now_ms,
+            serde_json::json!({}),
+        )?;
+    }
     insert_session_event(
         &tx,
         session_id,
