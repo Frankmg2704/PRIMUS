@@ -331,6 +331,13 @@ internal sealed partial class MainWindow : Form
                 "PRIMUS");
             return;
         }
+        if (maxResponseWords.Value < deliveryWords.Value)
+        {
+            MessageBox.Show(
+                "El máximo total de palabras debe ser igual o superior al tamaño de cada entrega.",
+                "PRIMUS");
+            return;
+        }
         string appDir = AppDomain.CurrentDomain.BaseDirectory;
         string core = Path.Combine(appDir, "primus-core.exe");
         string server = Path.Combine(appDir, "llama-server.exe");
