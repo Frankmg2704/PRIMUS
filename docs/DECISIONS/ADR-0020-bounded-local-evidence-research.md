@@ -1,6 +1,6 @@
 # ADR-0020: Bounded local evidence research
 
-**Status:** Proposed implementation slice on `feature/bounded-local-research`.  
+**Status:** Implemented and integrated into `develop` through PR #19; Windows CI-validated.  
 **Date:** 2026-12-18  
 **Depends on:** ADR-0006 epistemic/provenance model, ADR-0012 durable curiosity jobs, ADR-0013 read-only reflection, ADR-0014 request-only external research, ADR-0019 deterministic question generation.
 
@@ -44,6 +44,10 @@ Defaults: at most 8 query terms, 10 knowledge matches, 3 linked evidence items p
 - Empty/oversized questions and invalid policies are rejected.
 - A read-only audit verifies no knowledge, evidence, or audit rows change.
 - Windows CI runs format, tests, Clippy, release build, CLI smoke and installer gates.
+
+## Validation record
+
+PR #19 passed Windows Rust format, full tests, Clippy, release build, CLI smoke, and installer workflows. The engine's tests verify bounded query/record/evidence/excerpt output, quoted Spanish question focus, provenance preservation, and no writes to knowledge, evidence, or memory audit tables. Physical-PC acceptance remains separate.
 
 ## Follow-on work (separate slices)
 
