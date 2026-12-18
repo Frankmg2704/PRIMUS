@@ -46,6 +46,7 @@ internal sealed class MainWindow : Form
     private readonly TextBox message = new TextBox();
     private readonly Button send = new Button();
     private readonly Button start = new Button();
+    private readonly Button stop = new Button();
     private readonly Button refresh = new Button();
     private readonly Label status = new Label();
     private readonly ProgressBar activity = new ProgressBar();
@@ -132,6 +133,11 @@ internal sealed class MainWindow : Form
         start.AutoSize = true;
         start.Click += async delegate { await StartChat(); };
         toolbar.Controls.Add(start);
+        stop.Text = "Detener modelo";
+        stop.AutoSize = true;
+        stop.Enabled = false;
+        stop.Click += async delegate { await StopChat(); };
+        toolbar.Controls.Add(stop);
         root.Controls.Add(toolbar, 0, 0);
         transcript.Dock = DockStyle.Fill;
         transcript.Multiline = true;
@@ -190,7 +196,7 @@ internal sealed class MainWindow : Form
             ForeColor = Color.DimGray,
             Padding = new Padding(2, 8, 2, 0)
         }, 0, 4);
-        SetChatEnabled(false);
+        SetEngineRunning(false);
         SetGenerating(false);
     }
     private void LoadSettings()
@@ -293,16 +299,19 @@ internal sealed class MainWindow : Form
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
+        // Use explicit UTF-8 stream wrappers. ProcessStartInfo encoding properties
+        // are unavailable on the .NET Framework 4.0 reference assemblies used here.
         info.Arguments =
             "chat --model " + QuoteArgument(models.SelectedItem.ToString()) +
             " --llama-server " + QuoteArgument(server) +
             " --threads " + threads.Value +
-            " --context " + context.Value;
+            " --context " + context.Value +
+            " --max-tokens 384";
         info.EnvironmentVariables["PRIMUS_DESKTOP_EVENTS"] = "1";
         chat = new Process { StartInfo = info, EnableRaisingEvents = true };
         try
         {
-            SetChatEnabled(false);
+            SetEngineRunning(true);
             SetGenerating(false);
             SetStatus("Iniciando motor y cargando el modelo...", true);
             chat.Start();
@@ -321,7 +330,52 @@ internal sealed class MainWindow : Form
                 chat.Dispose();
                 chat = null;
             }
-            SetChatEnabled(false);
+            SetEngineRunning(false);
+        }
+    }
+    private async Task StopChat()
+    {
+        Process process = chat;
+        if (process == null || process.HasExited)
+        {
+            SetEngineRunning(false);
+            return;
+        }
+
+        stop.Enabled = false;
+        SetStatus("Deteniendo el modelo y liberando recursos...", true);
+        try
+        {
+            // The CLI processes /salir after any current generation completes.
+            WriteUtf8Line(process, "/salir");
+            process.StandardInput.Close();
+            bool exited = await Task.Run(() => process.WaitForExit(8000));
+            if (!exited && !process.HasExited)
+            {
+                Append("La parada normal tardó demasiado; cerrando el árbol del motor..." + Environment.NewLine);
+                using (var killer = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "taskkill.exe",
+                    Arguments = "/PID " + process.Id + " /T /F",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }))
+                {
+                    if (killer != null)
+                        await Task.Run(() => killer.WaitForExit(3000));
+                }
+                await Task.Run(() => process.WaitForExit(3000));
+            }
+        }
+        catch (Exception error)
+        {
+            Append("Error al detener el modelo: " + error.Message + Environment.NewLine);
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill();
+            }
+            catch (Exception) { }
         }
     }
     private async void ReadOutput(Process process)
@@ -329,13 +383,16 @@ internal sealed class MainWindow : Form
         try
         {
             string line;
-            while ((line = await process.StandardOutput.ReadLineAsync()) != null)
+            using (var output = new StreamReader(
+                process.StandardOutput.BaseStream, new System.Text.UTF8Encoding(false)))
+            while ((line = await output.ReadLineAsync()) != null)
             {
                 if (closing || IsDisposed)
                     break;
                 if (line.Contains("[PRIMUS_EVENT:MODEL_READY]"))
                 {
-                    SetChatEnabled(true);
+                    modelReady = true;
+                    SetGenerating(false);
                     SetStatus("Modelo listo. Ya puedes conversar.", false);
                     continue;
                 }
@@ -367,12 +424,17 @@ internal sealed class MainWindow : Form
         {
             try { process.WaitForExit(2000); }
             catch (InvalidOperationException) { }
-            SetChatEnabled(false);
+            SetEngineRunning(false);
             SetGenerating(false);
             SetStatus(process.HasExited && process.ExitCode == 0
                 ? "Motor detenido."
                 : "El motor terminó con un error.", false);
             Append(Environment.NewLine + "Sesión finalizada." + Environment.NewLine);
+            if (Object.ReferenceEquals(chat, process))
+            {
+                chat.Dispose();
+                chat = null;
+            }
         }
     }
     private async void ReadErrors(Process process)
@@ -380,8 +442,12 @@ internal sealed class MainWindow : Form
         try
         {
             string line;
-            while ((line = await process.StandardError.ReadLineAsync()) != null)
-                Append(Environment.NewLine + "[Motor] " + line + Environment.NewLine);
+            using (var errors = new StreamReader(
+                process.StandardError.BaseStream, new System.Text.UTF8Encoding(false)))
+            {
+                while ((line = await errors.ReadLineAsync()) != null)
+                    Append(Environment.NewLine + "[Motor] " + line + Environment.NewLine);
+            }
         }
         catch (Exception) { }
     }
@@ -393,8 +459,7 @@ internal sealed class MainWindow : Form
         try
         {
             string prompt = message.Text.Trim();
-            chat.StandardInput.WriteLine(prompt);
-            chat.StandardInput.Flush();
+            WriteUtf8Line(chat, prompt);
             Append(Environment.NewLine + "Tú> " + prompt + Environment.NewLine);
             message.Clear();
             SetGenerating(true);
@@ -406,6 +471,12 @@ internal sealed class MainWindow : Form
             SetStatus("No se pudo enviar el mensaje.", false);
             Append("Error enviando mensaje: " + error.Message + Environment.NewLine);
         }
+    }
+    private static void WriteUtf8Line(Process process, string value)
+    {
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value + Environment.NewLine);
+        process.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
+        process.StandardInput.BaseStream.Flush();
     }
     private void Append(string value)
     {
@@ -431,14 +502,15 @@ internal sealed class MainWindow : Form
         send.Enabled = modelReady && !busy;
         message.Enabled = modelReady && !busy;
     }
-    private void SetChatEnabled(bool active)
+    private void SetEngineRunning(bool active)
     {
         start.Enabled = !active;
+        stop.Enabled = active;
         models.Enabled = !active;
         refresh.Enabled = !active;
         threads.Enabled = !active;
         context.Enabled = !active;
-        modelReady = active;
+        modelReady = false;
         SetGenerating(false);
     }
     private void OnClosing(object sender, FormClosingEventArgs args)
@@ -448,7 +520,7 @@ internal sealed class MainWindow : Form
         {
             if (chat == null || chat.HasExited)
                 return;
-            chat.StandardInput.WriteLine("/salir");
+            WriteUtf8Line(chat, "/salir");
             chat.StandardInput.Close();
             if (!chat.WaitForExit(5000))
             {
