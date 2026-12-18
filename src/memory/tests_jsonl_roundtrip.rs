@@ -28,6 +28,38 @@
         let imported_path = import_dir.path().join("primus-imported.db");
 
         let source = open_database(&source_path).unwrap();
+        let request_candidate = CuriosityCandidate {
+            id: "jsonl-research-candidate".to_owned(),
+            dedupe_key: "jsonl-research-request".to_owned(),
+            question: "¿Cuál es la versión exacta que falta confirmar?".to_owned(),
+            origin: CandidateOrigin::BlockingUnknown,
+            relevance: 0.8,
+            uncertainty: 0.7,
+            expected_learning_progress: 0.9,
+            success_probability: 0.85,
+            risk: 0.1,
+            interruption_cost: 0.1,
+            user_priority: 3,
+            depth: 0,
+            created_at_ms: 1_000,
+            deadline_ms: 10_000,
+            estimated_cost: CuriosityCost {
+                compute_units: 100,
+                wall_time_ms: 1_000,
+                model_calls: 1,
+                evidence_items: 0,
+            },
+        };
+        let research_request = ResearchRequest::from_candidate(
+            "jsonl-research-request-1",
+            &request_candidate,
+            "A missing detail blocks a reliable conclusion.",
+            1_000,
+            5_000,
+        )
+        .unwrap();
+        create_research_request(&source, &research_request).unwrap();
+        assert!(mark_research_request_supplied(&source, &research_request.id, 2_000).unwrap());
 
         let supported = add_record(
             &source,
@@ -228,6 +260,21 @@
         assert_eq!(schema_version(&imported).unwrap(), 4);
         assert_eq!(integrity_check(&imported).unwrap(), "ok");
 
+        let restored_request = get_research_request(
+            &imported,
+            &research_request.id,
+            3_000,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(restored_request.status, ResearchRequestStatus::Supplied);
+        assert_eq!(restored_request.version, 2);
+        let restored_request_events =
+            list_research_request_events(&imported, &research_request.id).unwrap();
+        assert_eq!(restored_request_events.len(), 2);
+        assert_eq!(restored_request_events[0].event_type, "request_created");
+        assert_eq!(restored_request_events[1].event_type, "request_supplied");
+
         assert_eq!(
             get_record(&imported, &supported.id)
                 .unwrap()
@@ -390,7 +437,7 @@ fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v4() {
 
     import_jsonl_database(&legacy_path, &imported_path).unwrap();
     let imported = open_database(&imported_path).unwrap();
-    assert_eq!(schema_version(&imported).unwrap(), 3);
+    assert_eq!(schema_version(&imported).unwrap(), 4);
     let preserved_text: String = imported
         .query_row(
             "SELECT text FROM knowledge WHERE source = 'legacy:jsonl-v1-claim'",
