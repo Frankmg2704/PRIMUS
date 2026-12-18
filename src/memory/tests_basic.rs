@@ -54,7 +54,7 @@
     #[test]
     fn migration_is_idempotent_and_fts5_is_available() {
         let (_dir, conn) = db();
-        assert_eq!(schema_version(&conn).unwrap(), 3);
+        assert_eq!(schema_version(&conn).unwrap(), 4);
         migrate(&conn).unwrap();
         assert_eq!(schema_version(&conn).unwrap(), 3);
     }
