@@ -82,7 +82,7 @@ fn legacy_jsonl_v2_schema_v3_imports_into_current_schema_v4() {
     footer["sha256"] = serde_json::json!(digest.finish_hex());
 
     let mut legacy_lines = vec![serde_json::to_vec(&header).unwrap()];
-    legacy_lines.extend(body.iter().map(serde_json::to_vec).map(Result::unwrap));
+    legacy_lines.extend(body.iter().map(|record| serde_json::to_vec(record).unwrap()));
     legacy_lines.push(serde_json::to_vec(&footer).unwrap());
     let mut bytes = Vec::new();
     for line in legacy_lines {
