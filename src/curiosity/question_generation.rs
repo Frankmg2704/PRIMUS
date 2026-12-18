@@ -298,7 +298,7 @@ fn stable_hash(value: &str) -> String {
 fn truncate_chars(value: &str, maximum: usize) -> String {
     let mut output = value.chars().take(maximum).collect::<String>();
     if value.chars().count() > maximum {
-        output.push_str("…");
+        output.push('…');
     }
     output
 }
