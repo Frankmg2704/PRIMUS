@@ -72,6 +72,27 @@ pub fn run_chat(
             continue;
         }
 
+        if let Some(answer) = build_memory_confirmation(prompt) {
+            emit_desktop_event("GENERATION_STARTED");
+            print!("PRIMUS> ");
+            io::stdout().flush()?;
+
+            if persist_chat_turn(conn, prompt, &answer) {
+                println!("{answer}");
+                history.push(ChatMessage::new("user", prompt));
+                history.push(ChatMessage::new("assistant", answer));
+                if history.len() > MAX_HISTORY_MESSAGES {
+                    let remove = history.len() - MAX_HISTORY_MESSAGES;
+                    history.drain(0..remove);
+                }
+            } else {
+                println!("No pude guardar ese dato en la memoria local. Revisa el registro e inténtalo de nuevo.");
+            }
+
+            emit_desktop_event("GENERATION_FINISHED");
+            continue;
+        }
+
         let messages = assemble_chat_messages(
             make_system_prompt(),
             build_context_messages(conn, prompt)?,
