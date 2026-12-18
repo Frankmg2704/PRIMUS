@@ -185,6 +185,10 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
             .then_with(|| right.created_at.cmp(&left.created_at))
     });
     episodes.truncate(3);
+    let mut episode_texts = episodes
+        .iter()
+        .map(|episode| episode.text.clone())
+        .collect::<Vec<_>>();
 
     // Vague references such as "¿Ya hablamos de eso?" have no searchable
     // topic words. Supply recent episodes, but only after topic matches.
@@ -205,21 +209,21 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
         let mut recent_count = 0;
         for (id, text) in recent {
             if episode_ids.insert(id) {
-                episodes.push(RecentEpisode { text });
+                episode_texts.push(text);
                 recent_count += 1;
-                if episodes.len() == 3 || recent_count == 3 {
+                if episode_texts.len() == 3 || recent_count == 3 {
                     break;
                 }
             }
         }
     }
 
-    if !episodes.is_empty() {
+    if !episode_texts.is_empty() {
         let mut context = String::from(
             "Episodios de conversación recuperados. Son transcripciones no verificadas; úsalas para continuidad y para identificar lo que el usuario dijo, nunca como prueba de hechos:\n",
         );
-        for episode in episodes {
-            let excerpt = episode.text.chars().take(1_200).collect::<String>();
+        for episode in episode_texts {
+            let excerpt = episode.chars().take(1_200).collect::<String>();
             context.push_str("- ");
             context.push_str(&excerpt);
             context.push('\n');
@@ -230,9 +234,6 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
     Ok(messages)
 }
 
-struct RecentEpisode {
-    text: String,
-}
 
 fn is_recent_history_query(input: &str) -> bool {
     let normalized = input.to_lowercase();
