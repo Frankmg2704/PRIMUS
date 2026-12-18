@@ -83,19 +83,19 @@
 - [x] Prototype deterministic read-only reflection proposals for evidence gaps, contradictions, candidate procedures, aged curated evidence and exact duplicates.
 - [x] Add a CLI/desktop queue for pending user requests and a bounded response-intake action. Supplied text remains explicitly untrusted and separate from curated evidence until reviewed.
 - [ ] Complete manual interactive Windows acceptance of the request queue and response handoff.
-- [ ] Generate candidate questions from blocking unknowns, contradictions, stale claims and recurring failures.
+- [ ] Generate candidate questions from blocking unknowns, contradictions, stale claims and recurring failures (prototype on \\`feature/curiosity-question-generation\\`; pending CI and integration).
 - [ ] Implement bounded research workers with explicit capability/permission gates; no network/model use by default.
 - [ ] Implement resumable reflection/consolidation with evidence-gated proposals.
 - [ ] Measure useful discoveries per CPU-second and per model call, and test no-progress/runaway conditions.
 
 **Exit criteria:** curiosity leads to measurable learning progress under enforced limits; user decisions and their provenance are auditable and idempotent; reflection is evidence-gated.
 ## Phase 5 — Model adapters and applications
-**Status:** First Qwen3.5 CLI integration and Windows desktop shell are implemented and Windows CI-validated; reference-PC inference and interactive desktop acceptance remain open. The next chat-layer priority is bounded multi-delivery long-form responses.
+**Status:** First Qwen3.5 CLI integration, Windows desktop shell, and bounded multi-delivery long-form responses are implemented and Windows CI-validated; reference-PC inference and interactive desktop acceptance remain open.
 
 - [x] Add an initial `primus chat --model` path that manages a pinned llama.cpp CPU companion process.
 - [x] Enforce CPU-only runtime settings and loopback-only server binding.
 - [x] Persist chat turns as unverified episodes and use only evidence-approved claims as trusted memory context.
-- [ ] Implement model-independent long-form response delivery: approximately 400 words per delivery, 1,200 words total by default, configurable limits, continuation without repetition, reliable completion detection, progressive display, and cancellation. Use compact continuation state rather than resending the full transcript.
+- [x] Implement model-independent long-form response delivery: approximately 400 words per delivery, 1,200 words total by default, configurable limits, continuation without repetition, reliable completion detection, progressive display, and cancellation. Use compact continuation state rather than resending the full transcript (PR #17; squash commit \\`fbead5d\\`).
 - [ ] Define a stable, replaceable model adapter contract and capability negotiation.
 - [ ] Load Qwen3.5-0.8B Q4_K_M and verify a real response on H81M-CT / i3-4170 / 8 GB.
 - [ ] Benchmark 2K vs 4K context and 2 vs 4 CPU threads on reference hardware; record startup, token speed, CPU/RAM and thermal behaviour. No GPU offload.
