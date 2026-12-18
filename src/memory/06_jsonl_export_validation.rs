@@ -86,7 +86,7 @@ pub fn export_jsonl_database(conn: &Connection, destination: impl AsRef<Path>) -
                 "SELECT id, status, created_at_ms, updated_at_ms,
                         max_compute_units, max_wall_time_ms, max_model_calls, max_evidence_items,
                         used_compute_units, used_wall_time_ms, used_model_calls, used_evidence_items,
-                        max_queue, max_jobs, dispatched_jobs, max_depth, version, policy_json
+                        max_queue, max_jobs, dispatched_jobs, max_depth, version, policy_json, policy_version
                  FROM curiosity_sessions ORDER BY created_at_ms ASC, id ASC",
             )?;
             let mut rows = statement.query([])?;
@@ -100,7 +100,7 @@ pub fn export_jsonl_database(conn: &Connection, destination: impl AsRef<Path>) -
                     used_model_calls: row.get(10)?, used_evidence_items: row.get(11)?,
                     max_queue: row.get(12)?, max_jobs: row.get(13)?,
                     dispatched_jobs: row.get(14)?, max_depth: row.get(15)?,
-                    version: row.get(16)?, policy_json: row.get(17)?,
+                    version: row.get(16)?, policy_json: row.get(17)?, policy_version: row.get(18)?,
                 };
                 write_jsonl_line(&mut writer, &JsonlLine::CuriositySession(record), Some(&mut digest))?;
             }
