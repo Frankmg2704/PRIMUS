@@ -1,6 +1,6 @@
 # ADR-0019: Deterministic curiosity question generation
 
-**Status:** Prototype implemented on `feature/curiosity-question-generation`; pending CI validation and integration.  
+**Status:** Implemented and integrated into `develop` through PR #18 (squash commit `7dae77c`). Windows Rust CI, CLI/LAB-001 model-free smoke pilot, Qwen inference, and Windows installer workflows passed. Manual desktop acceptance remains pending.  
 **Date:** 2026-12-18  
 **Depends on:** ADR-0011 bounded curiosity scheduler, ADR-0012 durable curiosity jobs, ADR-0013 deterministic reflection proposals.
 
@@ -40,11 +40,11 @@ No model, network, browser, shell, research worker, evidence promotion, or memor
 
 ## Validation
 
-- Test mapping for evidence gaps, contradictions, stale evidence, and procedure uncertainty.
-- Test recurring failures require repeated `failed` jobs with the same dedupe key.
-- Test cancellation and interruption do not count as failures.
-- Test deterministic output, stable IDs, TTL, candidate validation, truncation, and read-only audit invariance.
-- Run formatting, all Rust tests, Clippy with warnings denied, Windows release build, and installer workflow.
+- Unit coverage verifies mapping for evidence gaps, contradictions, stale evidence, and procedure uncertainty.
+- Recurring-failure questions require repeated `failed` jobs with the same dedupe key; cancellation and interruption do not count.
+- Deterministic output, stable IDs, TTL, candidate validation, truncation, and read-only audit invariance are tested.
+- PR #18 Windows CI passed formatting, all Rust tests, Clippy with warnings denied, release build, CLI smoke/benchmark, LAB-001 simulator and model-free smoke pilot.
+- Qwen inference and Windows installer workflows passed. Full multi-seed LAB-001 was skipped as optional; manual desktop visual acceptance remains pending.
 
 ## Non-goals
 
