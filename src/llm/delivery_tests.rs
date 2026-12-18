@@ -93,6 +93,7 @@
             300,
             128,
             Duration::from_secs(10),
+            Duration::from_secs(20),
             &AtomicBool::new(false),
             |messages, _, _| {
                 calls += 1;
@@ -109,7 +110,7 @@
                     })
                 }
             },
-            |_, _| {},
+            |_, _, _| {},
         ).unwrap();
         assert_eq!(calls, 2);
         assert!(result.completed);
@@ -129,12 +130,13 @@
             150,
             512,
             Duration::from_secs(10),
+            Duration::from_secs(20),
             &AtomicBool::new(false),
-            |_, _| Ok(ChatCompletion {
+            |_, _, _| Ok(ChatCompletion {
                 content: text.clone(),
                 finish_reason: CompletionFinishReason::Stop,
             }),
-            |_, _| {},
+            |_, _, _| {},
         ).unwrap();
         assert_eq!(count_response_words(&result.answer), 150);
         assert!(result.limit_reached);
@@ -151,15 +153,16 @@
             300,
             128,
             Duration::from_secs(10),
+            Duration::from_secs(20),
             &AtomicBool::new(false),
-            |_, _| {
+            |_, _, _| {
                 calls += 1;
                 Ok(ChatCompletion {
                     content: "Contenido disponible.".to_owned(),
                     finish_reason: CompletionFinishReason::Unknown,
                 })
             },
-            |_, _| {},
+            |_, _, _| {},
         ).unwrap();
         assert_eq!(calls, 1);
         assert!(!result.completed);
@@ -176,15 +179,16 @@
             1200,
             128,
             Duration::from_secs(10),
+            Duration::from_secs(20),
             &AtomicBool::new(false),
-            |_, _| {
+            |_, _, _| {
                 calls += 1;
                 Ok(ChatCompletion {
                     content: format!("Entrega{calls}"),
                     finish_reason: CompletionFinishReason::Length,
                 })
             },
-            |_, _| {},
+            |_, _, _| {},
         ).unwrap();
         assert_eq!(calls, MAX_DELIVERY_CALLS);
         assert!(result.limit_reached);
@@ -203,14 +207,14 @@
             Duration::from_secs(10),
             Duration::ZERO,
             &AtomicBool::new(false),
-            |_, _| {
+            |_, _, _| {
                 calls += 1;
                 Ok(ChatCompletion {
                     content: "No debería generarse.".to_owned(),
                     finish_reason: CompletionFinishReason::Stop,
                 })
             },
-            |_, _| {},
+            |_, _, _| {},
         ).unwrap();
         assert_eq!(calls, 0);
         assert!(result.limit_reached);
@@ -231,14 +235,14 @@
             Duration::from_secs(10),
             Duration::from_secs(20),
             &cancel,
-            |_, _| {
+            |_, _, _| {
                 calls += 1;
                 Ok(ChatCompletion {
                     content: "No debería ejecutarse.".to_owned(),
                     finish_reason: CompletionFinishReason::Stop,
                 })
             },
-            |_, _| {},
+            |_, _, _| {},
         ).unwrap();
         assert_eq!(calls, 0);
         assert!(result.cancelled);
@@ -256,15 +260,16 @@
             300,
             128,
             Duration::from_secs(10),
+            Duration::from_secs(20),
             &cancel,
-            |_, _| {
+            |_, _, _| {
                 calls += 1;
                 Ok(ChatCompletion {
                     content: "Primera entrega ya visible para el usuario.".to_owned(),
                     finish_reason: CompletionFinishReason::Length,
                 })
             },
-            |_, _| cancel.store(true, Ordering::SeqCst),
+            |_, _, _| cancel.store(true, Ordering::SeqCst),
         ).unwrap();
         assert_eq!(calls, 1);
         assert!(result.cancelled);
