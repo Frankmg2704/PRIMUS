@@ -14,7 +14,7 @@
 
 ## 0. Current integration checkpoint — 2026-12-18
 
-**Integrated branch:** \`develop\` now contains the desktop controls/installer, deterministic backend memory capture, conversational recall and provenance protection, plus durable request-only curiosity. \`main\` remains untouched and release-only.
+**Integrated branch:** `develop` contains desktop controls/installer, deterministic backend memory capture, conversational recall/provenance, durable request-only curiosity, bounded progressive chat responses (PR #17), and deterministic curiosity-question generation (PR #18). `main` remains untouched and release-only.
 
 ### Conversational memory / retrieval
 
@@ -28,7 +28,7 @@
 
 ### Curiosity and durable user handoff
 
-- Curiosity remains request-only for missing information: it asks the user/host; it has no autonomous browser, HTTP, search, shell, external-tool or research-worker execution.
+- Curiosity can now generate bounded deterministic question candidates from reflection signals and repeated explicit failures (PR #18, ADR-0019). It remains request-only for external information: no autonomous browser, HTTP, search, shell, external-tool or research-worker execution.
 - \`ResearchRequest\` is now durable in SQLite schema v4 through PR #11 (squash merge commit \`de08cbc5c5804e2bed033af0bca64184c1b73cc3ddd5515b4bccd6f287de2115\`).
 - Each request stores its candidate, question, rationale, creation/expiry, current status, update timestamp and version.
 - State transitions are terminal and auditable: \`pending -> supplied | declined | expired\`. Request identity/content cannot be rewritten, request/event rows cannot be deleted, and decision events cannot be updated.
@@ -57,11 +57,20 @@
 
 ### Remaining work and manual acceptance
 
-- ResearchRequest has a model-independent persistence API but no CLI/desktop queue or user-response intake flow yet.
-- A supplied response is not yet stored as a bounded untrusted content object; the current transition records only the decision event.
+- ResearchRequest has model-independent durable persistence. The roadmap currently marks a CLI/desktop queue and bounded response-intake action implemented, but older checkpoint notes conflict; inspect the current CLI/desktop source and run manual acceptance before treating that path as verified.
+- Supplied information must remain explicitly untrusted and separate from curated evidence; verify whether the current response-intake path persists bounded content or only records the supplied decision.
 - No background expiry worker exists by design; requests become expired when a read/list or explicit expiry call materializes the deadline.
 - Manual PC tests remain: stop/restart and change context/threads, stop during/after generation, close/reopen packaged PRIMUS and recall episodes, and measure CPU/RAM on the i3/16 GB system and older i3/8 GB system.
-- Next: add a small user-facing request queue/response handoff that stores supplied material as explicitly untrusted, with size and provenance limits; then evaluate whether a CPU/storage-bounded semantic index is warranted. Do not promote to \`main\` without explicit release approval.
+- Next: inspect and reconcile the ResearchRequest CLI/desktop queue and untrusted-content intake; then design bounded research workers that operate on local evidence first, with network/model capabilities disabled unless explicitly authorized. Do not promote to `main` without explicit release approval.
+
+
+### Latest verified integration — PR #18 (2026-12-18)
+
+- PR #17 progressive long-form response delivery and PR #18 deterministic curiosity question generation are integrated into `develop`; `main` remains untouched.
+- PR #18 merge commit: `7dae77cb1aa4f4c038e29788963b8666f86541fbe6cf2a804d87a82553f0c659`.
+- Validation on PR head `1e6b34d5bc3661e89e77da853e8f3ee569ca061dc68647ff7206e576dfcc28ac`: Windows Rust format/tests/Clippy/release/CLI smoke and benchmark/LAB-001 simulator/model-free smoke pilot passed; Qwen inference and Windows installer workflows passed.
+- The optional full multi-seed LAB-001 run was skipped. Manual visual acceptance on the owner's PC remains pending; CI results are not target-PC performance measurements.
+- ADR-0019 records the integrated status. The curiosity generator is deterministic, bounded, read-only and does not invoke models, network, research workers, or memory writes.
 
 ## 1. Mission
 
