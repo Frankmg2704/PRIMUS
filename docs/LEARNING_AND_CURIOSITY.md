@@ -30,6 +30,12 @@ Provisional ranking:
 
 This is a testable heuristic, not a scientific law. Bound every job by deadline, compute/model-call budget, evidence depth, action count, duplicate suppression, cooldown, cancellation, and stop conditions. Compare against FIFO, random, uncertainty-only, and user-priority baselines. No always-on inference or web access by default.
 
+### Implementation checkpoint — bounded scheduler slice
+
+A deterministic, model-independent scheduler prototype now exists on `feature/curiosity-engine` under [ADR-0011](DECISIONS/ADR-0011-bounded-curiosity-scheduler.md). It accepts externally proposed candidates, validates normalized signals, ranks by expected value minus bounded cost/risk, suppresses duplicates, applies cooldowns, reserves multi-dimensional session budgets, enforces deadlines/queue/session/depth limits, supports pause/resume, and propagates cooperative cancellation tokens. It records actual resource overruns instead of hiding them.
+
+This is **not yet autonomous curiosity**: it does not generate questions, call a model, access the web, execute tools, persist jobs across restart, or update knowledge. The first implementation is in-memory and runs at most one leased job at a time. Persistent checkpoints and the FIFO/random/uncertainty/user-priority comparison remain separate acceptance gates.
+
 ## Consolidation and promotion
 Consolidation is manual/event-triggered by default: select a small page; exclude quarantined/private/leased records; propose changes; validate against evidence/conflicts; write new versions; preserve parents and decision ledger; record cost/outcome; make jobs resumable and idempotent with backoff. Never silently delete or overwrite durable knowledge.
 
