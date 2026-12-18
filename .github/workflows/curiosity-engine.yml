@@ -2,7 +2,7 @@ name: PRIMUS bounded curiosity scheduler
 
 on:
   push:
-    branches: ["feature/curiosity-engine"]
+    branches: ["feature/curiosity-engine", "integration/next"]
   pull_request:
     branches: ["integration/next"]
   workflow_dispatch:
