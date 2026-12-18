@@ -48,24 +48,24 @@ fn legacy_jsonl_v2_schema_v3_imports_into_current_schema_v4() {
     }
 
     let count_keys = [
-        "schema_migrations",
-        "knowledge",
-        "evidence",
-        "knowledge_evidence",
-        "audit_events",
-        "curiosity_sessions",
-        "curiosity_jobs",
-        "curiosity_cooldowns",
-        "curiosity_job_events",
-        "curiosity_session_events",
+        ("schema_migrations", "schema_migration"),
+        ("knowledge", "knowledge"),
+        ("evidence", "evidence"),
+        ("knowledge_evidence", "knowledge_evidence"),
+        ("audit_events", "audit_event"),
+        ("curiosity_sessions", "curiosity_session"),
+        ("curiosity_jobs", "curiosity_job"),
+        ("curiosity_cooldowns", "curiosity_cooldown"),
+        ("curiosity_job_events", "curiosity_job_event"),
+        ("curiosity_session_events", "curiosity_session_event"),
     ];
-    for key in count_keys {
+    for (count_key, record_type) in count_keys {
         let count = body
             .iter()
-            .filter(|record| record["type"] == key)
+            .filter(|record| record["type"] == record_type)
             .count() as u64;
-        header["counts"][key] = serde_json::json!(count);
-        footer["counts"][key] = serde_json::json!(count);
+        header["counts"][count_key] = serde_json::json!(count);
+        footer["counts"][count_key] = serde_json::json!(count);
     }
 
     let mut digest = Sha256State::new();
