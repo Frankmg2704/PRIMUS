@@ -240,17 +240,30 @@ fn validate_curiosity_references(
     Ok(())
 }
 
-fn validate_all_jsonl_references(
-    sessions: &[JsonlCuriositySession],
-    jobs: &[JsonlCuriosityJob],
-    cooldowns: &[JsonlCuriosityCooldown],
-    job_events: &[JsonlCuriosityJobEvent],
-    session_events: &[JsonlCuriositySessionEvent],
-    audit_events: &[JsonlAuditEvent],
-    knowledge_ids: &HashSet<String>,
-    evidence_ids: &HashSet<String>,
+struct JsonlReferenceValidation<'a> {
+    sessions: &'a [JsonlCuriositySession],
+    jobs: &'a [JsonlCuriosityJob],
+    cooldowns: &'a [JsonlCuriosityCooldown],
+    job_events: &'a [JsonlCuriosityJobEvent],
+    session_events: &'a [JsonlCuriositySessionEvent],
+    audit_events: &'a [JsonlAuditEvent],
+    knowledge_ids: &'a HashSet<String>,
+    evidence_ids: &'a HashSet<String>,
     schema_version: i64,
-) -> Result<()> {
+}
+
+fn validate_all_jsonl_references(input: JsonlReferenceValidation<'_>) -> Result<()> {
+    let JsonlReferenceValidation {
+        sessions,
+        jobs,
+        cooldowns,
+        job_events,
+        session_events,
+        audit_events,
+        knowledge_ids,
+        evidence_ids,
+        schema_version,
+    } = input;
     validate_curiosity_references(sessions, jobs, cooldowns, job_events, session_events)?;
     for event in audit_events {
         match event.entity_type.as_str() {
