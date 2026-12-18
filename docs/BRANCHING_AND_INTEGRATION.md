@@ -53,8 +53,9 @@ Existing feature branches may have different historical bases. Do not rebase or 
 | Branch | Current purpose | Disposition |
 |---|---|---|
 | `main` | Stable baseline | Untouched by development |
-| `integration/next` | Consolidation point | Based on the complete Windows desktop candidate; no learning/curiosity feature branches merged yet |
+| `integration/next` | Consolidation point | Based on the complete Windows desktop candidate; curiosity scheduler and LAB-001 learning work remain isolated; no research feature branch merged yet |
 | `feature/lab001-v04-typed-graph` | Typed procedure-learning experiment | Two task families × three SQLite seeds passed; C0–C4 classifier-control and adversarial tests are under validation |
+| `feature/curiosity-engine` | Bounded curiosity scheduler | Isolated scheduler prototype; Windows CI and policy-baseline evaluation pending |
 | `feature/windows-desktop-installer` | Windows GUI and installer candidate | CI validated; manual target-PC acceptance remains |
 | `feature/qwen35-llama-integration` | Qwen 3.5 / llama.cpp integration | Included in the Windows candidate lineage; target-PC inference/performance remains |
 
