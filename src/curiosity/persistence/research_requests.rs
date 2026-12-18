@@ -303,13 +303,19 @@ fn transition_request(
             event_type,
             actor,
             now_ms,
-            event_details.unwrap_or_else(|| {
-                serde_json::json!({
+            match event_details {
+                Some(mut details) => {
+                    details["from"] = serde_json::json!("pending");
+                    details["to"] = serde_json::json!(next.as_str());
+                    details["requested_transition"] = serde_json::json!(desired.as_str());
+                    details
+                }
+                None => serde_json::json!({
                     "from": "pending",
                     "to": next.as_str(),
                     "requested_transition": desired.as_str()
-                })
-            }),
+                }),
+            },
         )?;
     }
     tx.commit()?;
