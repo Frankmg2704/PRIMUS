@@ -1,14 +1,27 @@
+#[derive(Debug, Clone, Copy)]
+pub struct ChatOptions {
+    pub threads: usize,
+    pub context: usize,
+    pub max_tokens: usize,
+    pub timeout_secs: u64,
+    pub delivery_words: usize,
+    pub max_response_words: usize,
+}
+
 pub fn run_chat(
     conn: &Connection,
     model_path: &Path,
     server_override: Option<&Path>,
-    threads: usize,
-    context: usize,
-    max_tokens: usize,
-    timeout_secs: u64,
-    delivery_words: usize,
-    max_response_words: usize,
+    options: ChatOptions,
 ) -> Result<()> {
+    let ChatOptions {
+        threads,
+        context,
+        max_tokens,
+        timeout_secs,
+        delivery_words,
+        max_response_words,
+    } = options;
     if !(1..=4).contains(&threads) {
         return Err(anyhow!(
             "--threads must be between 1 and 4 for this test profile"
