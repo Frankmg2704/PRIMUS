@@ -63,8 +63,7 @@ impl CuriosityCyclePolicy {
             .checked_mul(self.worker.research.max_evidence_per_record)
             .ok_or_else(|| anyhow!("worker evidence limit overflow"))?;
         if self.questions.estimated_cost.compute_units < minimum_compute
-            || usize::try_from(self.questions.estimated_cost.evidence_items)?
-                < minimum_evidence
+            || usize::try_from(self.questions.estimated_cost.evidence_items)? < minimum_evidence
             || self.questions.estimated_cost.wall_time_ms > self.worker.lease_duration_ms
         {
             return Err(anyhow!(
@@ -112,15 +111,9 @@ pub fn run_local_curiosity_cycle(
 
     let now_unix_seconds = i64::try_from(now_ms / 1_000)?;
     let reflection = propose_reflections(conn, &policy.reflection, now_unix_seconds)?;
-    let recent_jobs =
-        list_recent_curiosity_jobs(conn, session_id, policy.max_recent_jobs)?;
-    let questions = generate_curiosity_questions(
-        conn,
-        &reflection,
-        &recent_jobs,
-        &policy.questions,
-        now_ms,
-    )?;
+    let recent_jobs = list_recent_curiosity_jobs(conn, session_id, policy.max_recent_jobs)?;
+    let questions =
+        generate_curiosity_questions(conn, &reflection, &recent_jobs, &policy.questions, now_ms)?;
 
     let mut enqueued = 0;
     let mut idempotent = 0;
@@ -128,13 +121,7 @@ pub fn run_local_curiosity_cycle(
     for candidate in questions.candidates.iter().cloned() {
         // Candidate IDs are deterministic across repeated snapshots and therefore
         // serve as stable per-session idempotency keys.
-        let result = enqueue_curiosity_job(
-            conn,
-            session_id,
-            &candidate.id,
-            candidate,
-            now_ms,
-        )?;
+        let result = enqueue_curiosity_job(conn, session_id, &candidate.id, candidate, now_ms)?;
         match result.status {
             PersistentEnqueueStatus::Created => enqueued += 1,
             PersistentEnqueueStatus::ExistingIdempotencyKey
