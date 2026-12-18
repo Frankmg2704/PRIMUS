@@ -3,9 +3,7 @@
 //! This module never performs external research, model inference, or memory writes.
 //! Every returned match preserves its epistemic state and evidence provenance.
 
-use crate::{
-    search_records, EvidenceOrigin, EvidenceRelation, EvidenceTrustZone, KnowledgeRecord,
-};
+use crate::{search_records, EvidenceOrigin, EvidenceRelation, EvidenceTrustZone, KnowledgeRecord};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection};
 use serde::Serialize;
@@ -35,19 +33,27 @@ impl Default for LocalResearchPolicy {
 impl LocalResearchPolicy {
     pub fn validate(&self) -> Result<()> {
         if !(1..=12).contains(&self.max_query_terms) {
-            return Err(anyhow!("local research query terms must be between 1 and 12"));
+            return Err(anyhow!(
+                "local research query terms must be between 1 and 12"
+            ));
         }
         if !(1..=20).contains(&self.max_records) {
             return Err(anyhow!("local research records must be between 1 and 20"));
         }
         if !(1..=5).contains(&self.max_evidence_per_record) {
-            return Err(anyhow!("local research evidence limit must be between 1 and 5"));
+            return Err(anyhow!(
+                "local research evidence limit must be between 1 and 5"
+            ));
         }
         if !(1..=4_000).contains(&self.max_record_chars) {
-            return Err(anyhow!("local research record text limit must be between 1 and 4000"));
+            return Err(anyhow!(
+                "local research record text limit must be between 1 and 4000"
+            ));
         }
         if !(1..=1_000).contains(&self.max_excerpt_chars) {
-            return Err(anyhow!("local research excerpt limit must be between 1 and 1000"));
+            return Err(anyhow!(
+                "local research excerpt limit must be between 1 and 1000"
+            ));
         }
         Ok(())
     }
@@ -145,11 +151,8 @@ pub fn run_local_research(
     let mut truncated = records_truncated;
     let mut records = Vec::new();
     for (record, terms) in ranked.into_iter().take(policy.max_records) {
-        let (linked_evidence, evidence_truncated) = list_evidence_bounded(
-            conn,
-            &record.id,
-            policy.max_evidence_per_record,
-        )?;
+        let (linked_evidence, evidence_truncated) =
+            list_evidence_bounded(conn, &record.id, policy.max_evidence_per_record)?;
         truncated |= evidence_truncated;
         records.push(LocalKnowledgeMatch {
             id: record.id,
@@ -215,9 +218,7 @@ fn list_evidence_bounded(
          ORDER BY e.ingested_at ASC, e.id ASC
          LIMIT ?2",
     )?;
-    let rows = statement.query_map(
-        params![knowledge_id, i64::try_from(limit + 1)?],
-        |row| {
+    let rows = statement.query_map(params![knowledge_id, i64::try_from(limit + 1)?], |row| {
             Ok(BoundedLinkedEvidence {
                 evidence: crate::EvidenceRecord {
                     id: row.get(0)?,
@@ -260,19 +261,22 @@ fn extract_focus(question: &str) -> String {
 
 fn extract_terms(focus: &str, maximum: usize) -> Vec<String> {
     const STOP_WORDS: &[&str] = &[
-        "about", "after", "also", "and", "are", "como", "con", "cuando", "cual", "cuales",
-        "de", "del", "desde", "donde", "dos", "el", "ella", "ello", "en", "entre", "era",
-        "es", "esa", "ese", "esta", "este", "esto", "for", "from", "has", "have", "how",
-        "in", "into", "is", "la", "las", "le", "les", "los", "mas", "más", "me", "mi",
-        "mis", "necesita", "no", "of", "on", "or", "para", "pero", "por", "que", "qué",
-        "quien", "quién", "se", "sin", "sobre", "su", "sus", "the", "this", "to", "un",
-        "una", "uno", "what", "when", "which", "who", "why", "with", "y",
+        "about", "after", "also", "and", "are", "como", "con", "cuando", "cual", "cuales", "de",
+        "del", "desde", "donde", "dos", "el", "ella", "ello", "en", "entre", "era", "es", "esa",
+        "ese", "esta", "este", "esto", "for", "from", "has", "have", "how", "in", "into", "is",
+        "la", "las", "le", "les", "los", "mas", "más", "me", "mi", "mis", "necesita", "no", "of",
+        "on", "or", "para", "pero", "por", "que", "qué", "quien", "quién", "se", "sin", "sobre",
+        "su", "sus", "the", "this", "to", "un", "una", "uno", "what", "when", "which", "who",
+        "why", "with", "y",
     ];
     let mut seen = BTreeSet::new();
     let mut terms = Vec::new();
     for token in focus.split(|character: char| !character.is_alphanumeric()) {
         let term = token.to_lowercase();
-        if term.chars().count() < 3 || STOP_WORDS.contains(&term.as_str()) || !seen.insert(term.clone()) {
+        if term.chars().count() < 3
+            || STOP_WORDS.contains(&term.as_str())
+            || !seen.insert(term.clone())
+        {
             continue;
         }
         terms.push(term);
