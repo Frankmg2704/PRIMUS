@@ -10,7 +10,7 @@ fn retrieval_terms(input: &str) -> Vec<String> {
         .split(|character: char| !character.is_alphanumeric())
         .filter(|term| term.chars().count() >= 3)
         .filter(|term| !STOP_WORDS.contains(&term.to_ascii_lowercase().as_str()))
-        .take(5)
+        .take(12)
         .map(str::to_owned)
         .collect()
 }
