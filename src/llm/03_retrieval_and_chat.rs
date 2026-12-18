@@ -366,15 +366,17 @@ fn is_recent_history_query(input: &str) -> bool {
         || normalized.contains("sesion anterior")
 }
 
-fn attribute_recalled_episode(answer: &str, messages: &[ChatMessage]) -> String {
+fn attribute_recalled_episode(answer: &str, messages: &[ChatMessage], user_input: &str) -> String {
     let Some(system_message) = messages.iter().find(|message| message.role == "system") else {
         return answer.to_owned();
     };
 
     const EPISODE_SECTION_LABELS: &[&str] = &[
         "Episodios de conversaciones anteriores encontrados por coincidencia textual.",
+        "Episodios de conversaciones anteriores recuperados por coincidencia textual y ranking léxico.",
         "Episodios de conversación más recientes solicitados por el usuario.",
         "Candidatos de conversaciones recientes sin coincidencia textual.",
+        "Candidatos recientes sin coincidencia léxica.",
     ];
     let episode_start = EPISODE_SECTION_LABELS
         .iter()
@@ -385,16 +387,41 @@ fn attribute_recalled_episode(answer: &str, messages: &[ChatMessage]) -> String 
     };
     let episode_context = &system_message.content[episode_start..];
 
-    // Only normalize an identifier when the model returned the exact same
-    // alphanumeric marker that appears inside retrieved conversation episodes.
-    // A marker found only in approved factual memory is deliberately not handled
-    // here, because that source has a different epistemic status.
+    // Prefer an identifier actually repeated by the model.
     for marker in answer.split(|character: char| {
         !(character.is_alphanumeric() || character == '-' || character == '_')
     }) {
         let has_letters = marker.chars().any(char::is_alphabetic);
         let has_digits = marker.chars().any(|character| character.is_ascii_digit());
         if marker.len() >= 4 && has_letters && has_digits && episode_context.contains(marker) {
+            return format!(
+                "En el episodio de conversación anterior aparece el identificador «{marker}». Este recuerdo refleja lo que se dijo; no confirma que el dato sea verdadero, esté verificado o sea único."
+            );
+        }
+    }
+
+    // Small models can begin an answer but omit the requested code. For an
+    // explicit exact-identifier request only, recover a single unambiguous
+    // alphanumeric marker from the retrieved episode context. Never guess
+    // when the episode contains zero or multiple distinct identifiers.
+    let normalized_question = fold_retrieval_token(user_input);
+    let asks_exact_identifier = normalized_question.contains("identificador exacto")
+        || normalized_question.contains("codigo exacto")
+        || normalized_question.contains("repite literalmente")
+        || normalized_question.contains("dato exacto");
+    if asks_exact_identifier {
+        let mut identifiers = HashSet::new();
+        for marker in episode_context.split(|character: char| {
+            !(character.is_alphanumeric() || character == '-' || character == '_')
+        }) {
+            let has_letters = marker.chars().any(char::is_alphabetic);
+            let has_digits = marker.chars().any(|character| character.is_ascii_digit());
+            if marker.len() >= 4 && has_letters && has_digits {
+                identifiers.insert(marker.to_owned());
+            }
+        }
+        if identifiers.len() == 1 {
+            let marker = identifiers.into_iter().next().unwrap_or_default();
             return format!(
                 "En el episodio de conversación anterior aparece el identificador «{marker}». Este recuerdo refleja lo que se dijo; no confirma que el dato sea verdadero, esté verificado o sea único."
             );
