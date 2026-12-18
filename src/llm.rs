@@ -202,6 +202,13 @@ fn start_server(
     }
 }
 
+fn emit_desktop_event(event: &str) {
+    if std::env::var_os("PRIMUS_DESKTOP_EVENTS").is_some() {
+        println!("\\n[PRIMUS_EVENT:{event}]");
+        let _ = io::stdout().flush();
+    }
+}
+
 fn tail_text(value: &str, max_chars: usize) -> String {
     let chars = value.chars().collect::<Vec<_>>();
     chars
@@ -514,6 +521,7 @@ pub fn run_chat(
     println!("Memoria conversacional: activa y persistente en SQLite.");
 
     let managed = start_server(&server, &model, threads, context)?;
+    emit_desktop_event("MODEL_READY");
     let log_path = managed.log_path.clone();
     let address = managed.address.clone();
     println!("Servidor local iniciado. Escribe /ayuda para ver los comandos.");
@@ -558,6 +566,7 @@ pub fn run_chat(
         messages.extend(history.iter().cloned());
         messages.push(ChatMessage::new("user", prompt));
 
+        emit_desktop_event("GENERATION_STARTED");
         print!("PRIMUS> ");
         io::stdout().flush()?;
         match call_chat(
@@ -581,6 +590,7 @@ pub fn run_chat(
                 println!("Puedes revisar el registro: {}", log_path.display());
             }
         }
+        emit_desktop_event("GENERATION_FINISHED");
     }
 
     println!("\nCerrando el motor local de PRIMUS...");
