@@ -1,0 +1,237 @@
+internal sealed partial class MainWindow : Form
+{
+    private readonly string dataDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "PRIMUS");
+    private string modelDir;
+    private readonly ComboBox models = new ComboBox();
+    private readonly NumericUpDown threads = new NumericUpDown();
+    private readonly NumericUpDown context = new NumericUpDown();
+    private readonly TextBox transcript = new TextBox();
+    private readonly TextBox message = new TextBox();
+    private readonly Button send = new Button();
+    private readonly Button start = new Button();
+    private readonly Button stop = new Button();
+    private readonly Button refresh = new Button();
+    private readonly Label status = new Label();
+    private readonly ProgressBar activity = new ProgressBar();
+    private Process chat;
+    private bool closing;
+    private bool modelReady;
+    public MainWindow()
+    {
+        modelDir = Path.Combine(dataDir, "models");
+        Directory.CreateDirectory(dataDir);
+        Directory.CreateDirectory(modelDir);
+        Text = "PRIMUS";
+        MinimumSize = new Size(720, 520);
+        Size = new Size(900, 680);
+        StartPosition = FormStartPosition.CenterScreen;
+        BuildUi();
+        LoadSettings();
+        RefreshModels();
+        FormClosing += OnClosing;
+    }
+    private void BuildUi()
+    {
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(12),
+            RowCount = 5,
+            ColumnCount = 1
+        };
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        Controls.Add(root);
+        var toolbar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            WrapContents = true
+        };
+        toolbar.Controls.Add(new Label
+        {
+            Text = "Modelo:",
+            AutoSize = true,
+            Margin = new Padding(3, 9, 3, 3)
+        });
+        models.Width = 300;
+        models.DropDownStyle = ComboBoxStyle.DropDownList;
+        toolbar.Controls.Add(models);
+        var openFolder = new Button { Text = "Abrir modelos", AutoSize = true };
+        openFolder.Click += delegate
+        {
+            Directory.CreateDirectory(modelDir);
+            Process.Start("explorer.exe", modelDir);
+        };
+        toolbar.Controls.Add(openFolder);
+        refresh.Text = "Actualizar";
+        refresh.AutoSize = true;
+        refresh.Click += delegate { RefreshModels(); };
+        toolbar.Controls.Add(refresh);
+        toolbar.Controls.Add(new Label
+        {
+            Text = "Hilos:",
+            AutoSize = true,
+            Margin = new Padding(8, 9, 2, 2)
+        });
+        threads.Minimum = 1;
+        threads.Maximum = 4;
+        threads.Width = 48;
+        toolbar.Controls.Add(threads);
+        toolbar.Controls.Add(new Label
+        {
+            Text = "Contexto:",
+            AutoSize = true,
+            Margin = new Padding(8, 9, 2, 2)
+        });
+        context.Minimum = 512;
+        context.Maximum = 8192;
+        context.Increment = 512;
+        context.Width = 72;
+        toolbar.Controls.Add(context);
+        start.Text = "Iniciar modelo";
+        start.AutoSize = true;
+        start.Click += async delegate { await StartChat(); };
+        toolbar.Controls.Add(start);
+        stop.Text = "Detener modelo";
+        stop.AutoSize = true;
+        stop.Enabled = false;
+        stop.Click += async delegate { await StopChat(); };
+        toolbar.Controls.Add(stop);
+        root.Controls.Add(toolbar, 0, 0);
+        transcript.Dock = DockStyle.Fill;
+        transcript.Multiline = true;
+        transcript.ReadOnly = true;
+        transcript.ScrollBars = ScrollBars.Vertical;
+        transcript.Font = new Font("Segoe UI", 10);
+        transcript.BackColor = Color.White;
+        root.Controls.Add(transcript, 0, 1);
+        var entry = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            AutoSize = true
+        };
+        entry.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        entry.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        message.Dock = DockStyle.Fill;
+        message.Multiline = true;
+        message.Height = 58;
+        message.KeyDown += delegate(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter && !e.Shift)
+            {
+                e.SuppressKeyPress = true;
+                SendMessage();
+            }
+        };
+        entry.Controls.Add(message, 0, 0);
+        send.Text = "Enviar";
+        send.Width = 90;
+        send.Height = 58;
+        send.Click += delegate { SendMessage(); };
+        entry.Controls.Add(send, 1, 0);
+        root.Controls.Add(entry, 0, 2);
+        var activityRow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            WrapContents = false
+        };
+        status.Text = "Preparado. Selecciona un modelo GGUF para comenzar.";
+        status.AutoSize = true;
+        status.Margin = new Padding(2, 7, 12, 3);
+        activityRow.Controls.Add(status);
+        activity.Width = 170;
+        activity.Height = 18;
+        activity.Style = ProgressBarStyle.Marquee;
+        activity.MarqueeAnimationSpeed = 28;
+        activity.Visible = false;
+        activityRow.Controls.Add(activity);
+        root.Controls.Add(activityRow, 0, 3);
+        root.Controls.Add(new Label
+        {
+            Text = "IA local · CPU · Tus conversaciones permanecen en este equipo.",
+            AutoSize = true,
+            ForeColor = Color.DimGray,
+            Padding = new Padding(2, 8, 2, 0)
+        }, 0, 4);
+        SetEngineRunning(false);
+        SetGenerating(false);
+    }
+    private void LoadSettings()
+    {
+        threads.Value = 2;
+        context.Value = 2048;
+        string file = Path.Combine(dataDir, "desktop.conf");
+        if (!File.Exists(file))
+            return;
+        foreach (string line in File.ReadAllLines(file))
+        {
+            string[] parts = line.Split(new[] { '=' }, 2);
+            decimal value;
+            if (parts.Length != 2 || !Decimal.TryParse(parts[1], out value))
+                continue;
+            if (parts[0] == "threads")
+                threads.Value = Math.Max(1, Math.Min(4, value));
+            if (parts[0] == "context")
+                context.Value = Math.Max(512, Math.Min(8192, value));
+        }
+    }
+    private void SaveSettings()
+    {
+        File.WriteAllLines(Path.Combine(dataDir, "desktop.conf"), new[]
+        {
+            "threads=" + threads.Value,
+            "context=" + context.Value
+        });
+    }
+    private static string QuoteArgument(string value)
+    {
+        var result = new System.Text.StringBuilder();
+        result.Append('"');
+        int backslashes = 0;
+        foreach (char character in value)
+        {
+            if (character == '\\')
+            {
+                backslashes++;
+                continue;
+            }
+            if (character == '"')
+                result.Append('\\', backslashes * 2 + 1);
+            else
+                result.Append('\\', backslashes);
+            result.Append(character);
+            backslashes = 0;
+        }
+        result.Append('\\', backslashes * 2);
+        result.Append('"');
+        return result.ToString();
+    }
+    private void RefreshModels()
+    {
+        string selected = models.SelectedItem as string;
+        models.Items.Clear();
+        foreach (string file in Directory.GetFiles(modelDir, "*.gguf"))
+            models.Items.Add(file);
+        if (selected != null && models.Items.Contains(selected))
+            models.SelectedItem = selected;
+        else if (models.Items.Count > 0)
+            models.SelectedIndex = 0;
+        if (models.Items.Count == 0)
+        {
+            Append("Copia el modelo .gguf en: " + modelDir + Environment.NewLine);
+            SetStatus("Falta un modelo GGUF.", false);
+        }
+        else if (!modelReady)
+        {
+            SetStatus("Modelo detectado. Listo para iniciar.", false);
+        }
+    }
+}
