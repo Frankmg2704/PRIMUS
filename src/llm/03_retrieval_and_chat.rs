@@ -24,6 +24,7 @@ fn make_system_prompt() -> ChatMessage {
          en esta versión solo puedes conversar y consultar el contexto que PRIMUS te entrega. \
          Las memorias aprobadas pueden apoyar respuestas factuales; los episodios de conversación \
          son solo contexto histórico y no constituyen evidencia de que sus afirmaciones sean ciertas. \
+         No afirmes que PRIMUS carece de memoria persistente: utiliza únicamente los episodios anteriores que aparezcan en el contexto. Si no encuentras un episodio relevante, di que no has podido recuperar ese intercambio en esta consulta; no asegures que nunca existió o que no hay memoria. \
          Nunca conviertas una salida tuya en un hecho verificado por el mero hecho de haberla generado.",
     )
 }
