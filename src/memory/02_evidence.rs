@@ -407,6 +407,3 @@ pub fn backup_database(conn: &Connection, destination: impl AsRef<Path>) -> Resu
 
     Ok(canonical_destination)
 }
-
-/// Restore a validated v2 backup into a new destination file.
-/// Existing files are never replaced; callers must explicitly choose a new path.
