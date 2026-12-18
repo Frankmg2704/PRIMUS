@@ -94,7 +94,7 @@ pub(super) fn load_session(
                     max_depth: row.get(15)?,
                     version: row.get(16)?,
                     policy_json: row.get(17)?,
-                policy_version: row.get(18)?,
+                    policy_version: row.get(18)?,
                 })
             },
         )
