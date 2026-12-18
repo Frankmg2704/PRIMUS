@@ -49,13 +49,14 @@ A procedure is candidate until tested on held-out tasks. If it helps one scope b
 
 The request-only boundary is now represented by an initial `ResearchRequest` model. It converts a curiosity candidate into a bounded user handoff with an expiry and pending/supplied/declined/expired states. It contains no network, browser, search, shell, or external-tool executor. **Current limitation:** this first model is in-memory only; persistence in SQLite, append-only decision history, CLI/desktop presentation, and intake of user-supplied material as untrusted evidence remain unimplemented. See [ADR-0014](DECISIONS/ADR-0014-curiosity-request-only-research.md).
 
-The Qwen chat adapter also has a first conversational-recall improvement:
-- Every user/assistant exchange remains a provisional, unverified `episode` in SQLite.
-- Retrieval searches prior episodes through FTS5, prioritizes exact alphanumeric identifiers, and searches meaningful terms individually so one unhelpful word does not hide a matching topic.
-- Referential phrases such as “¿Eso ya lo hablamos?” can request recent conversation context even when the query has no useful topic keyword.
-- Ordinary topic questions search related earlier episodes rather than relying only on the immediately preceding turn.
-- The system prompt tells Qwen to acknowledge earlier discussion, repeat user-supplied details literally when appropriate, and distinguish recalling what was said from verifying its truth.
+The Qwen chat adapter now has a tested conversational-recall path:
+- Every user/assistant exchange is persisted as a provisional, unverified `episode` in SQLite by the Rust backend. The model does not write to SQLite directly; retrieved episodes are supplied in its context.
+- Retrieval searches prior episodes through FTS5, prioritizes exact alphanumeric identifiers, and searches meaningful terms individually so one unhelpful word does not hide an older matching topic.
+- Explicit referential questions such as “¿Eso ya lo hablamos?” receive up to the three most recent episodes.
+- If lexical retrieval finds no matching episode for an ordinary question, the backend provides at most two recent episodes labelled as **low-confidence candidates**. Qwen is instructed to use them only when the meaning really fits and not to force a relationship.
+- When lexical retrieval does find an older relevant topic, unrelated recent candidates are not added.
+- The system prompt explains that PRIMUS's backend saves every chat turn and retrieves prior episodes; Qwen must not confuse the lack of direct SQLite access with absence of persistent memory. It must also distinguish remembering what was said from verifying whether it is true.
 
-Regression tests cover same-session retrieval, a previous-conversation question, referential follow-up, topic retrieval after an unrelated later exchange, and retrieval after closing/reopening the SQLite connection. These tests establish that the relevant episode enters the prompt context; they do **not** prove that every paraphrase is semantically understood by the model.
+Regression tests cover same-session retrieval, prior-session retrieval, referential follow-up, older-topic retrieval after an unrelated later exchange, SQLite reopen, and paraphrase fallback without shared lexical terms. The Windows CI model-backed test launches a first Qwen process to memorize `NARANJA-731`, exits it, launches a **fresh second process** using the same database, and asks “¿Cómo bautizamos esa pieza?”—without repeating the original search terms. Qwen returned the exact identifier; SQLite doctor reported `schema_version=3`, `sqlite_integrity=ok`, and `fts5_integrity=ok`.
 
-**Known limit:** recall is currently lexical FTS5 plus temporal/referential cues, not embedding-based semantic retrieval. A paraphrase with no shared meaningful terms and no referential cue may still fail to find an older topic. Optional embeddings or a separate model-independent topic index require their own measured resource/quality gate; they are not a mandatory dependency.
+**Known limit:** this is bounded conversational recall, not full semantic search over the entire archive. The fallback only exposes the two most recent episodes when lexical retrieval misses; an older discussion phrased with completely different words can still be missed if it is not among those candidates. A future optional model-independent embedding/topic index needs its own measured CPU/RAM/storage/quality gate; it is not a mandatory dependency for the current lightweight baseline.
