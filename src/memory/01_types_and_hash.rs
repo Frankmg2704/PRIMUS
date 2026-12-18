@@ -206,7 +206,7 @@ pub struct LinkedEvidence {
     pub relation: EvidenceRelation,
 }
 
-const JSONL_FORMAT_VERSION: u32 = 1;
+const JSONL_FORMAT_VERSION: u32 = 2;
 const MAX_JSONL_FILE_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_JSONL_LINE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_JSONL_RECORDS: usize = 200_000;
@@ -219,6 +219,16 @@ struct JsonlCounts {
     evidence: u64,
     knowledge_evidence: u64,
     audit_events: u64,
+    #[serde(default)]
+    curiosity_sessions: u64,
+    #[serde(default)]
+    curiosity_jobs: u64,
+    #[serde(default)]
+    curiosity_cooldowns: u64,
+    #[serde(default)]
+    curiosity_job_events: u64,
+    #[serde(default)]
+    curiosity_session_events: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -296,6 +306,92 @@ struct JsonlAuditEvent {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct JsonlCuriositySession {
+    id: String,
+    status: String,
+    created_at_ms: i64,
+    updated_at_ms: i64,
+    max_compute_units: i64,
+    max_wall_time_ms: i64,
+    max_model_calls: i64,
+    max_evidence_items: i64,
+    used_compute_units: i64,
+    used_wall_time_ms: i64,
+    used_model_calls: i64,
+    used_evidence_items: i64,
+    max_queue: i64,
+    max_jobs: i64,
+    dispatched_jobs: i64,
+    max_depth: i64,
+    version: i64,
+    policy_json: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlCuriosityJob {
+    id: String,
+    session_id: String,
+    parent_job_id: Option<String>,
+    idempotency_key: String,
+    dedupe_key: String,
+    question: String,
+    origin: String,
+    candidate_json: String,
+    score: f64,
+    state: String,
+    estimated_compute_units: i64,
+    estimated_wall_time_ms: i64,
+    estimated_model_calls: i64,
+    estimated_evidence_items: i64,
+    actual_compute_units: Option<i64>,
+    actual_wall_time_ms: Option<i64>,
+    actual_model_calls: Option<i64>,
+    actual_evidence_items: Option<i64>,
+    created_at_ms: i64,
+    updated_at_ms: i64,
+    deadline_ms: i64,
+    lease_token: Option<String>,
+    lease_expires_at_ms: Option<i64>,
+    cancel_requested: i64,
+    result_json: Option<String>,
+    error_code: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlCuriosityCooldown {
+    session_id: String,
+    dedupe_key: String,
+    expires_at_ms: i64,
+    reason: String,
+    last_job_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlCuriosityJobEvent {
+    event_id: String,
+    job_id: String,
+    event_type: String,
+    actor: String,
+    occurred_at_ms: i64,
+    details_json: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlCuriositySessionEvent {
+    event_id: String,
+    session_id: String,
+    event_type: String,
+    actor: String,
+    occurred_at_ms: i64,
+    details_json: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct JsonlFooter {
     counts: JsonlCounts,
     sha256: String,
@@ -309,6 +405,11 @@ enum JsonlLine {
     Knowledge(JsonlKnowledge),
     Evidence(JsonlEvidence),
     KnowledgeEvidence(JsonlKnowledgeEvidence),
+    CuriositySession(JsonlCuriositySession),
+    CuriosityJob(JsonlCuriosityJob),
+    CuriosityCooldown(JsonlCuriosityCooldown),
+    CuriosityJobEvent(JsonlCuriosityJobEvent),
+    CuriositySessionEvent(JsonlCuriositySessionEvent),
     AuditEvent(JsonlAuditEvent),
     Footer(JsonlFooter),
 }
@@ -320,6 +421,11 @@ struct ValidatedJsonl {
     evidence: Vec<JsonlEvidence>,
     links: Vec<JsonlKnowledgeEvidence>,
     audit_events: Vec<JsonlAuditEvent>,
+    curiosity_sessions: Vec<JsonlCuriositySession>,
+    curiosity_jobs: Vec<JsonlCuriosityJob>,
+    curiosity_cooldowns: Vec<JsonlCuriosityCooldown>,
+    curiosity_job_events: Vec<JsonlCuriosityJobEvent>,
+    curiosity_session_events: Vec<JsonlCuriositySessionEvent>,
 }
 
 #[derive(Clone)]
