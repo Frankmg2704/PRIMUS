@@ -14,6 +14,41 @@ pub fn enqueue_curiosity_job(
     candidate: CuriosityCandidate,
     now_ms: u64,
 ) -> Result<PersistentEnqueueResult> {
+    enqueue_curiosity_job_internal(conn, session_id, idempotency_key, candidate, now_ms, None)
+}
+
+pub fn retry_interrupted_curiosity_job(
+    conn: &Connection,
+    parent_job_id: &str,
+    idempotency_key: &str,
+    now_ms: u64,
+) -> Result<PersistentEnqueueResult> {
+    let parent = load_job(conn, parent_job_id)?
+        .ok_or_else(|| anyhow!("interrupted curiosity parent job does not exist"))?;
+    if parent.state != super::super::super::persistence_types::PersistedJobState::Interrupted {
+        return Err(anyhow!("only interrupted curiosity jobs can be retried"));
+    }
+    let mut candidate = parent.candidate.clone();
+    candidate.id = Uuid::new_v4().to_string();
+    candidate.created_at_ms = now_ms;
+    enqueue_curiosity_job_internal(
+        conn,
+        &parent.session_id,
+        idempotency_key,
+        candidate,
+        now_ms,
+        Some(parent_job_id),
+    )
+}
+
+fn enqueue_curiosity_job_internal(
+    conn: &Connection,
+    session_id: &str,
+    idempotency_key: &str,
+    candidate: CuriosityCandidate,
+    now_ms: u64,
+    parent_job_id: Option<&str>,
+) -> Result<PersistentEnqueueResult> {
     if idempotency_key.trim().is_empty() || idempotency_key.len() > 128 {
         return Err(anyhow!(
             "idempotency key is required and must be at most 128 bytes"
@@ -40,6 +75,15 @@ pub fn enqueue_curiosity_job(
     };
     if session.state != PersistedSessionState::Active {
         return Err(anyhow!("curiosity session is not active"));
+    }
+    if let Some(parent_id) = parent_job_id {
+        let parent = load_job(&tx, parent_id)?
+            .ok_or_else(|| anyhow!("curiosity retry parent does not exist"))?;
+        if parent.session_id != session_id
+            || parent.state != super::super::super::persistence_types::PersistedJobState::Interrupted
+        {
+            return Err(anyhow!("curiosity retry parent must be interrupted in the same session"));
+        }
     }
     candidate.validate(session.max_depth).map_err(anyhow)?;
     if candidate.created_at_ms > now_ms || candidate.deadline_ms <= now_ms {
@@ -111,10 +155,11 @@ pub fn enqueue_curiosity_job(
             estimated_compute_units, estimated_wall_time_ms,
             estimated_model_calls, estimated_evidence_items,
             created_at_ms, updated_at_ms, deadline_ms
-         ) VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, ?7, ?8, 'queued', ?9, ?10, ?11, ?12, ?13, ?13, ?14)",
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'queued', ?10, ?11, ?12, ?13, ?14, ?14, ?15)",
         params![
             job_id,
             session_id,
+            parent_job_id,
             idempotency_key,
             candidate.dedupe_key,
             candidate.question,
@@ -135,7 +180,7 @@ pub fn enqueue_curiosity_job(
         "job_queued",
         "host",
         now_ms,
-        json!({ "score": score, "idempotency_key": idempotency_key }),
+        json!({ "score": score, "idempotency_key": idempotency_key, "parent_job_id": parent_job_id }),
     )?;
     tx.commit()?;
     Ok(PersistentEnqueueResult {
