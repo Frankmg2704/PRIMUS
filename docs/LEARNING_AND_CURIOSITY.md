@@ -74,5 +74,5 @@ A narrow Rust response safeguard is now being implemented on `fix/conversation-p
 - It leaves ordinary answers unchanged, does not invent identifiers absent from the episode, and does not relabel identifiers that appear only in approved factual memory.
 - It does not promote the episode to a fact or change its provisional lifecycle.
 
-Regression tests cover exact episode match, replacing unsupported certainty claims, absent identifiers, approved-fact-only context, and ordinary answers. The real Qwen cross-session test must pass with this safeguard before the change is considered validated.
+Regression tests cover exact episode match, replacing unsupported certainty claims, absent identifiers, approved-fact-only context, and ordinary answers. Rust CI runs 50337419236 (push) and 50337490766 (PR) passed. Windows workflow 50337490679 passed both the installer and real Qwen inference jobs. The fresh second process returned the deterministic provenance response: «En el episodio de conversación anterior aparece el identificador NARANJA-731. Este recuerdo refleja lo que se dijo; no confirma que el dato sea verdadero, esté verificado o sea único.» The uploaded Qwen transcript is artifact 17243549869; the Windows installer is artifact 17245660512.
 
