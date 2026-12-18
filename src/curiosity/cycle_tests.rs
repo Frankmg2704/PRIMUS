@@ -124,7 +124,7 @@ fn one_cycle_generates_enqueues_and_executes_at_most_one_local_job() {
         assert_eq!(persisted.state, PersistedJobState::Completed);
         let result: serde_json::Value =
             serde_json::from_str(persisted.result_json.as_deref().unwrap()).unwrap();
-        assert_eq!(result["commit_eligible"], false);
+        assert!(!result["commit_eligible"].as_bool().unwrap());
     }
     assert_ne!(first.id, second.id);
 }
