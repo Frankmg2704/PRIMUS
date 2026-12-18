@@ -3,11 +3,12 @@
 **Tagline:** Autonomous Learning Intelligence  
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
-**State last updated:** 2026-12-17  
-**Current work branch:** `feature/qwen35-llama-integration`  
+**State last updated:** 2026-12-18  
+**Current work branch:** `feature/curiosity-engine`  
 **Validated memory-core baseline:** `stable/v0.1.0-memory-core`  
 **Memory implementation branch:** `prototype/desktop-core`  
-**Main branch:** `main` (keep stable)
+**Integration branch:** `integration/next` (staged consolidation)  
+**Main branch:** `main` (release-only; keep stable)
 
 > This file is the project's durable working memory. Read it at the start of every new work session. Update it before ending a meaningful task. Conversation history is not the source of truth.
 
@@ -168,3 +169,15 @@ The memory foundation and the first three-seed LAB-001 evaluation are green in W
 - **Not yet verified:** loading the actual GGUF and generating a response on the H81M-CT / i3-4170 / 8 GB reference PC; memory/RAM, startup, token speed and thermal behaviour. GitHub CI validated the runtime binary and CLI entry point, not an actual model inference session.
 - **Release status:** test candidate only. Do not create `stable/v0.2.0-qwen35-cpu` or merge this feature branch into `main` until actual local model startup, Spanish response, restart persistence, and resource measurements are reviewed.
 - Next: the user tests the bundled app on the reference PC; then fix any runtime issues and continue LAB-001 v0.4 on its separate research/implementation lane.
+
+
+## 9. Curiosity scheduler development checkpoint — 2026-12-18
+
+- Active isolated branch: `feature/curiosity-engine`, based on `integration/next`.
+- Branching and integration policy: `docs/BRANCHING_AND_INTEGRATION.md` on `integration/next`. Feature work is isolated and enters `integration/next) only through reviewed PRs; `main` remains release-only.
+- ADR-0011 defines the first bounded curiosity scheduler slice.
+- Implemented deterministic candidate scoring, normalized signal validation, stable tie-breaking, deduplication, cooldowns, queue limits, deadlines, depth limits, one active lease, session job caps, multi-dimensional budget reservation/reconciliation, pause/resume, and cooperative cancellation.
+- Scheduler core is in-memory only. It does not generate questions, call a model, access the network, execute tools, persist jobs, or update durable knowledge.
+- Unit tests cover ranking, duplicate/cooldown, budget reservation, cancellation, pause/resume, expiry, session limits, overrun accounting, invalid candidates, queue thresholds, and mismatched completion handling.
+- CI workflow: `.github/workflows/curiosity-engine.yml`; current test status must be checked against its latest GitHub Actions run before calling the slice validated.
+- Next: pass Windows CI, add a deterministic evaluation against FIFO/random/uncertainty/user-priority schedulers, then design persistent job/checkpoint storage through a separate ADR before enabling workers.
