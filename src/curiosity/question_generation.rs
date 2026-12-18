@@ -563,7 +563,8 @@ mod tests {
         let conn = open_database(temp.path().join("failure-bounds.db")).unwrap();
         let mut old = failed_job("old", "same", PersistedJobState::Failed);
         old.updated_at_ms = 100;
-        let fresh = failed_job("fresh", "same", PersistedJobState::Failed);
+        let mut fresh = failed_job("fresh", "same", PersistedJobState::Failed);
+        fresh.updated_at_ms = 450;
         let mut duplicate = fresh.clone();
         duplicate.id = fresh.id.clone();
         let generated = generate_curiosity_questions(
