@@ -190,3 +190,49 @@ fn persistent_curiosity_survives_portable_jsonl_export_and_import() {
     );
     assert!(job.lease_token.is_none());
 }
+
+
+#[test]
+fn expired_lease_requires_explicit_child_retry_and_rejects_stale_worker() {
+    let temp = tempfile::tempdir().unwrap();
+    let db_path = temp.path().join("curiosity-recovery.db");
+    let conn = crate::open_database(&db_path).unwrap();
+    create_curiosity_session(&conn, &persisted_session_config("session-recovery")).unwrap();
+
+    let parent = enqueue_curiosity_job(
+        &conn,
+        "session-recovery",
+        "recovery-parent",
+        candidate("recovery-parent", "recovery-key"),
+        20,
+    ).unwrap().job.unwrap();
+    let lease = lease_next_curiosity_job(&conn, "session-recovery", 21, 50)
+        .unwrap().unwrap();
+    assert_eq!(lease.id, parent.id);
+    assert_eq!(crate::recover_expired_curiosity_leases(&conn, 72).unwrap(), 1);
+    let interrupted = get_curiosity_job(&conn, &parent.id).unwrap().unwrap();
+    assert_eq!(interrupted.state, PersistedJobState::Interrupted);
+    assert!(interrupted.lease_token.is_none());
+    assert!(lease_next_curiosity_job(&conn, "session-recovery", 73, 50).unwrap().is_none());
+
+    assert!(finish_curiosity_job(
+        &conn,
+        &parent.id,
+        lease.lease_token.as_deref().unwrap(),
+        CuriosityOutcome::UsefulResult,
+        lease.estimated_cost,
+        Some(r#"{"late":true}"#),
+        74,
+    ).is_err());
+
+    let retry = retry_interrupted_curiosity_job(&conn, &parent.id, "recovery-child", 1_073)
+        .unwrap();
+    assert_eq!(retry.status, PersistentEnqueueStatus::Created);
+    let child = retry.job.unwrap();
+    assert_ne!(child.id, parent.id);
+    assert_eq!(child.parent_job_id.as_deref(), Some(parent.id.as_str()));
+    assert_eq!(child.state, PersistedJobState::Queued);
+    let retry_lease = lease_next_curiosity_job(&conn, "session-recovery", 1_074, 500)
+        .unwrap().unwrap();
+    assert_eq!(retry_lease.id, child.id);
+}
