@@ -4,7 +4,7 @@
 **Subheading:** Persistent memory · Curiosity · Self-improvement  
 **Repository:** https://github.com/Frankmg2704/PRIMUS  
 **State last updated:** 2026-12-18  
-**Current work branch:** `docs/research-request-v4-checkpoint`  
+**Current work branch:** `feature/bounded-local-research`  
 **Validated memory-core baseline:** `stable/v0.1.0-memory-core`  
 **Memory implementation branch:** `prototype/desktop-core`  
 **Integration branch:** `develop` (staged consolidation; only validated work is merged here)  
@@ -57,11 +57,11 @@
 
 ### Remaining work and manual acceptance
 
-- ResearchRequest has model-independent durable persistence. The roadmap currently marks a CLI/desktop queue and bounded response-intake action implemented, but older checkpoint notes conflict; inspect the current CLI/desktop source and run manual acceptance before treating that path as verified.
-- Supplied information must remain explicitly untrusted and separate from curated evidence; verify whether the current response-intake path persists bounded content or only records the supplied decision.
+- ResearchRequest has model-independent durable persistence, CLI list/show/supply/decline commands, and a Windows desktop queue. Supplied responses are capped at 8,000 bytes/5,000 characters and retained in append-only request history as untrusted text; they are not parsed, promoted, or added to answerable memory.
+- The CLI tests verify that a supplied response is visible in request history with `trust_state=untrusted` and that no knowledge row is created. Manual interactive desktop acceptance remains pending.
 - No background expiry worker exists by design; requests become expired when a read/list or explicit expiry call materializes the deadline.
-- Manual PC tests remain: stop/restart and change context/threads, stop during/after generation, close/reopen packaged PRIMUS and recall episodes, and measure CPU/RAM on the i3/16 GB system and older i3/8 GB system.
-- Next: inspect and reconcile the ResearchRequest CLI/desktop queue and untrusted-content intake; then design bounded research workers that operate on local evidence first, with network/model capabilities disabled unless explicitly authorized. Do not promote to `main` without explicit release approval.
+- Manual PC tests remain: stop/restart and change context/threads, stop during/after generation, use the request queue/response handoff, close/reopen packaged PRIMUS and recall episodes, and measure CPU/RAM on the reference H81M-CT / i3-4170 / 8 GB system.
+- Next: complete the bounded local evidence research engine (ADR-0020) and connect it to durable curiosity job leases, cancellation, and session budgets in a separate validated slice. External research remains disabled unless a separate capability is explicitly authorized. Do not promote to `main` without explicit release approval.
 
 
 ### Latest verified integration — PR #18 (2026-12-18)
