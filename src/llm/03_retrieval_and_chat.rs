@@ -91,10 +91,10 @@ fn build_memory_confirmation(input: &str) -> Option<String> {
     }
 
     let value = value
-        .split(['.', '!', '?', '\\n'])
+        .split(['.', '!', '?', '\n'])
         .next()?
         .trim_matches(|character: char| {
-            matches!(character, ':' | ';' | ',' | '"' | '\\'' | '«' | '»')
+            matches!(character, ':' | ';' | ',' | '"' | '\'' | '«' | '»')
         })
         .trim();
     if value.is_empty() {
@@ -379,7 +379,7 @@ fn assemble_chat_messages(
 
 fn persist_chat_turn(conn: &Connection, input: &str, answer: &str) -> bool {
     let episode = format!(
-        "Pregunta del usuario: {}\\nRespuesta de PRIMUS (no verificada): {}",
+        "Pregunta del usuario: {}\nRespuesta de PRIMUS (no verificada): {}",
         input.trim(),
         answer.trim()
     );
