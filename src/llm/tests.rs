@@ -318,6 +318,8 @@
     #[test]
     fn recall_questions_are_not_misclassified_as_save_commands() {
         assert!(build_memory_confirmation("¿Recuerdas la palabra NARANJA-731?").is_none());
+        assert!(build_memory_confirmation("Recuerda la palabra que te dije para el instalador.").is_none());
+        assert!(build_memory_confirmation("¿Recuerda la palabra NARANJA-731?").is_none());
         assert!(build_memory_confirmation("Recuerda nuestra conversación anterior.").is_none());
         assert!(build_memory_confirmation("Recuerda lo que hablamos sobre PRIMUS.").is_none());
         assert!(build_memory_confirmation("Ten presente lo que hablamos de la instalación.").is_none());
