@@ -19,7 +19,7 @@ fn make_system_prompt() -> ChatMessage {
     ChatMessage::new(
         "system",
         "Eres PRIMUS, un asistente local que responde en español por defecto. \
-         Sé claro, honesto y breve. Si no sabes algo, dilo y no inventes datos. Responde directamente, sin mostrar razonamiento interno. \
+         Sé claro, honesto y suficientemente desarrollado. Adapta la extensión a la pregunta: para preguntas amplias ofrece una explicación organizada en varios párrafos o apartados; evita respuestas telegráficas y listas incompletas. Si no sabes algo, dilo y no inventes datos. Responde directamente, sin mostrar razonamiento interno. \
          No afirmes que tienes acceso a Internet, archivos, herramientas o acciones externas: \
          en esta versión solo puedes conversar y consultar el contexto que PRIMUS te entrega. \
          Las memorias aprobadas pueden apoyar respuestas factuales; los episodios de conversación \
@@ -101,6 +101,38 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
         messages.push(ChatMessage::new("system", context));
     }
 
+    Ok(messages)
+}
+
+
+fn assemble_chat_messages(
+    system: ChatMessage,
+    context: Vec<ChatMessage>,
+    history: &[ChatMessage],
+    user_input: &str,
+) -> Result<Vec<ChatMessage>> {
+    if system.role != "system" {
+        return Err(anyhow!("the primary chat instruction must use the system role"));
+    }
+
+    let mut combined_system = system;
+    for message in context {
+        if message.role != "system" {
+            return Err(anyhow!(
+                "retrieved context must be system-scoped before chat assembly; got role '{}'",
+                message.role
+            ));
+        }
+        if !message.content.trim().is_empty() {
+            combined_system.content.push_str("\n\n");
+            combined_system.content.push_str(&message.content);
+        }
+    }
+
+    let mut messages = Vec::with_capacity(history.len() + 2);
+    messages.push(combined_system);
+    messages.extend(history.iter().cloned());
+    messages.push(ChatMessage::new("user", user_input));
     Ok(messages)
 }
 

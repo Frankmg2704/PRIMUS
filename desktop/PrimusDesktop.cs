@@ -293,6 +293,10 @@ internal sealed class MainWindow : Form
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
+        // Rust writes UTF-8 bytes; decode redirected pipes as UTF-8 instead of
+        // the current Windows OEM/ANSI code page (which corrupts accents).
+        info.StandardOutputEncoding = new System.Text.UTF8Encoding(false);
+        info.StandardErrorEncoding = new System.Text.UTF8Encoding(false);
         info.Arguments =
             "chat --model " + QuoteArgument(models.SelectedItem.ToString()) +
             " --llama-server " + QuoteArgument(server) +

@@ -34,4 +34,43 @@
             vec!["idioma", "usar", "responderme", "español"]
         );
     }
+    #[test]
+    fn chat_assembly_keeps_exactly_one_system_message_at_the_beginning() {
+        let history = vec![
+            ChatMessage::new("user", "Hola"),
+            ChatMessage::new("assistant", "Hola, ¿qué tal?"),
+        ];
+        let messages = assemble_chat_messages(
+            ChatMessage::new("system", "Instrucciones principales"),
+            vec![
+                ChatMessage::new("system", "Memoria verificada"),
+                ChatMessage::new("system", "Episodios no verificados"),
+            ],
+            &history,
+            "¿Qué recuerdas?",
+        )
+        .unwrap();
+
+        assert_eq!(messages.first().unwrap().role, "system");
+        assert_eq!(messages.iter().filter(|message| message.role == "system").count(), 1);
+        assert!(messages[0].content.contains("Instrucciones principales"));
+        assert!(messages[0].content.contains("Memoria verificada"));
+        assert!(messages[0].content.contains("Episodios no verificados"));
+        assert_eq!(messages[1].role, "user");
+        assert_eq!(messages[2].role, "assistant");
+        assert_eq!(messages[3].role, "user");
+        assert_eq!(messages[3].content, "¿Qué recuerdas?");
+    }
+
+    #[test]
+    fn chat_assembly_rejects_non_system_retrieval_context() {
+        let result = assemble_chat_messages(
+            ChatMessage::new("system", "Instrucciones"),
+            vec![ChatMessage::new("user", "unexpected role")],
+            &[],
+            "Hola",
+        );
+        assert!(result.is_err());
+    }
+
 }
