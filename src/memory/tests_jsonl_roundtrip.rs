@@ -225,7 +225,7 @@
         let imported = open_database(&imported_path).unwrap();
 
         assert_eq!(jsonl_counts(&imported).unwrap(), before_counts);
-        assert_eq!(schema_version(&imported).unwrap(), 3);
+        assert_eq!(schema_version(&imported).unwrap(), 4);
         assert_eq!(integrity_check(&imported).unwrap(), "ok");
 
         assert_eq!(
@@ -321,7 +321,7 @@
 
 
 #[test]
-fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v3() {
+fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v4() {
     let temp = tempfile::tempdir().unwrap();
     let source_path = temp.path().join("legacy-source.db");
     let legacy_path = temp.path().join("legacy-v1.jsonl");
@@ -352,6 +352,8 @@ fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v3() {
         "curiosity_cooldowns",
         "curiosity_job_events",
         "curiosity_session_events",
+        "curiosity_research_requests",
+        "curiosity_research_request_events",
     ] {
         header["counts"].as_object_mut().unwrap().remove(key);
         footer["counts"].as_object_mut().unwrap().remove(key);
@@ -366,9 +368,10 @@ fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v3() {
     for line in lines.drain(1..footer_index) {
         let value: serde_json::Value = serde_json::from_str(&line).unwrap();
         if (value["type"] == "schema_migration" && value["version"] == 3)
+            || (value["type"] == "schema_migration" && value["version"] == 4)
             || (value["type"] == "audit_event"
                 && value["entity_type"] == "schema"
-                && value["entity_id"] == "3")
+                && matches!(value["entity_id"].as_str(), Some("3") | Some("4")))
         {
             continue;
         }
