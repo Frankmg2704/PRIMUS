@@ -113,7 +113,7 @@ fn compact_continuation_messages(
     delivered_segments: &[String],
     last_segment: &str,
 ) -> Vec<ChatMessage> {
-    let mut completed_headings = Vec::new();
+    let mut completed_headings: Vec<String> = Vec::new();
     for segment in delivered_segments {
         for line in segment.lines().map(str::trim) {
             if line.starts_with('#') || (line.len() <= 100 && line.ends_with(':')) {
@@ -199,7 +199,7 @@ where
         }
         let completion = match call(&request_messages, max_tokens_per_call, call_timeout) {
             Ok(completion) => completion,
-            Err(error) if cancel.load(Ordering::SeqCst) => {
+            Err(_error) if cancel.load(Ordering::SeqCst) => {
                 cancelled = true;
                 warning = Some("Respuesta cancelada por el usuario.".to_owned());
                 break;
