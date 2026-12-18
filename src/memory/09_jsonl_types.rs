@@ -119,7 +119,7 @@ struct JsonlCuriositySession {
     policy_json: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct JsonlCuriosityJob {
     id: String,
@@ -189,7 +189,7 @@ struct JsonlFooter {
     sha256: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum JsonlLine {
     Header(JsonlHeader),
