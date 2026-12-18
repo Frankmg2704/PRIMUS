@@ -214,8 +214,6 @@ fn metric(samples: &[Sample], policy: &str) -> PolicyMetric {
 }
 
 fn run(seed_count: usize) -> BenchmarkReport {
-    let policy = benchmark_policy();
-    let budget = benchmark_budget();
     let policy_names = [
         "curiosity_score",
         "fifo",
