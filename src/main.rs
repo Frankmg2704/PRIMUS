@@ -1,6 +1,6 @@
 use anyhow::{anyhow, Context, Result};
-use primus::research::{run_local_research, LocalResearchPolicy};
 use clap::{Parser, Subcommand};
+use primus::research::{run_local_research, LocalResearchPolicy};
 use primus::{
     add_evidence, add_record, backup_database, export_jsonl_database, get_record,
     import_jsonl_database, integrity_check, link_evidence, list_evidence_for_claim, open_database,
