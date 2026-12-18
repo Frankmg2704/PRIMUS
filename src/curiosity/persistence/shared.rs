@@ -106,7 +106,7 @@ fn raw_to_session(raw: RawSession) -> Result<PersistedCuriositySession> {
     let policy: CuriosityPolicy = serde_json::from_str(&raw.policy_json)?;
     Ok(PersistedCuriositySession {
         id: raw.id,
-        state: PersistedSessionState::parse(&raw.state).map_err(anyhow)?,
+        state: PersistedSessionState::parse(&raw.state).map_err(|error| anyhow!(error))?,
         created_at_ms: as_u64(raw.created_at_ms, "created_at_ms")?,
         updated_at_ms: as_u64(raw.updated_at_ms, "updated_at_ms")?,
         budget: CuriosityBudget {
@@ -200,7 +200,7 @@ fn raw_to_job(raw: RawJob) -> Result<PersistedCuriosityJob> {
         idempotency_key: raw.idempotency_key,
         candidate,
         score: raw.score,
-        state: PersistedJobState::parse(&raw.state).map_err(anyhow)?,
+        state: PersistedJobState::parse(&raw.state).map_err(|error| anyhow!(error))?,
         estimated_cost: CuriosityCost {
             compute_units: as_u64(raw.estimated_compute_units, "estimated_compute_units")?,
             wall_time_ms: as_u64(raw.estimated_wall_time_ms, "estimated_wall_time_ms")?,
