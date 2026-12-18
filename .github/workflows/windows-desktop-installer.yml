@@ -152,8 +152,8 @@ jobs:
           $model = Join-Path $env:RUNNER_TEMP "qwen-model/Qwen3.5-0.8B-Q4_K_M.gguf"
           $db = Join-Path $env:RUNNER_TEMP "primus-qwen-inference/primus.db"
           New-Item -ItemType Directory -Force -Path (Split-Path -Parent $db) | Out-Null
-          $prompt = "Recuerda esta palabra de prueba exactamente: NARANJA-731. Confirma en español que la recordarás y repite literalmente NARANJA-731."
-          $followup = "¿Qué palabra de prueba te pedí que recordaras? Responde con el texto exacto que te dije."
+          $prompt = "El identificador asignado a la rutina de archivado es NARANJA-731. Confirma en español que lo registraste."
+          $followup = "¿Cómo bautizamos esa pieza? Responde con el identificador exacto."
           $arguments = @("--db", $db, "chat", "--model", $model, "--llama-server", $env:PRIMUS_LLAMA_SERVER, "--threads", "2", "--context", "2048", "--max-tokens", "128", "--timeout-secs", "300")
 
           # Session 1: store a unique user-supplied marker, then exit completely.
