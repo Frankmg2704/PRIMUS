@@ -325,11 +325,7 @@ fn compact_continuation_messages(
 
 fn generate_bounded_response<F, D>(
     initial_messages: &[ChatMessage],
-    delivery_words: usize,
-    max_response_words: usize,
-    max_tokens_per_call: usize,
-    per_call_timeout: Duration,
-    overall_timeout: Duration,
+    config: DeliveryConfig,
     cancel: &AtomicBool,
     mut call: F,
     mut on_delivery: D,
@@ -338,10 +334,10 @@ where
     F: FnMut(&[ChatMessage], usize, Duration) -> Result<ChatCompletion>,
     D: FnMut(&str, usize),
 {
-    if !(50..=1_000).contains(&delivery_words) {
+    if !(50..=1_000).contains(&config.delivery_words) {
         return Err(anyhow!("delivery word limit must be between 50 and 1000"));
     }
-    if !(100..=3_000).contains(&max_response_words) || delivery_words > max_response_words {
+    if !(100..=3_000).contains(&config.max_response_words) || config.delivery_words > config.max_response_words {
         return Err(anyhow!("total response word limit must be 100..3000 and at least the delivery limit"));
     }
     if initial_messages.last().map(|message| message.role.as_str()) != Some("user") {
@@ -370,7 +366,7 @@ where
             warning = Some("Respuesta cancelada por el usuario.".to_owned());
             break;
         }
-        if started_at.elapsed() >= overall_timeout {
+        if started_at.elapsed() >= config.overall_timeout {
             limit_reached = true;
             warning = Some("Se alcanzó el tiempo máximo total de esta respuesta.".to_owned());
             break;
@@ -381,14 +377,14 @@ where
             break;
         }
         if calls > 0 { emit_desktop_event("GENERATION_CONTINUING"); }
-        let remaining_timeout = overall_timeout.saturating_sub(started_at.elapsed());
-        let call_timeout = per_call_timeout.min(remaining_timeout);
+        let remaining_timeout = config.overall_timeout.saturating_sub(started_at.elapsed());
+        let call_timeout = config.per_call_timeout.min(remaining_timeout);
         if call_timeout == Duration::ZERO {
             limit_reached = true;
             warning = Some("Se alcanzó el tiempo máximo total de esta respuesta.".to_owned());
             break;
         }
-        let completion = match call(&request_messages, max_tokens_per_call, call_timeout) {
+        let completion = match call(&request_messages, config.max_tokens_per_call, call_timeout) {
             Ok(completion) => completion,
             Err(_error) if cancel.load(Ordering::SeqCst) => {
                 cancelled = true;
@@ -419,12 +415,12 @@ where
             warning = Some("El modelo no produjo contenido nuevo para continuar; se conservó lo ya entregado.".to_owned());
             break;
         }
-        let remaining = max_response_words.saturating_sub(total_words);
+        let remaining = config.max_response_words.saturating_sub(total_words);
         if remaining == 0 {
             limit_reached = true;
             break;
         }
-        let mut new_deliveries = split_response_deliveries(&content, delivery_words);
+        let mut new_deliveries = split_response_deliveries(&content, config.delivery_words);
         for delivery in new_deliveries.drain(..) {
             if cancel.load(Ordering::SeqCst) {
                 cancelled = true;
@@ -433,7 +429,7 @@ where
             }
             let words = count_response_words(&delivery);
             if words == 0 { continue; }
-            let left = max_response_words.saturating_sub(total_words);
+            let left = config.max_response_words.saturating_sub(total_words);
             if left == 0 {
                 limit_reached = true;
                 break;
@@ -450,7 +446,7 @@ where
             answer.push_str(&final_delivery);
             segments.push(final_delivery.clone());
             on_delivery(&final_delivery, segments.len());
-            if total_words >= max_response_words {
+            if total_words >= config.max_response_words {
                 limit_reached = true;
                 break;
             }
@@ -469,7 +465,7 @@ where
                     warning = Some("El modelo agotó su salida sin entregar texto.".to_owned());
                     break;
                 };
-                if calls >= max_calls || total_words >= max_response_words {
+                if calls >= max_calls || total_words >= config.max_response_words {
                     limit_reached = true;
                     warning = Some("La respuesta alcanzó el límite de entregas configurado.".to_owned());
                     break;
