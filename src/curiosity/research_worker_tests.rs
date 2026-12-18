@@ -94,7 +94,7 @@ fn persisted_local_research_worker_stores_provenance_without_promoting_memory() 
         user_priority: 3,
         depth: 1,
         created_at_ms: now_ms,
-        deadline_ms: now_ms + 20_000,
+        deadline_ms: now_ms + 120_000,
         estimated_cost: CuriosityCost {
             compute_units: 10,
             wall_time_ms: 30_000,
