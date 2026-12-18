@@ -107,6 +107,20 @@ impl JsonlResearchRequestAccumulator {
                     if transition.event_type != expected_event {
                         return Err(anyhow!("research request status does not match its decision event"));
                     }
+                    let actor_is_valid = match transition.event_type.as_str() {
+                        "request_supplied" | "request_declined" => transition.actor == "user",
+                        // A late user decision can materialize expiry; otherwise
+                        // the scheduled/read-time expiry transition is system-owned.
+                        "request_expired" => {
+                            matches!(transition.actor.as_str(), "user" | "system")
+                        }
+                        _ => false,
+                    };
+                    if !actor_is_valid {
+                        return Err(anyhow!(
+                            "research request decision event has an invalid actor"
+                        ));
+                    }
                     if request.status != "expired"
                         && transition.occurred_at_ms >= request.expires_at_ms
                     {
