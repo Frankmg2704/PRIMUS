@@ -25,6 +25,24 @@ fn retrieval_terms(input: &str) -> Vec<String> {
         .cloned()
         .collect::<Vec<_>>();
 
+    // Also normalize identifiers written without a separator (COBALTO731)
+    // to a hyphenated search alternative (COBALTO-731).
+    for term in &terms {
+        let digit_start = term
+            .char_indices()
+            .find(|(_, character)| character.is_ascii_digit())
+            .map(|(index, _)| index);
+        if let Some(index) = digit_start {
+            let (prefix, suffix) = term.split_at(index);
+            if prefix.len() >= 3
+                && prefix.chars().all(|character| character.is_ascii_uppercase())
+                && suffix.chars().all(|character| character.is_ascii_digit())
+            {
+                identifiers.push(format!("{prefix}-{suffix}"));
+            }
+        }
+    }
+
     // Preserve hyphenated test codes such as COBALTO-731 as a compound FTS
     // query (the FTS builder will safely split it into both required terms).
     let words = input
@@ -182,7 +200,8 @@ fn is_recent_history_query(input: &str) -> bool {
     .iter()
     .any(|needle| normalized.contains(needle));
     let refers_to_prior_context = [
-        "ya hablamos", "hablamos antes", "lo que hablamos", "de eso",
+        "ya hablamos", "ya lo hablamos", "hablamos antes", "lo hablamos antes",
+        "lo que hablamos", "lo habíamos hablado", "lo habiamos hablado", "de eso",
         "sobre eso", "ese tema", "esa conversación", "esa conversacion",
         "me dijiste", "te dije", "qué te pregunté", "que te pregunte",
         "ya lo vimos", "lo vimos antes", "retomemos", "retomar",
