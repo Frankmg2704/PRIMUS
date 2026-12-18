@@ -129,3 +129,25 @@ fn persistent_curiosity_survives_verified_sqlite_backup_and_restore() {
         PersistedJobState::Completed
     );
 }
+
+
+#[test]
+fn persistent_queue_capacity_is_enforced_by_session_and_sqlite() {
+    let temp = tempfile::tempdir().unwrap();
+    let db_path = temp.path().join("curiosity-queue-capacity.db");
+    let conn = crate::open_database(&db_path).unwrap();
+    let mut config = persisted_session_config("session-queue-cap");
+    config.max_queue = 1;
+    config.policy.max_queue = 1;
+    create_curiosity_session(&conn, &config).unwrap();
+
+    let first = enqueue_curiosity_job(
+        &conn, "session-queue-cap", "queue-1", candidate("queue-1", "queue-key-1"), 20,
+    ).unwrap();
+    assert_eq!(first.status, PersistentEnqueueStatus::Created);
+    let second = enqueue_curiosity_job(
+        &conn, "session-queue-cap", "queue-2", candidate("queue-2", "queue-key-2"), 21,
+    ).unwrap();
+    assert_eq!(second.status, PersistentEnqueueStatus::QueueFull);
+    assert_eq!(list_curiosity_jobs(&conn, "session-queue-cap").unwrap().len(), 1);
+}
