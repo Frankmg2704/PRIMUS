@@ -128,3 +128,30 @@ pub fn run(conn: &Connection, command: ResearchRequestsCommand) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn research_request_cli_parses_all_user_handoff_commands() {
+        let cases: [&[&str]; 4] = [
+            &["primus", "research-requests", "list", "--status", "pending"],
+            &["primus", "research-requests", "show", "request-123"],
+            &[
+                "primus",
+                "research-requests",
+                "supply",
+                "request-123",
+                "The supplied answer remains untrusted.",
+            ],
+            &["primus", "research-requests", "decline", "request-123"],
+        ];
+
+        for arguments in cases {
+            Cli::try_parse_from(arguments).unwrap();
+        }
+    }
+}
+
