@@ -293,11 +293,8 @@ internal sealed class MainWindow : Form
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        // Rust writes UTF-8 bytes; decode redirected pipes as UTF-8 instead of
-        // the current Windows OEM/ANSI code page (which corrupts accents).
-        info.StandardInputEncoding = new System.Text.UTF8Encoding(false);
-        info.StandardOutputEncoding = new System.Text.UTF8Encoding(false);
-        info.StandardErrorEncoding = new System.Text.UTF8Encoding(false);
+        // Use explicit UTF-8 stream wrappers. ProcessStartInfo encoding properties
+        // are unavailable on the .NET Framework 4.0 reference assemblies used here.
         info.Arguments =
             "chat --model " + QuoteArgument(models.SelectedItem.ToString()) +
             " --llama-server " + QuoteArgument(server) +
@@ -335,7 +332,9 @@ internal sealed class MainWindow : Form
         try
         {
             string line;
-            while ((line = await process.StandardOutput.ReadLineAsync()) != null)
+            using (var output = new StreamReader(
+                process.StandardOutput.BaseStream, new System.Text.UTF8Encoding(false)))
+            while ((line = await output.ReadLineAsync()) != null)
             {
                 if (closing || IsDisposed)
                     break;
@@ -386,8 +385,12 @@ internal sealed class MainWindow : Form
         try
         {
             string line;
-            while ((line = await process.StandardError.ReadLineAsync()) != null)
-                Append(Environment.NewLine + "[Motor] " + line + Environment.NewLine);
+            using (var errors = new StreamReader(
+                process.StandardError.BaseStream, new System.Text.UTF8Encoding(false)))
+            {
+                while ((line = await errors.ReadLineAsync()) != null)
+                    Append(Environment.NewLine + "[Motor] " + line + Environment.NewLine);
+            }
         }
         catch (Exception) { }
     }
@@ -399,8 +402,7 @@ internal sealed class MainWindow : Form
         try
         {
             string prompt = message.Text.Trim();
-            chat.StandardInput.WriteLine(prompt);
-            chat.StandardInput.Flush();
+            WriteUtf8Line(chat, prompt);
             Append(Environment.NewLine + "Tú> " + prompt + Environment.NewLine);
             message.Clear();
             SetGenerating(true);
@@ -412,6 +414,12 @@ internal sealed class MainWindow : Form
             SetStatus("No se pudo enviar el mensaje.", false);
             Append("Error enviando mensaje: " + error.Message + Environment.NewLine);
         }
+    }
+    private static void WriteUtf8Line(Process process, string value)
+    {
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value + Environment.NewLine);
+        process.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
+        process.StandardInput.BaseStream.Flush();
     }
     private void Append(string value)
     {
@@ -454,7 +462,7 @@ internal sealed class MainWindow : Form
         {
             if (chat == null || chat.HasExited)
                 return;
-            chat.StandardInput.WriteLine("/salir");
+            WriteUtf8Line(chat, "/salir");
             chat.StandardInput.Close();
             if (!chat.WaitForExit(5000))
             {
