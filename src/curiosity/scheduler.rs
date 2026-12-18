@@ -154,6 +154,7 @@ impl CuriosityScheduler {
             score: active.score,
             actual_cost,
             over_budget: !self.budget.is_within_limit(),
+            deadline_exceeded: completed_at_ms > active.candidate.deadline_ms,
             completed_at_ms,
         };
         self.cooldown_until.insert(
