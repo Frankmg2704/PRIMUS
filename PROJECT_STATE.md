@@ -14,58 +14,54 @@
 
 ## 0. Current integration checkpoint — 2026-12-18
 
-**Integrated branch:** `develop` contains the desktop stop/restart control, Qwen UTF-8/template ordering fix, episodic retrieval improvements, deterministic backend memory capture, request-only curiosity handoff, contributor skills, and CI triggers via merged PR #8 (merge commit `38638ce8ed5b6733b29b2fe051ece114c62adc816f8ddbf9fa0f3e4c95996713`). `main` remains untouched. The next isolated fix is on `fix/conversation-provenance-attribution`.
+**Integrated branch:** \`develop\` now contains the desktop controls/installer, deterministic backend memory capture, conversational recall and provenance protection, plus durable request-only curiosity. \`main\` remains untouched and release-only.
 
 ### Conversational memory / retrieval
 
-- Every user/assistant exchange is persisted by the Rust backend as a provisional, unverified SQLite episode. Qwen does not write to SQLite directly; PRIMUS retrieves relevant episodes and supplies them in the model context.
-- Retrieval prioritizes exact alphanumeric identifiers and searches meaningful terms individually through FTS5, so an irrelevant query word does not hide an older matching topic.
-- Explicit referential questions such as “¿Eso ya lo hablamos?” receive up to the three most recent episodes.
-- If an ordinary question has no lexical episode match, the backend supplies at most two recent episodes as low-confidence candidates. Qwen is told to use them only when meaningfully relevant and not to force a connection.
-- If lexical retrieval does find an older related episode, unrelated recent candidates are not added.
-- Leading explicit user commands such as “recuerda”, “memoriza”, “no olvides”, “ten presente”, “acuérdate”, “registra”, “anota” and “apunta” are handled deterministically by the Rust backend. File-operation wording such as “guarda el archivo” is not treated as a memory command. It extracts the supplied value, stores the complete turn as a provisional episode, and confirms the exact value only when SQLite reports a successful insert. Qwen is bypassed for this acknowledgement; recall and topic interpretation remain model-assisted.
-- Recall questions such as “¿Recuerdas...?” and explicit references to a previous conversation stay on the normal retrieval path rather than being misclassified as save requests.
-- The system prompt describes backend-managed persistence and asks Qwen to acknowledge earlier discussion, repeat user-supplied names/codes, and distinguish recall from factual verification.
-- Regression tests cover explicit remember-command capture, recall-question false-positive protection, successful SQLite persistence, same-session retrieval, previous-conversation recall, referential follow-up, older-topic lookup after unrelated turns, SQLite reopen, and no-shared-term paraphrase fallback.
+- Each user/assistant exchange is persisted by the Rust backend as a provisional, unverified SQLite episode. Qwen does not write to SQLite; the backend retrieves relevant episodes and supplies them in the model context.
+- Retrieval prioritizes exact alphanumeric identifiers and searches meaningful terms individually through FTS5.
+- Explicit referential questions such as “¿Eso ya lo hablamos?” receive up to three recent episodes.
+- When there is no lexical match, at most two recent episodes are supplied as low-confidence candidates; Qwen is instructed not to force a relationship.
+- Explicit remember commands are deterministic backend operations. Rust extracts the user value, persists the full exchange and confirms only after SQLite succeeds. Recall questions are not misclassified as save commands.
+- When Qwen repeats an exact identifier found in retrieved episodic context, the backend attributes it to the prior conversation and says that recall does not establish truth, verification or uniqueness.
+- This is bounded lexical/temporal recall, not a semantic index over the full archive. Older discussions with no lexical overlap and outside the recent-candidate window may still be missed.
 
-### Provenance safeguard — active feature branch
+### Curiosity and durable user handoff
 
-- The real Qwen run showed that the model could return a recalled identifier but omit its conversation source or overstate it as verified/unique. Prompt-only guidance was insufficient.
-- Active branch: `fix/conversation-provenance-attribution`, created from the latest `develop`.
-- New Rust safeguard: when the model answer contains an exact alphanumeric identifier also found in the retrieved episode section, the backend replaces the answer with a deterministic statement that attributes the identifier to the prior episode and says the recall does not verify truth or uniqueness.
-- It does not transform ordinary answers, identifiers absent from episode context, or identifiers found only in approved factual memory. It does not upgrade the episode's provisional status.
-- Five focused tests cover attribution, unsupported claims, absent identifiers, approved-fact-only context, and normal answers. CI and real Qwen validation for this branch are pending. See ADR-0015.
-
-
-### Curiosity boundary
-
-- Added a bounded, in-memory ResearchRequest handoff with pending/supplied/declined/expired states and expiry validation.
-- It is a user handoff, not an executable job. No browser, HTTP, search, shell, or external-tool executor is introduced. User-supplied content remains untrusted pending evidence review.
-- SQLite persistence of research requests, append-only decisions, and a pending-request UI/CLI remain outstanding.
+- Curiosity remains request-only for missing information: it asks the user/host; it has no autonomous browser, HTTP, search, shell, external-tool or research-worker execution.
+- \`ResearchRequest\` is now durable in SQLite schema v4 through PR #11 (squash merge commit \`de08cbc5c5804e2bed033af0bca64184c1b73cc3ddd5515b4bccd6f287de2115\`).
+- Each request stores its candidate, question, rationale, creation/expiry, current status, update timestamp and version.
+- State transitions are terminal and auditable: \`pending -> supplied | declined | expired\`. Request identity/content cannot be rewritten, request/event rows cannot be deleted, and decision events cannot be updated.
+- Expiry is materialized at the inclusive boundary \`now_ms >= expires_at_ms\`; time is supplied by the caller, not by a background timer.
+- Identical creation retries are idempotent; reusing an ID with different content is rejected.
+- SQLite backup/restore includes request rows and their append-only event history.
+- Portable JSONL is now format v3/schema v4. Imports of legacy JSONL v1/schema2 and v2/schema3 remain supported and are upgraded with audited migrations.
+- JSONL import checks request/event state, actor provenance and ordering, and rejects forged state/actor changes even if the digest is recomputed.
+- A \`supplied\` status records that the user says they supplied information; it does **not** accept a document, parse it, promote it to trusted evidence, or make its content factually approved.
 
 ### Desktop / installer
 
-- Added the **Detener modelo** control. It requests graceful CLI shutdown, waits a bounded interval, and falls back to process-tree termination only if necessary.
-- Threads, context, and model selection are re-enabled after stopping the model; desktop code is split across partial class files to comply with the 500-line source gate.
-- Windows GUI and Inno Setup installer include the PRIMUS core plus pinned CPU llama.cpp runtime. The installer test performs silent install, application launch/smoke, and uninstall.
+- **Detener modelo** requests graceful CLI shutdown, waits a bounded interval and falls back to process-tree termination only if needed.
+- Threads, context and model selection are re-enabled after stopping the model.
+- Windows GUI and Inno Setup package the PRIMUS core and pinned CPU llama.cpp runtime; CI performs GUI smoke and silent install/launch/uninstall.
 
-### Validation evidence — integrated baseline and provenance safeguard
+### Validation evidence
 
-- PR #8 integrated desktop controls, installer, episodic retrieval, deterministic memory capture, request-only curiosity and CI triggers into develop. Merge commit: 38638ce8ed5b6733b29b2fe051ece114c62adc816f8ddbf9fa0f3e4c95996713.
-- PR #9 integrated ADR-0015 and deterministic provenance attribution for exact identifiers echoed from retrieved episodes. Merge commit: 4164dce8bffbd7d08b69169ff4fa73ab8744f8f555a81e1f6e5b5a1d93f4d294. Main remains untouched.
-- Rust CI for PR #9: push run 50337419236 and PR run 50337490766 completed successfully: formatting, all Rust tests, Clippy, release build, Windows CLI smoke/benchmark, and LAB-001 smoke pilot.
-- Windows + Qwen for PR #9: workflow run 50337490679 completed successfully for both jobs. GUI build/smoke, Inno Setup compile, silent install/launch/uninstall, and Qwen cross-session provenance test all passed.
-- Real Qwen result: session one executed the deterministic backend memory command for NARANJA-731; a fresh second process reopened the same SQLite file and asked “¿Cómo bautizamos esa pieza?”. The final backend response was: “En el episodio de conversación anterior aparece el identificador «NARANJA-731». Este recuerdo refleja lo que se dijo; no confirma que el dato sea verdadero, esté verificado o sea único.” The inference log is artifact 17243549869.
-- Windows installer artifact: primus-windows-desktop-installer, artifact 17245660512, 14,235,122 bytes, from run 50337490679.
-- Post-merge validation: Rust CI run 50338266107 and Windows workflow 50338266201 were triggered for merge commit 4164dce8...; at this checkpoint, Rust was in its release-build step and the Windows installer was in Inno Setup/installer work. Refresh their state before calling the post-merge rerun complete.
-- Remaining manual PC validation: change threads/context after pressing Detener modelo; stop during/after generation; verify GUI behavior; close/reopen packaged PRIMUS and recall episodes; measure CPU/RAM on the i3/16 GB machine and the older i3/8 GB machine.
+- **PR #8** integrated desktop stop/restart, installer, episodic recall and deterministic memory capture into \`develop\`.
+- **PR #9** integrated deterministic provenance attribution for recalled identifiers into \`develop\`.
+- **PR #11** integrated durable ResearchRequest persistence, schema v4 and JSONL v3.
+- PR #11 Rust CI run [50348193152](https://github.com/Frankmg2704/PRIMUS/actions/runs/50348193152) passed formatting, the full Rust test suite, Clippy, release build, Windows CLI smoke/benchmark, LAB-001 simulator and model-free smoke pilot. The optional full multi-seed pilot was skipped.
+- PR #11 Windows installer run [50348193067](https://github.com/Frankmg2704/PRIMUS/actions/runs/50348193067) passed its Rust gate, GUI build/smoke, llama.cpp payload, Inno Setup compile, install/launch/uninstall and artifact upload. Qwen inference was skipped on this PR because it changed curiosity persistence, not the chat adapter.
+- PR #11 installer artifact: \`primus-windows-desktop-installer\`, artifact [17250945292](https://github.com/Frankmg2704/PRIMUS/actions/runs/50347154240/artifacts/17250945292), approximately 14.24 MB.
+- Post-merge Rust and Windows workflows were triggered for merge commit \`de08cbc5...\`; refresh workflow runs before claiming the post-merge rerun is complete.
 
-### Current limitations and next work
+### Remaining work and manual acceptance
 
-- Exact alphanumeric identifiers echoed from retrieved episodes receive deterministic provenance attribution. Arbitrary free-form semantic summaries are still model-generated and require cautious review; episodes remain provisional.
-- FTS5 plus temporal/recent-candidate fallback is not a semantic index over the entire archive. Old, semantically distant discussions may still be missed if they have no lexical overlap and are outside the recent candidate window.
-- ResearchRequest remains in-memory only. SQLite persistence, append-only decisions, and pending-request UI/CLI are not yet implemented.
-- Next: continue bounded persistence/UI for research requests, then measure whether a CPU/storage-bounded semantic index is warranted. Do not promote to main without explicit release approval.
+- ResearchRequest has a model-independent persistence API but no CLI/desktop queue or user-response intake flow yet.
+- A supplied response is not yet stored as a bounded untrusted content object; the current transition records only the decision event.
+- No background expiry worker exists by design; requests become expired when a read/list or explicit expiry call materializes the deadline.
+- Manual PC tests remain: stop/restart and change context/threads, stop during/after generation, close/reopen packaged PRIMUS and recall episodes, and measure CPU/RAM on the i3/16 GB system and older i3/8 GB system.
+- Next: add a small user-facing request queue/response handoff that stores supplied material as explicitly untrusted, with size and provenance limits; then evaluate whether a CPU/storage-bounded semantic index is warranted. Do not promote to \`main\` without explicit release approval.
 
 ## 1. Mission
 
