@@ -148,7 +148,9 @@ pub fn generate_curiosity_questions(
     // applying the scan limit so a large history cannot hide recent failures.
     let mut ordered_jobs = recent_jobs.iter().collect::<Vec<_>>();
     ordered_jobs.sort_by(|left, right| {
-        right.updated_at_ms.cmp(&left.updated_at_ms)
+        right
+            .updated_at_ms
+            .cmp(&left.updated_at_ms)
             .then_with(|| right.id.cmp(&left.id))
     });
     report.failure_jobs_inspected = ordered_jobs.len().min(policy.max_failure_jobs);
