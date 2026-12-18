@@ -1,3 +1,5 @@
+/// Restore a validated v2 backup into a new destination file.
+/// Existing files are never replaced; callers must explicitly choose a new path.
 pub fn restore_database(
     source_backup: impl AsRef<Path>,
     destination: impl AsRef<Path>,
