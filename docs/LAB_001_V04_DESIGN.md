@@ -3,13 +3,13 @@
 **Status:** Original design brief; a first implementation slice now exists on `feature/lab001-v04-typed-graph`. This document remains the target specification, not a claim that every goal below is complete.  
 **Implementation branch:** `feature/lab001-v04-typed-graph`  
 **Baseline:** `prototype/desktop-core`, LAB-001 v0.3  
-**Date:** 2026-12-17
+**Date:** 2026-12-18
 
 ### Implementation checkpoint (2026-12-18)
 
-Implemented: one synthetic `order_flow` family with typed DAG nodes, independent branches, an observable conditional audit branch, multi-slot parameter abstraction, deterministic conservative decision-tree applicability, candidate/validation/promotion/holdout stages, contradiction/refutation/revision, and persistence through the Rust/SQLite CLI with JSONL round-trip checks. The simulator has 13 Python tests; single-seed persistent Windows CI passed. A three-seed persistent CI repetition is in progress.
+Implemented: one synthetic `order_flow` family with typed DAG nodes, independent branches, an observable conditional audit branch, multi-slot parameter abstraction, deterministic conservative decision-tree applicability, candidate/validation/promotion/holdout stages, contradiction/refutation/revision, and persistence through the Rust/SQLite CLI with JSONL round-trip checks. The original `order_flow` simulator has 13 Python tests. Three-seed persistent Windows CI passed in run [50275322002](https://github.com/Frankmg2704/PRIMUS/actions/runs/50275322002): seeds 4201, 20261217, and 8675309 each completed the Rust/SQLite lifecycle, contradiction/refutation, revision, JSONL round-trip, restart retrieval, and integrity checks. A second simulator-level family, `incident_flow`, has now been added with a distinct dependency graph, typed parameters, and severity/environment-driven forensic branch; cross-family persistence and baselines remain pending.
 
-Still incomplete: a second structurally distinct task family, predeclared B0–B4 comparisons for v0.4, richer graph state transitions/preconditions/postconditions, explicit learned-rule/support-count reporting, and adversarial/noisy/out-of-distribution evaluation. The current simulator defines its own ground truth and does not establish general autonomous learning.
+Still incomplete: persistent integration of `incident_flow`, predeclared B0–B4 comparisons across both families, richer graph state transitions/preconditions/postconditions, explicit learned-rule/support-count reporting, and adversarial/noisy/incomplete/contradictory/out-of-distribution evaluation. The current simulator defines its own ground truth and does not establish general autonomous learning.
 
 ## 1. Why v0.4 is needed
 
