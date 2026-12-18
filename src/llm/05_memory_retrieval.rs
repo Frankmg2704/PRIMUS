@@ -1,5 +1,5 @@
 const RECENT_EPISODE_SCAN_LIMIT: usize = 256;
-const MAX_RETRIEVED_EPISODES: usize = 5;
+const MAX_RETRIEVED_EPISODES: usize = 4;
 
 #[derive(Clone, Debug)]
 struct RankedEpisode {
