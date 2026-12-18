@@ -63,9 +63,9 @@
     fn schema_v3_database_migrates_once_to_v4_without_losing_existing_rows() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("schema-v3-migration.db");
-        {
+        let existing_id = {
             let conn = open_database(&path).unwrap();
-            add_record(
+            let existing = add_record(
                 &conn,
                 "fact",
                 "Existing memory survives schema v4 migration",
@@ -88,17 +88,16 @@
             )
             .unwrap();
             assert_eq!(schema_version(&conn).unwrap(), 3);
-        }
+            existing.id
+        };
 
         let migrated = open_database(&path).unwrap();
         assert_eq!(schema_version(&migrated).unwrap(), 4);
         assert_eq!(integrity_check(&migrated).unwrap(), "ok");
-        assert!(get_record_by_text(
-            &migrated,
+        assert_eq!(
+            get_record(&migrated, &existing_id).unwrap().unwrap().text,
             "Existing memory survives schema v4 migration"
-        )
-        .unwrap()
-        .is_some());
+        );
 
         let migration_count: i64 = migrated
             .query_row(
