@@ -114,6 +114,8 @@ fn jsonl_import_rejects_research_request_status_event_mismatch() {
     let export_path = temp.path().join("research.jsonl");
     let tampered_path = temp.path().join("research-tampered.jsonl");
     let imported_path = temp.path().join("must-not-import-research.db");
+    let tampered_actor_path = temp.path().join("research-tampered-actor.jsonl");
+    let imported_actor_path = temp.path().join("must-not-import-research-actor.db");
 
     let source = open_database(&source_path).unwrap();
     let candidate = CuriosityCandidate {
@@ -160,5 +162,19 @@ fn jsonl_import_rejects_research_request_status_event_mismatch() {
     );
     assert!(import_jsonl_database(&tampered_path, &imported_path).is_err());
     assert!(!imported_path.exists());
+
+    // A decision event cannot be relabelled as a system action if the user
+    // actually supplied the response. The recomputed JSONL digest is valid,
+    // but the actor/status ledger is semantically inconsistent.
+    rewrite_jsonl_entity_field(
+        &export_path,
+        &tampered_actor_path,
+        "research_request_event",
+        1,
+        "actor",
+        "system",
+    );
+    assert!(import_jsonl_database(&tampered_actor_path, &imported_actor_path).is_err());
+    assert!(!imported_actor_path.exists());
 }
 
