@@ -183,6 +183,38 @@ pub fn export_jsonl_database(conn: &Connection, destination: impl AsRef<Path>) -
 
         {
             let mut statement = tx.prepare(
+                "SELECT id, candidate_id, question, rationale, requested_at_ms,
+                        expires_at_ms, updated_at_ms, version, status
+                 FROM curiosity_research_requests ORDER BY requested_at_ms ASC, id ASC",
+            )?;
+            let mut rows = statement.query([])?;
+            while let Some(row) = rows.next()? {
+                let record = JsonlResearchRequest {
+                    id: row.get(0)?, candidate_id: row.get(1)?, question: row.get(2)?,
+                    rationale: row.get(3)?, requested_at_ms: row.get(4)?, expires_at_ms: row.get(5)?,
+                    updated_at_ms: row.get(6)?, version: row.get(7)?, status: row.get(8)?,
+                };
+                write_jsonl_line(&mut writer, &JsonlLine::ResearchRequest(record), Some(&mut digest))?;
+            }
+        }
+
+        {
+            let mut statement = tx.prepare(
+                "SELECT event_id, request_id, event_type, actor, occurred_at_ms, details_json
+                 FROM curiosity_research_request_events ORDER BY occurred_at_ms ASC, event_id ASC",
+            )?;
+            let mut rows = statement.query([])?;
+            while let Some(row) = rows.next()? {
+                let record = JsonlResearchRequestEvent {
+                    event_id: row.get(0)?, request_id: row.get(1)?, event_type: row.get(2)?,
+                    actor: row.get(3)?, occurred_at_ms: row.get(4)?, details_json: row.get(5)?,
+                };
+                write_jsonl_line(&mut writer, &JsonlLine::ResearchRequestEvent(record), Some(&mut digest))?;
+            }
+        }
+
+        {
+            let mut statement = tx.prepare(
                 "SELECT rowid, id, kind, text, status, source, created_at,
                         supersedes_id, legacy_status, support_state, lifecycle_state
                  FROM knowledge
@@ -336,6 +368,23 @@ fn jsonl_record_order(line: &JsonlLine, format_version: u32) -> u8 {
             _ => 255,
         };
     }
+    if format_version == 2 {
+        return match line {
+            JsonlLine::Header(_) => 0,
+            JsonlLine::SchemaMigration(_) => 1,
+            JsonlLine::CuriositySession(_) => 2,
+            JsonlLine::CuriosityJob(_) => 3,
+            JsonlLine::CuriosityCooldown(_) => 4,
+            JsonlLine::CuriosityJobEvent(_) => 5,
+            JsonlLine::CuriositySessionEvent(_) => 6,
+            JsonlLine::Knowledge(_) => 7,
+            JsonlLine::Evidence(_) => 8,
+            JsonlLine::KnowledgeEvidence(_) => 9,
+            JsonlLine::AuditEvent(_) => 10,
+            JsonlLine::Footer(_) => 11,
+            _ => 255,
+        };
+    }
     match line {
         JsonlLine::Header(_) => 0,
         JsonlLine::SchemaMigration(_) => 1,
@@ -344,11 +393,13 @@ fn jsonl_record_order(line: &JsonlLine, format_version: u32) -> u8 {
         JsonlLine::CuriosityCooldown(_) => 4,
         JsonlLine::CuriosityJobEvent(_) => 5,
         JsonlLine::CuriositySessionEvent(_) => 6,
-        JsonlLine::Knowledge(_) => 7,
-        JsonlLine::Evidence(_) => 8,
-        JsonlLine::KnowledgeEvidence(_) => 9,
-        JsonlLine::AuditEvent(_) => 10,
-        JsonlLine::Footer(_) => 11,
+        JsonlLine::ResearchRequest(_) => 7,
+        JsonlLine::ResearchRequestEvent(_) => 8,
+        JsonlLine::Knowledge(_) => 9,
+        JsonlLine::Evidence(_) => 10,
+        JsonlLine::KnowledgeEvidence(_) => 11,
+        JsonlLine::AuditEvent(_) => 12,
+        JsonlLine::Footer(_) => 13,
     }
 }
 
