@@ -320,6 +320,8 @@
         assert!(build_memory_confirmation("¿Recuerdas la palabra NARANJA-731?").is_none());
         assert!(build_memory_confirmation("Recuerda nuestra conversación anterior.").is_none());
         assert!(build_memory_confirmation("Recuerda lo que hablamos sobre PRIMUS.").is_none());
+        assert!(build_memory_confirmation("Ten presente lo que hablamos de la instalación.").is_none());
+        assert!(build_memory_confirmation("Guarda el archivo del instalador en Descargas.").is_none());
     }
 
     #[test]
