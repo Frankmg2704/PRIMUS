@@ -1,5 +1,6 @@
 use primus::curiosity::{
-    CandidateOrigin, CuriosityBudget, CuriosityCandidate, CuriosityCost, CuriosityPolicy,
+    CandidateOrigin, CuriosityBudget, CuriosityCandidate, CuriosityCost, CuriosityOutcome,
+    CuriosityPolicy, CuriosityScheduler, EnqueueDecision,
 };
 use serde::Serialize;
 use std::env;
@@ -132,11 +133,60 @@ fn generate_samples(seed: u64, policy: CuriosityPolicy, budget: &CuriosityBudget
     samples
 }
 
+fn benchmark_policy() -> CuriosityPolicy {
+    CuriosityPolicy {
+        minimum_score: -1.0,
+        cooldown_ms: 0,
+        max_queue: CANDIDATES_PER_SEED,
+        max_jobs_per_session: TOP_K,
+        max_depth: 2,
+    }
+}
+
+fn benchmark_budget() -> CuriosityBudget {
+    CuriosityBudget::new(CuriosityCost {
+        compute_units: 256,
+        wall_time_ms: 60_000,
+        model_calls: 24,
+        evidence_items: 48,
+    })
+}
+
 fn selected<'a>(samples: &'a [Sample], policy: &str) -> Vec<&'a Sample> {
+    if policy == "curiosity_score" {
+        let mut scheduler =
+            CuriosityScheduler::new(benchmark_policy(), benchmark_budget()).expect("valid policy");
+        for sample in samples {
+            let decision = scheduler
+                .enqueue(sample.candidate.clone(), 1_000_000)
+                .expect("generated candidate is valid");
+            assert_eq!(decision, EnqueueDecision::Queued);
+        }
+        let mut chosen = Vec::with_capacity(TOP_K);
+        while chosen.len() < TOP_K {
+            let Some(lease) = scheduler.next_job(1_000_000) else {
+                break;
+            };
+            let sample = samples
+                .iter()
+                .find(|sample| sample.candidate.id == lease.id)
+                .expect("scheduler lease maps to its source candidate");
+            chosen.push(sample);
+            scheduler
+                .finish(
+                    &lease.id,
+                    CuriosityOutcome::NoProgress,
+                    lease.estimated_cost,
+                    1_000_001,
+                )
+                .expect("benchmark lease must finish within budget and deadline");
+        }
+        return chosen;
+    }
+
     let mut ranked: Vec<&Sample> = samples.iter().collect();
     ranked.sort_by(|left, right| {
         let order = match policy {
-            "curiosity_score" => right.curiosity_score.total_cmp(&left.curiosity_score),
             "fifo" => left.fifo_order.cmp(&right.fifo_order),
             "deterministic_random" => left.random_rank.cmp(&right.random_rank),
             "uncertainty_only" => right
@@ -167,19 +217,8 @@ fn metric(samples: &[Sample], policy: &str) -> PolicyMetric {
 }
 
 fn run(seed_count: usize) -> BenchmarkReport {
-    let policy = CuriosityPolicy {
-        minimum_score: -1.0,
-        cooldown_ms: 0,
-        max_queue: CANDIDATES_PER_SEED,
-        max_jobs_per_session: TOP_K,
-        max_depth: 2,
-    };
-    let budget = CuriosityBudget::new(CuriosityCost {
-        compute_units: 256,
-        wall_time_ms: 60_000,
-        model_calls: 24,
-        evidence_items: 48,
-    });
+    let policy = benchmark_policy();
+    let budget = benchmark_budget();
     let policy_names = [
         "curiosity_score",
         "fifo",
