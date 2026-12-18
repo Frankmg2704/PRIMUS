@@ -150,13 +150,13 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
     let has_related_episodes = !episodes.is_empty();
     if has_related_episodes {
         let mut context = String::from(
-            "Episodios anteriores relacionados por coincidencia textual. Son transcripciones no verificadas; úsalas solo para continuidad conversacional, nunca como prueba de hechos:\\n",
+            "Episodios anteriores relacionados por coincidencia textual. Son transcripciones no verificadas; úsalas solo para continuidad conversacional, nunca como prueba de hechos:\n",
         );
         for episode in episodes {
             let excerpt = episode.text.chars().take(1_000).collect::<String>();
             context.push_str("- ");
             context.push_str(&excerpt);
-            context.push('\\n');
+            context.push('\n');
         }
         messages.push(ChatMessage::new("system", context));
     }
@@ -179,12 +179,12 @@ fn build_context_messages(conn: &Connection, input: &str) -> Result<Vec<ChatMess
                 "Candidatos de conversaciones recientes sin coincidencia textual"
             };
             let mut context = format!(
-                "{label}. Son transcripciones no verificadas. En los candidatos sin coincidencia textual, úsalos solo si el tema realmente coincide con la pregunta; no fuerces una relación y, si no son pertinentes, responde sin atribuirles el tema:\\n"
+                "{label}. Son transcripciones no verificadas. En los candidatos sin coincidencia textual, úsalos solo si el tema realmente coincide con la pregunta; no fuerces una relación y, si no son pertinentes, responde sin atribuirles el tema:\n"
             );
             for episode in recent {
                 context.push_str("- ");
                 context.push_str(&episode.chars().take(700).collect::<String>());
-                context.push('\\n');
+                context.push('\n');
             }
             messages.push(ChatMessage::new("system", context));
         }
