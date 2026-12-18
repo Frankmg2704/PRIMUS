@@ -43,6 +43,7 @@ pub fn import_jsonl_database(
     }
 
     let validated = read_validated_jsonl(source)?;
+    let legacy_schema_migration = !validated.schema_migrations.iter().any(|record| record.version == 3);
     ensure_database_parent(destination)?;
 
     let parent = destination
@@ -82,10 +83,22 @@ pub fn import_jsonl_database(
                 )?;
             }
 
-            if !validated.schema_migrations.iter().any(|record| record.version == 3) {
+            if legacy_schema_migration {
                 tx.execute(
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (3, ?1)",
                     [now_unix()?],
+                )?;
+                insert_audit_event(
+                    &tx,
+                    AuditEvent {
+                        entity_type: "schema",
+                        entity_id: "3",
+                        event_type: "schema_migrated",
+                        actor: "migration",
+                        reason: "Imported legacy JSONL and upgraded the database to schema v3.",
+                        from_value: Some("2"),
+                        to_value: Some("3"),
+                    },
                 )?;
             }
 
@@ -269,7 +282,11 @@ pub fn import_jsonl_database(
             [],
         )
         .context("rebuilding FTS5 index after JSONL import")?;
-        validate_imported_database(&conn, &validated.header.counts)?;
+        let mut expected_counts = validated.header.counts.clone();
+        if legacy_schema_migration {
+            expected_counts.audit_events += 1;
+        }
+        validate_imported_database(&conn, &expected_counts)?;
 
         let busy: i64 = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))?;
         if busy != 0 {
