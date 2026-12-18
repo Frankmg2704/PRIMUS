@@ -323,15 +323,32 @@ pub fn export_jsonl_database(conn: &Connection, destination: impl AsRef<Path>) -
     Ok(destination.to_path_buf())
 }
 
-fn jsonl_record_order(line: &JsonlLine) -> u8 {
+fn jsonl_record_order(line: &JsonlLine, format_version: u32) -> u8 {
+    if format_version == 1 {
+        return match line {
+            JsonlLine::Header(_) => 0,
+            JsonlLine::SchemaMigration(_) => 1,
+            JsonlLine::Knowledge(_) => 2,
+            JsonlLine::Evidence(_) => 3,
+            JsonlLine::KnowledgeEvidence(_) => 4,
+            JsonlLine::AuditEvent(_) => 5,
+            JsonlLine::Footer(_) => 6,
+            _ => 255,
+        };
+    }
     match line {
         JsonlLine::Header(_) => 0,
         JsonlLine::SchemaMigration(_) => 1,
-        JsonlLine::Knowledge(_) => 2,
-        JsonlLine::Evidence(_) => 3,
-        JsonlLine::KnowledgeEvidence(_) => 4,
-        JsonlLine::AuditEvent(_) => 5,
-        JsonlLine::Footer(_) => 6,
+        JsonlLine::CuriositySession(_) => 2,
+        JsonlLine::CuriosityJob(_) => 3,
+        JsonlLine::CuriosityCooldown(_) => 4,
+        JsonlLine::CuriosityJobEvent(_) => 5,
+        JsonlLine::CuriositySessionEvent(_) => 6,
+        JsonlLine::Knowledge(_) => 7,
+        JsonlLine::Evidence(_) => 8,
+        JsonlLine::KnowledgeEvidence(_) => 9,
+        JsonlLine::AuditEvent(_) => 10,
+        JsonlLine::Footer(_) => 11,
     }
 }
 
