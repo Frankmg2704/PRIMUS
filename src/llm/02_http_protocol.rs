@@ -179,3 +179,31 @@ fn extract_assistant_content(response: &[u8]) -> Result<String> {
     extract_chat_completion(response).map(|completion| completion.content)
 }
 
+
+fn call_chat(
+    address: &str,
+    messages: &[ChatMessage],
+    max_tokens: usize,
+    timeout: Duration,
+    cancel: &AtomicBool,
+) -> Result<ChatCompletion> {
+    let request = ChatRequest {
+        model: "qwen3.5-0.8b",
+        messages,
+        temperature: 0.2,
+        max_tokens,
+        stream: false,
+    };
+    let body = serde_json::to_vec(&request)?;
+    let (status, response) = http_request_with_cancel(
+        address, "POST", "/v1/chat/completions", &body, timeout, Some(cancel),
+    )?;
+    if !(200..300).contains(&status) {
+        let message = String::from_utf8_lossy(&response);
+        return Err(anyhow!(
+            "llama.cpp returned HTTP {status}: {}",
+            message.chars().take(2_000).collect::<String>()
+        ));
+    }
+    extract_chat_completion(&response)
+}
