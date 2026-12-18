@@ -35,7 +35,8 @@ Compute/time ratios are estimated job costs divided by the configured session ma
 - One active job at a time in the first implementation.
 - Queue length, jobs per session, depth, deadline, and all resource dimensions are bounded.
 - Budget is reserved before a job is handed to a worker.
-- Actual usage is reconciled at completion; overruns exhaust the relevant budget rather than being hidden.
+- Actual usage is reconciled at completion; overruns exhaust the relevant budget rather than being hidden. A result completed after its deadline is explicitly flagged.
+- Only a useful result that is within budget and completed before its deadline is eligible for consideration by a future knowledge-commit stage; the scheduler itself never commits knowledge.
 - Duplicate keys are suppressed while queued/running and during cooldown after completion, failure, or cancellation.
 - Cancellation is cooperative through a thread-safe token. The worker must check it at bounded checkpoints.
 - Pausing prevents new dispatch; it does not interrupt an already running job.
@@ -55,6 +56,6 @@ No always-on polling, automatic web access, model calls, or real-world actions a
 
 ## Validation
 
-Unit tests must cover deterministic ranking, invalid values, deduplication, cooldown, queue limits, deadline expiry, pause/resume, one-active-job behavior, budget reservation and overrun accounting, session job caps, and cancellation token propagation.
+Unit tests must cover deterministic ranking, invalid values, deduplication, cooldown, queue limits, deadline expiry and late-completion rejection, pause/resume, one-active-job behavior, budget reservation and overrun accounting, session job caps, and cancellation token propagation.
 
 A separate evaluation must compare the scoring policy against FIFO, deterministic random, uncertainty-only, and user-priority-first baselines using the same candidate set and budgets. Until then, scoring is an experimental heuristic, not evidence of useful autonomous curiosity.
