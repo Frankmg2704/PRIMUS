@@ -482,7 +482,7 @@ fn call_chat(
     messages: &[ChatMessage],
     max_tokens: usize,
     timeout: Duration,
-) -> Result<String> {
+) -> Result<ChatCompletion> {
     let request = ChatRequest {
         model: "qwen3.5-0.8b",
         messages,
@@ -499,6 +499,6 @@ fn call_chat(
             message.chars().take(2_000).collect::<String>()
         ));
     }
-    extract_assistant_content(&response)
+    extract_chat_completion(&response)
 }
 
