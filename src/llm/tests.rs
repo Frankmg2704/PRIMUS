@@ -296,3 +296,50 @@
         );
     }
 
+#[test]
+    fn explicit_memory_command_returns_exact_backend_confirmation() {
+        let answer = build_memory_confirmation(
+            "Memoriza exactamente este código: NARANJA-731. Es el identificador de prueba.",
+        )
+        .unwrap();
+
+        assert_eq!(
+            answer,
+            "Entendido. Guardaré este dato en la memoria de conversación: «NARANJA-731»."
+        );
+    }
+
+    #[test]
+    fn remember_fact_command_preserves_the_user_supplied_statement() {
+        let answer = build_memory_confirmation("Recuerda que mi perro se llama Rex.").unwrap();
+        assert!(answer.contains("mi perro se llama Rex"));
+    }
+
+    #[test]
+    fn recall_questions_are_not_misclassified_as_save_commands() {
+        assert!(build_memory_confirmation("¿Recuerdas la palabra NARANJA-731?").is_none());
+        assert!(build_memory_confirmation("Recuerda nuestra conversación anterior.").is_none());
+        assert!(build_memory_confirmation("Recuerda lo que hablamos sobre PRIMUS.").is_none());
+    }
+
+    #[test]
+    fn deterministic_memory_confirmation_is_persisted_and_retrievable() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("primus-test.db");
+        let conn = primus::open_database(database).unwrap();
+        let input = "Memoriza exactamente este código: NARANJA-731.";
+        let answer = build_memory_confirmation(input).unwrap();
+
+        assert!(persist_chat_turn(&conn, input, &answer));
+        let context = build_context_messages(
+            &conn,
+            "¿Qué código me pediste que recordara?",
+        )
+        .unwrap();
+
+        assert!(
+            context.iter().any(|message| message.content.contains("NARANJA-731")),
+            "the backend-confirmed value must be present in retrieved SQLite episode context"
+        );
+    }
+
