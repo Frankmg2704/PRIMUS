@@ -296,7 +296,7 @@
         );
     }
 
-#[test]
+    #[test]
     fn explicit_memory_command_returns_exact_backend_confirmation() {
         let answer = build_memory_confirmation(
             "Memoriza exactamente este código: NARANJA-731. Es el identificador de prueba.",
