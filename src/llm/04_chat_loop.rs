@@ -72,10 +72,12 @@ pub fn run_chat(
             continue;
         }
 
-        let mut messages = vec![make_system_prompt()];
-        messages.extend(build_context_messages(conn, prompt)?);
-        messages.extend(history.iter().cloned());
-        messages.push(ChatMessage::new("user", prompt));
+        let messages = assemble_chat_messages(
+            make_system_prompt(),
+            build_context_messages(conn, prompt)?,
+            &history,
+            prompt,
+        )?;
 
         emit_desktop_event("GENERATION_STARTED");
         print!("PRIMUS> ");
