@@ -1,13 +1,10 @@
-use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
 use super::super::super::persistence_types::PersistedJobState;
+use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection};
 use serde_json::json;
 
-pub fn recover_expired_curiosity_leases(
-    conn: &Connection,
-    now_ms: u64,
-) -> Result<usize> {
+pub fn recover_expired_curiosity_leases(conn: &Connection, now_ms: u64) -> Result<usize> {
     let tx = conn.unchecked_transaction()?;
     let expired: Vec<String> = {
         let mut statement = tx.prepare(
