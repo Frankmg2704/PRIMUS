@@ -211,3 +211,32 @@ fn validate_curiosity_references(
     }
     Ok(())
 }
+
+fn validate_all_jsonl_references(
+    sessions: &[JsonlCuriositySession],
+    jobs: &[JsonlCuriosityJob],
+    cooldowns: &[JsonlCuriosityCooldown],
+    job_events: &[JsonlCuriosityJobEvent],
+    session_events: &[JsonlCuriositySessionEvent],
+    audit_events: &[JsonlAuditEvent],
+    knowledge_ids: &HashSet<String>,
+    evidence_ids: &HashSet<String>,
+) -> Result<()> {
+    validate_curiosity_references(sessions, jobs, cooldowns, job_events, session_events)?;
+    for event in audit_events {
+        match event.entity_type.as_str() {
+            "knowledge" if !knowledge_ids.contains(&event.entity_id) => {
+                return Err(anyhow!("JSONL audit event references missing knowledge"));
+            }
+            "evidence" if !evidence_ids.contains(&event.entity_id) => {
+                return Err(anyhow!("JSONL audit event references missing evidence"));
+            }
+            "schema" if !matches!(event.entity_id.as_str(), "1" | "2" | "3") => {
+                return Err(anyhow!("JSONL audit event references an unknown schema version"));
+            }
+            "schema" | "knowledge" | "evidence" => {}
+            _ => return Err(anyhow!("JSONL audit event has an unsupported entity type")),
+        }
+    }
+    Ok(())
+}
