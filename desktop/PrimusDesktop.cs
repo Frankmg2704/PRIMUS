@@ -33,15 +33,17 @@ internal sealed class MainWindow : Form {
  readonly NumericUpDown threads=new NumericUpDown(), context=new NumericUpDown();
  readonly TextBox transcript=new TextBox(), message=new TextBox();
  readonly Button send=new Button(), start=new Button();
- Process chat; bool closing;
+ readonly Label status=new Label();
+ readonly ProgressBar activity=new ProgressBar();
+ Process chat; bool closing, modelReady;
  public MainWindow() {
   modelDir=Path.Combine(dataDir,"models"); Directory.CreateDirectory(modelDir); Directory.CreateDirectory(dataDir);
   Text="PRIMUS"; MinimumSize=new Size(720,520); Size=new Size(900,680); StartPosition=FormStartPosition.CenterScreen;
   BuildUi(); LoadSettings(); RefreshModels(); FormClosing+=OnClosing;
  }
  void BuildUi() {
-  var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),RowCount=4,ColumnCount=1};
-  root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); Controls.Add(root);
+  var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),RowCount=5,ColumnCount=1};
+  root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.Percent,100)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); Controls.Add(root);
   var bar=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,WrapContents=true};
   bar.Controls.Add(new Label{Text="Modelo:",AutoSize=true,Margin=new Padding(3,9,3,3)});
   models.Width=310; models.DropDownStyle=ComboBoxStyle.DropDownList; bar.Controls.Add(models);
@@ -53,23 +55,39 @@ internal sealed class MainWindow : Form {
   var entry=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,AutoSize=true};entry.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));entry.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
   message.Dock=DockStyle.Fill;message.Multiline=true;message.Height=58;message.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Enter&&!e.Shift){e.SuppressKeyPress=true;SendMessage();}};entry.Controls.Add(message,0,0);
   send.Text="Enviar";send.Width=90;send.Height=58;send.Click+=(s,e)=>SendMessage();entry.Controls.Add(send,1,0);root.Controls.Add(entry,0,2);
-  root.Controls.Add(new Label{Text="IA local · CPU · Tus conversaciones permanecen en este equipo.",AutoSize=true,ForeColor=Color.DimGray,Padding=new Padding(2,8,2,0)},0,3);SetChatEnabled(false);
+  var activityRow=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,WrapContents=false};
+  status.Text="Preparado. Selecciona un modelo GGUF para comenzar.";status.AutoSize=true;status.Margin=new Padding(2,7,12,3);activityRow.Controls.Add(status);
+  activity.Width=170;activity.Height=18;activity.Style=ProgressBarStyle.Marquee;activity.MarqueeAnimationSpeed=28;activity.Visible=false;activityRow.Controls.Add(activity);
+  root.Controls.Add(activityRow,0,3);
+  root.Controls.Add(new Label{Text="IA local · CPU · Tus conversaciones permanecen en este equipo.",AutoSize=true,ForeColor=Color.DimGray,Padding=new Padding(2,8,2,0)},0,4);SetChatEnabled(false);SetGenerating(false);
  }
  void LoadSettings(){threads.Value=2;context.Value=2048;string f=Path.Combine(dataDir,"desktop.conf");if(!File.Exists(f))return;foreach(string l in File.ReadAllLines(f)){string[]p=l.Split(new[]{'='},2);decimal n;if(p.Length==2&&decimal.TryParse(p[1],out n)){if(p[0]=="threads")threads.Value=Math.Max(1,Math.Min(4,n));if(p[0]=="context")context.Value=Math.Max(512,Math.Min(8192,n));}}}
  static string QuoteArg(string value) { return "\"" + value.Replace("\"", "\\\"") + "\""; }
  void SaveSettings(){File.WriteAllLines(Path.Combine(dataDir,"desktop.conf"),new[]{"threads="+threads.Value,"context="+context.Value});}
- void RefreshModels(){string selected=models.SelectedItem as string;models.Items.Clear();foreach(string f in Directory.GetFiles(modelDir,"*.gguf"))models.Items.Add(f);if(models.Items.Count>0)models.SelectedIndex=0;if(selected!=null&&models.Items.Contains(selected))models.SelectedItem=selected;if(models.Items.Count==0)Append("Copia el modelo .gguf en: "+modelDir+Environment.NewLine+"Luego pulsa Iniciar modelo."+Environment.NewLine);}
+ void RefreshModels(){string selected=models.SelectedItem as string;models.Items.Clear();foreach(string f in Directory.GetFiles(modelDir,"*.gguf"))models.Items.Add(f);if(models.Items.Count>0)models.SelectedIndex=0;if(selected!=null&&models.Items.Contains(selected))models.SelectedItem=selected;if(models.Items.Count==0){Append("Copia el modelo .gguf en: "+modelDir+Environment.NewLine+"Luego pulsa Iniciar modelo."+Environment.NewLine);SetStatus("Falta un modelo GGUF.",false);}else if(!modelReady)SetStatus("Modelo detectado. Listo para iniciar.",false);}
  async Task StartChat(){
   if(chat!=null&&!chat.HasExited)return;RefreshModels();if(models.SelectedItem==null){MessageBox.Show("No hay un modelo GGUF. Pulsa Abrir modelos y copia allí el archivo.","PRIMUS");return;}
   string exe=Path.Combine(appDir,"primus-core.exe"),server=Path.Combine(appDir,"llama-server.exe");if(!File.Exists(exe)||!File.Exists(server)){MessageBox.Show("Faltan archivos del motor. Reinstala PRIMUS.","PRIMUS");return;}SaveSettings();
   var psi=new ProcessStartInfo(exe){WorkingDirectory=appDir,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};
   psi.Arguments = "chat --model " + QuoteArg(models.SelectedItem.ToString()) + " --llama-server " + QuoteArg(server) + " --threads " + threads.Value.ToString() + " --context " + context.Value.ToString();
-  chat=new Process{StartInfo=psi,EnableRaisingEvents=true};try{chat.Start();SetChatEnabled(true);Append("Iniciando PRIMUS y cargando el modelo..."+Environment.NewLine);ReadOutput(chat);ReadErrors(chat);await Task.Delay(250);message.Focus();}catch(Exception ex){Append("No se pudo iniciar PRIMUS: "+ex.Message+Environment.NewLine);SetChatEnabled(false);}
+  psi.EnvironmentVariables["PRIMUS_DESKTOP_EVENTS"]="1";
+  chat=new Process{StartInfo=psi,EnableRaisingEvents=true};try{SetChatEnabled(false);SetGenerating(false);SetStatus("Iniciando motor y cargando el modelo...",true);chat.Start();Append("Iniciando PRIMUS y cargando el modelo..."+Environment.NewLine);ReadOutput(chat);ReadErrors(chat);await Task.Delay(150);message.Focus();}catch(Exception ex){SetStatus("No se pudo iniciar el motor.",false);Append("No se pudo iniciar PRIMUS: "+ex.Message+Environment.NewLine);SetChatEnabled(false);}
  }
- async void ReadOutput(Process p){char[]b=new char[512];try{int n;while((n=await p.StandardOutput.ReadAsync(b,0,b.Length))>0)Append(new string(b,0,n));}catch(Exception){}if(!closing&&!IsDisposed)BeginInvoke((Action)(()=>{SetChatEnabled(false);Append(Environment.NewLine+"Sesión finalizada."+Environment.NewLine);}));}
+ async void ReadOutput(Process p){
+  try{string line;while((line=await p.StandardOutput.ReadLineAsync())!=null){
+   if(closing||IsDisposed)break;
+   if(line.Contains("[PRIMUS_EVENT:MODEL_READY]")){SetChatEnabled(true);SetStatus("Modelo listo. Ya puedes conversar.",false);string visible=line.Replace("[PRIMUS_EVENT:MODEL_READY]","").Trim();if(visible.Length>0)Append(visible+Environment.NewLine);continue;}
+   if(line.Contains("[PRIMUS_EVENT:GENERATION_STARTED]")){SetGenerating(true);SetStatus("Generando respuesta...",true);string visible=line.Replace("[PRIMUS_EVENT:GENERATION_STARTED]","").Trim();if(visible.Length>0)Append(visible+Environment.NewLine);continue;}
+   if(line.Contains("[PRIMUS_EVENT:GENERATION_FINISHED]")){SetGenerating(false);SetStatus("Modelo listo. Ya puedes conversar.",false);string visible=line.Replace("[PRIMUS_EVENT:GENERATION_FINISHED]","").Trim();if(visible.Length>0)Append(visible+Environment.NewLine);continue;}
+   if(line.StartsWith("Tú> "))line=line.Substring(4);if(line.StartsWith("PRIMUS> "))line=line.Substring(8);Append(line+Environment.NewLine);
+  }}catch(Exception ex){if(!closing&&!IsDisposed)Append("Error leyendo salida: "+ex.Message+Environment.NewLine);}
+  if(!closing&&!IsDisposed){SetChatEnabled(false);SetGenerating(false);if(p.ExitCode!=0)SetStatus("El motor terminó con un error.",false);else SetStatus("Motor detenido.",false);Append(Environment.NewLine+"Sesión finalizada."+Environment.NewLine);}
+ }
  async void ReadErrors(Process p){try{string l;while((l=await p.StandardError.ReadLineAsync())!=null)Append(Environment.NewLine+"[Motor] "+l+Environment.NewLine);}catch(Exception){}}
- void SendMessage(){if(chat==null||chat.HasExited||String.IsNullOrWhiteSpace(message.Text))return;try{chat.StandardInput.WriteLine(message.Text.Trim());chat.StandardInput.Flush();message.Clear();}catch(Exception ex){Append(Environment.NewLine+"Error enviando mensaje: "+ex.Message+Environment.NewLine);}}
+ void SendMessage(){if(chat==null||chat.HasExited||String.IsNullOrWhiteSpace(message.Text))return;try{string prompt=message.Text.Trim();chat.StandardInput.WriteLine(prompt);chat.StandardInput.Flush();Append(Environment.NewLine+"Tú> "+prompt+Environment.NewLine);message.Clear();SetGenerating(true);SetStatus("Generando respuesta...",true);}catch(Exception ex){SetGenerating(false);Append(Environment.NewLine+"Error enviando mensaje: "+ex.Message+Environment.NewLine);}}
  void Append(string s){if(IsDisposed||!IsHandleCreated)return;if(InvokeRequired){try{BeginInvoke((Action)(()=>Append(s)));}catch(InvalidOperationException){}return;}transcript.AppendText(s);}
- void SetChatEnabled(bool active){send.Enabled=active;message.Enabled=active;start.Enabled=!active;models.Enabled=!active;threads.Enabled=!active;context.Enabled=!active;}
+ void SetStatus(string value,bool busy){status.Text=value;activity.Visible=busy;activity.Style=ProgressBarStyle.Marquee;}
+ void SetGenerating(bool busy){send.Enabled=modelReady&&!busy;message.Enabled=modelReady&&!busy;}
+ void SetChatEnabled(bool active){start.Enabled=!active;models.Enabled=!active;threads.Enabled=!active;context.Enabled=!active;modelReady=active;SetGenerating(false);}
  void OnClosing(object sender,FormClosingEventArgs e){closing=true;try{if(chat!=null&&!chat.HasExited){chat.StandardInput.WriteLine("/salir");chat.StandardInput.Close();if(!chat.WaitForExit(4000))chat.Kill();}}catch(Exception){try{if(chat!=null&&!chat.HasExited)chat.Kill();}catch(Exception){}}}
 }
