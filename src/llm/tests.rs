@@ -22,6 +22,12 @@
     }
 
     #[test]
+    fn rejects_empty_assistant_response() {
+        let raw = br#"{ "choices": [{ "message": { "role": "assistant", "content": "" } }] }"#;
+        assert!(extract_assistant_content(raw).is_err());
+    }
+
+    #[test]
     fn retrieval_terms_drop_question_words_and_keep_searchable_terms() {
         assert_eq!(
             retrieval_terms("¿Qué idioma debo usar para responderme en español?"),
