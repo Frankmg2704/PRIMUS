@@ -141,7 +141,71 @@ mod tests {
         ];
 
         for arguments in cases {
-            Cli::try_parse_from(arguments).unwrap();
+            Cli::try_parse_from(arguments.iter().copied()).unwrap();
         }
+    }
+
+    #[test]
+    fn cli_supply_persists_an_untrusted_response_and_show_lists_it() {
+        use super::{run, ResearchRequestsCommand};
+        use primus::curiosity::{
+            create_research_request, get_research_request, list_research_request_events,
+            ResearchRequest, ResearchRequestStatus,
+        };
+
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("research-request-cli.db");
+        let conn = primus::open_database(&database).unwrap();
+        let now = now_ms().unwrap();
+        let request = ResearchRequest {
+            id: "cli-request-1".to_owned(),
+            candidate_id: "cli-candidate-1".to_owned(),
+            question: "What version did the user observe?".to_owned(),
+            rationale: "The value is required to complete a local diagnostic.".to_owned(),
+            requested_at_ms: now.saturating_sub(1),
+            expires_at_ms: now + 60_000,
+            updated_at_ms: now.saturating_sub(1),
+            version: 1,
+            status: ResearchRequestStatus::Pending,
+        };
+        create_research_request(&conn, &request).unwrap();
+
+        run(
+            &conn,
+            ResearchRequestsCommand::Supply {
+                id: request.id.clone(),
+                response: "The observed version was 4.2.1.".to_owned(),
+            },
+        )
+        .unwrap();
+        run(
+            &conn,
+            ResearchRequestsCommand::Show {
+                id: request.id.clone(),
+            },
+        )
+        .unwrap();
+        run(
+            &conn,
+            ResearchRequestsCommand::List {
+                status: Some("supplied".to_owned()),
+                limit: 10,
+            },
+        )
+        .unwrap();
+
+        let restored = get_research_request(&conn, &request.id, now_ms().unwrap())
+            .unwrap()
+            .unwrap();
+        assert_eq!(restored.status, ResearchRequestStatus::Supplied);
+        let events = list_research_request_events(&conn, &request.id).unwrap();
+        let details: serde_json::Value = serde_json::from_str(&events[1].details_json).unwrap();
+        assert_eq!(details["response_text"], "The observed version was 4.2.1.");
+        assert_eq!(details["trust_state"], "untrusted");
+
+        let knowledge_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM knowledge", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(knowledge_count, 0);
     }
 }
