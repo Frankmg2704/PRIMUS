@@ -1,24 +1,3 @@
-//! Local text-generation adapter for PRIMUS.
-//!
-//! PRIMUS owns the chat lifecycle and memory integration. llama.cpp is shipped
-//! as a pinned CPU runtime beside primus.exe and is launched only for a chat
-//! session. The model file remains a user-managed, replaceable GGUF asset.
-
-use anyhow::{anyhow, Context, Result};
-use primus::{add_record, search_answerable_records, search_records};
-use rusqlite::Connection;
-use serde::Serialize;
-use serde_json::Value;
-use std::collections::HashSet;
-use std::fs::{self, File};
-use std::io::{self, BufRead, Read, Write};
-use std::net::{TcpListener, TcpStream};
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
-
-const DEFAULT_STARTUP_TIMEOUT_SECS: u64 = 240;
 const MAX_HISTORY_MESSAGES: usize = 8;
 const MAX_INPUT_CHARS: usize = 8_000;
 const CHAT_SOURCE: &str = "chat:qwen3.5-0.8b";
