@@ -38,7 +38,7 @@ Across 120 held-out tasks, selective procedure policy B4 achieved 80/120 success
 
 Rust remains provisional until the executable is measured on the reference PC. The prototype has **not yet been tested on the H81M-CT / i3-4170 machine**. GitHub-hosted Windows CI does not replace that hardware validation.
 
-PRIMUS is **not yet a complete autonomous learning AI**. The Qwen chat candidate exists but needs real hardware validation. LAB-001 v0.4 now tests typed procedure candidates, validation gates, contradiction/revision and persistence through the real SQLite CLI, but it still operates in one synthetic task family and does not prove general learning. Autonomous curiosity, bounded reflection/consolidation, multi-domain transfer, a replaceable multi-model adapter contract, embeddings, GUI, and security hardening remain future work.
+PRIMUS is **not yet a complete autonomous learning AI**. The Qwen chat candidate exists but needs real hardware validation. LAB-001 v0.4 now tests typed procedure candidates, validation gates, contradiction/revision and persistence through the real SQLite CLI in two structurally distinct synthetic task families. Six family/seed integrations passed in [Windows CI run 50279834005](https://github.com/Frankmg2704/PRIMUS/actions/runs/50279834005). This does not prove general real-world learning. Autonomous curiosity, bounded reflection/consolidation, multi-domain transfer, a replaceable multi-model adapter contract, embeddings, GUI, and security hardening remain future work.
 
 ## Roadmap
 
@@ -91,14 +91,15 @@ The branch [`feature/lab001-v04-typed-graph`](https://github.com/Frankmg2704/PRI
 
 - [v0.4 design brief](docs/LAB_001_V04_DESIGN.md)
 - [v0.4 simulator and tests](experiments/primus-lab001-v04/README.md)
-- [Single-seed persistent integration CI](https://github.com/Frankmg2704/PRIMUS/actions/runs/50124940801)
-- [Current three-seed validation](https://github.com/Frankmg2704/PRIMUS/actions/runs/50274082557)
+- [Original single-seed integration CI](https://github.com/Frankmg2704/PRIMUS/actions/runs/50124940801)
+- [Six persistent family/seed integrations](https://github.com/Frankmg2704/PRIMUS/actions/runs/50279834005)
+- [C0–C4 classifier-control and adversarial protocol](docs/LAB001_V04_BASELINE_PROTOCOL.md)
 
-The simulator passes 13 Python tests and its development pilot. The `order_flow` persistent lifecycle passed a real Rust/SQLite CLI integration across three independent seeds in [Windows CI run 50275322002](https://github.com/Frankmg2704/PRIMUS/actions/runs/50275322002), including evidence review, contradiction/refutation, revision, JSONL export/import, restart retrieval, and SQLite/FTS5 integrity. An initial structurally distinct `incident_flow` family is now covered by simulator-level tests; persistent integration and cross-family baseline evaluation remain open. This remains a synthetic one-family experiment, not proof of general autonomous learning. It is separate from the Qwen3.5 chat candidate and stable v0.1.0 memory branch.
+The simulator's typed graph and shared procedure lifecycle passed six independent Rust/SQLite integrations across `order_flow` and `incident_flow` in [Windows CI run 50279834005](https://github.com/Frankmg2704/PRIMUS/actions/runs/50279834005), including evidence review, contradiction/refutation, revision, JSONL export/import, restart retrieval, and SQLite/FTS5 integrity. C0–C4 classifier-control comparisons and expanded adversarial checks are in progress. This remains synthetic evaluation, not proof of general autonomous learning. It is separate from the Qwen3.5 chat candidate and stable v0.1.0 memory branch.
 
 
 ## Current development branches
 
 - Stable memory baseline: [`stable/v0.1.0-memory-core`](https://github.com/Frankmg2704/PRIMUS/tree/stable/v0.1.0-memory-core).
 - Qwen3.5 chat candidate: [`feature/qwen35-llama-integration`](https://github.com/Frankmg2704/PRIMUS/tree/feature/qwen35-llama-integration). Download the Windows CPU bundle from [CI run 50120350181](https://github.com/Frankmg2704/PRIMUS/actions/runs/50120350181); validate actual GGUF inference on the reference PC before declaring a stable Qwen release.
-- LAB-001 v0.4: [`feature/lab001-v04-typed-graph`](https://github.com/Frankmg2704/PRIMUS/tree/feature/lab001-v04-typed-graph). Its simulator and single-seed persistent lifecycle passed [Windows CI run 50124940801](https://github.com/Frankmg2704/PRIMUS/actions/runs/50124940801). Three-seed persistent validation passed in [run 50275322002](https://github.com/Frankmg2704/PRIMUS/actions/runs/50275322002). It remains a one-family synthetic experiment, not proof of general autonomous learning.
+- LAB-001 v0.4: [`feature/lab001-v04-typed-graph`](https://github.com/Frankmg2704/PRIMUS/tree/feature/lab001-v04-typed-graph). Its simulator and single-seed persistent lifecycle passed [Windows CI run 50124940801](https://github.com/Frankmg2704/PRIMUS/actions/runs/50124940801). Six persistent integrations across two families passed in [run 50279834005](https://github.com/Frankmg2704/PRIMUS/actions/runs/50279834005). C0–C4 classifier controls and adversarial validation remain underway. It remains a synthetic experiment, not proof of general autonomous learning.
