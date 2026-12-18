@@ -348,8 +348,8 @@ fn push_proposal(
 mod tests {
     use super::*;
     use crate::{
-        add_evidence, add_record, link_evidence, open_database, EvidenceInput, EvidenceOrigin,
-        EvidenceRelation,
+        add_evidence, add_record, get_record, link_evidence, open_database, review_evidence,
+        EvidenceInput, EvidenceOrigin, EvidenceRelation, EvidenceTrustZone,
     };
     use tempfile::tempdir;
 
