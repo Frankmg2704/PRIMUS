@@ -20,8 +20,8 @@ class BaselineComparisonTests(unittest.TestCase):
         holdout = [make_task("holdout", i, 1102) for i in range(40)]
         models = fit_baselines(training, labels)
 
-        abstain = evaluate_baseline("B0", models["B0_abstain_all"], candidate, holdout)
-        always = evaluate_baseline("B1", models["B1_always_apply"], candidate, holdout)
+        abstain = evaluate_baseline("B0", models["C0_abstain_all"], candidate, holdout)
+        always = evaluate_baseline("B1", models["C1_always_apply"], candidate, holdout)
         self.assertEqual(abstain["predicted_applicable"], 0)
         self.assertEqual(abstain["abstentions"], 40)
         self.assertEqual(always["predicted_applicable"], 40)
@@ -31,7 +31,7 @@ class BaselineComparisonTests(unittest.TestCase):
         training = [make_incident_task("train", i, 2201) for i in range(100)]
         labels = [is_task_in_scope(task) for task in training]
         models = fit_baselines(training, labels)
-        self.assertIsNone(models["B3_exact_feature_lookup"]({
+        self.assertIsNone(models["C3_exact_feature_lookup"]({
             "severity": 99, "environment": "unknown"
         }))
 
@@ -46,11 +46,11 @@ class BaselineComparisonTests(unittest.TestCase):
         ))
         names = [item["baseline"] for item in report["reports"]]
         self.assertEqual(names, [
-            "B0_abstain_all",
-            "B1_always_apply",
-            "B2_majority_class",
-            "B3_exact_feature_lookup",
-            "B4_conservative_decision_tree",
+            "C0_abstain_all",
+            "C1_always_apply",
+            "C2_majority_class",
+            "C3_exact_feature_lookup",
+            "C4_conservative_decision_tree",
         ])
 
 
