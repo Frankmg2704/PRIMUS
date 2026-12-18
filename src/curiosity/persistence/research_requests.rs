@@ -329,6 +329,7 @@ pub fn expire_due_research_requests(conn: &Connection, now_ms: u64) -> Result<us
         rows.collect::<rusqlite::Result<Vec<_>>>()?
     };
 
+    let mut transitioned = 0usize;
     for request_id in &due_ids {
         let changed = tx.execute(
             "UPDATE curiosity_research_requests
@@ -337,6 +338,7 @@ pub fn expire_due_research_requests(conn: &Connection, now_ms: u64) -> Result<us
             params![i64::try_from(now_ms)?, request_id],
         )?;
         if changed == 1 {
+            transitioned += 1;
             insert_request_event(
                 &tx,
                 request_id,
@@ -348,7 +350,7 @@ pub fn expire_due_research_requests(conn: &Connection, now_ms: u64) -> Result<us
         }
     }
     tx.commit()?;
-    Ok(due_ids.len())
+    Ok(transitioned)
 }
 
 pub fn list_research_request_events(
@@ -359,7 +361,9 @@ pub fn list_research_request_events(
         "SELECT event_id, request_id, event_type, actor, occurred_at_ms, details_json
          FROM curiosity_research_request_events
          WHERE request_id = ?1
-         ORDER BY occurred_at_ms ASC, event_id ASC",
+         ORDER BY occurred_at_ms ASC,
+                  CASE event_type WHEN 'request_created' THEN 0 ELSE 1 END ASC,
+                  event_id ASC",
     )?;
     let rows = statement.query_map([request_id], |row| {
         Ok(ResearchRequestEvent {
