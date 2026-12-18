@@ -97,6 +97,8 @@ pub struct LocalResearchReport {
     pub records: Vec<LocalKnowledgeMatch>,
     pub records_truncated: bool,
     pub truncated: bool,
+    pub queries_executed: usize,
+    pub cancelled: bool,
 }
 
 /// Searches only active, non-refuted local knowledge and returns linked provenance.
@@ -109,6 +111,20 @@ pub fn run_local_research(
     question: &str,
     policy: &LocalResearchPolicy,
 ) -> Result<LocalResearchReport> {
+    run_local_research_cancellable(conn, question, policy, || Ok(false))
+}
+
+/// Variant used by a leased worker to observe persisted cancellation at bounded
+/// checkpoints between FTS queries and evidence batches.
+pub fn run_local_research_cancellable<F>(
+    conn: &Connection,
+    question: &str,
+    policy: &LocalResearchPolicy,
+    mut is_cancelled: F,
+) -> Result<LocalResearchReport>
+where
+    F: FnMut() -> Result<bool>,
+{
     policy.validate()?;
     let question = question.trim();
     if question.is_empty() || question.chars().count() > 2_000 {
@@ -120,9 +136,16 @@ pub fn run_local_research(
     let focus = truncate_chars(&extract_focus(question), 600);
     let query_terms = extract_terms(&focus, policy.max_query_terms);
     let mut matches = BTreeMap::<String, (KnowledgeRecord, BTreeSet<String>)>::new();
+    let mut queries_executed = 0;
+    let mut cancelled = false;
 
     for term in &query_terms {
+        if is_cancelled()? {
+            cancelled = true;
+            break;
+        }
         let found = search_records(conn, term, policy.max_records + 1)?;
+        queries_executed += 1;
         for record in found {
             matches
                 .entry(record.id.clone())
@@ -151,6 +174,10 @@ pub fn run_local_research(
     let mut truncated = records_truncated;
     let mut records = Vec::new();
     for (record, terms) in ranked.into_iter().take(policy.max_records) {
+        if is_cancelled()? {
+            cancelled = true;
+            break;
+        }
         let (linked_evidence, evidence_truncated) =
             list_evidence_bounded(conn, &record.id, policy.max_evidence_per_record)?;
         truncated |= evidence_truncated;
@@ -194,6 +221,8 @@ pub fn run_local_research(
         records,
         records_truncated,
         truncated,
+        queries_executed,
+        cancelled,
     })
 }
 
