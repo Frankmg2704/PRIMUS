@@ -168,3 +168,13 @@ The memory foundation and the first three-seed LAB-001 evaluation are green in W
 - **Not yet verified:** loading the actual GGUF and generating a response on the H81M-CT / i3-4170 / 8 GB reference PC; memory/RAM, startup, token speed and thermal behaviour. GitHub CI validated the runtime binary and CLI entry point, not an actual model inference session.
 - **Release status:** test candidate only. Do not create `stable/v0.2.0-qwen35-cpu` or merge this feature branch into `main` until actual local model startup, Spanish response, restart persistence, and resource measurements are reviewed.
 - Next: the user tests the bundled app on the reference PC; then fix any runtime issues and continue LAB-001 v0.4 on its separate research/implementation lane.
+
+
+## 2026-12-18 — Qwen chat-template, answer length, and Windows UTF-8 correction
+
+- User-reported manual install succeeded, but interactive inference produced llama.cpp HTTP 500: Jinja error `System message must be at the beginning`.
+- Source trace confirmed `run_chat` built a primary system message and then appended memory/episode context as additional system-role messages. Qwen's active Jinja chat template rejects that order.
+- On `fix/qwen-chat-template-and-utf8` (based on `feature/windows-desktop-installer`), chat assembly now merges retrieved system context into the first system message, then appends conversation history and the user turn. Added regression tests for exactly one leading system message and rejection of unexpected context roles.
+- Increased default `max_tokens` from 128 to 384 because the desktop GUI did not pass an override; updated the Spanish system instruction to avoid telegraphic answers and scale detail to the question. The 2048-token input context is unchanged.
+- Set redirected WinForms stdout/stderr decoding to UTF-8 to prevent Windows code-page mojibake (e.g. `TÃº`).
+- These are source changes only. They have not yet been built or tested; CI is configured to run on this fix branch. Actual Qwen inference and manual desktop checks on the reference PC remain required.
