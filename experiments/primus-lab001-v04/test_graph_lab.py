@@ -262,5 +262,25 @@ class GraphLabV04Tests(unittest.TestCase):
         )
 
 
+    def test_second_family_uses_shared_applicability_and_validation_pipeline(self):
+        training = [make_incident_task("train", index, 4401) for index in range(100)]
+        eligible = [task for task in training if is_incident_procedure_in_scope(task)]
+        self.assertGreaterEqual(len(eligible), 8)
+        candidate = derive_candidate(eligible[:8])
+        record = ProcedureRecord(candidate)
+        model = build_applicability_model(training)
+        self.assertIs(model.predict({"severity": 2, "environment": "sandbox"}), True)
+        self.assertIs(model.predict({"severity": 5, "environment": "sandbox"}), False)
+        self.assertIs(model.predict({"severity": 2, "environment": "production"}), False)
+        validation = [
+            make_incident_task("validation", index, 4402)
+            for index in range(80)
+        ]
+        report = validate_candidate(record, model, validation)
+        self.assertTrue(report.passed, report)
+        promote_candidate(record)
+        self.assertTrue(record.answer_search_eligible)
+
+
 if __name__ == "__main__":
     unittest.main()
