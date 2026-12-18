@@ -31,11 +31,10 @@ pub fn lease_next_curiosity_job(
             "SELECT id, dedupe_key FROM curiosity_jobs
              WHERE session_id = ?1 AND state = 'queued' AND deadline_ms <= ?2",
         )?;
-        statement
-            .query_map(params![session_id, i64::try_from(now_ms)?], |row| {
-                Ok((row.get(0)?, row.get(1)?))
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?
+        let rows = statement.query_map(params![session_id, i64::try_from(now_ms)?], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
     };
     for (job_id, dedupe_key) in &expired_jobs {
         tx.execute(
@@ -82,9 +81,8 @@ pub fn lease_next_curiosity_job(
              WHERE session_id = ?1 AND state = 'queued'
              ORDER BY score DESC, created_at_ms ASC, id ASC",
         )?;
-        statement
-            .query_map([session_id], |row| row.get(0))?
-            .collect::<rusqlite::Result<Vec<_>>>()?
+        let rows = statement.query_map([session_id], |row| row.get(0))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
     };
     let mut selected = None;
     for id in queued_ids {
@@ -171,9 +169,9 @@ fn reject_queued_jobs(
             "SELECT id, dedupe_key FROM curiosity_jobs
              WHERE session_id = ?1 AND state = 'queued'",
         )?;
-        statement
-            .query_map([&session.id], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<rusqlite::Result<Vec<_>>>()?
+        let rows =
+            statement.query_map([&session.id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
     };
     for (job_id, dedupe_key) in queued {
         conn.execute(
