@@ -35,6 +35,15 @@
         );
     }
     #[test]
+    fn retrieval_terms_keep_late_exact_identifiers_for_memory_lookup() {
+        let terms = retrieval_terms(
+            "¿Qué significa memoria persistente? Repite literalmente MEMORYPROBE2026 y explica por qué se relaciona con la pregunta anterior."
+        );
+        assert!(terms.iter().any(|term| term == "MEMORYPROBE2026"));
+        assert!(terms.len() > 5);
+    }
+
+    #[test]
     fn chat_assembly_keeps_exactly_one_system_message_at_the_beginning() {
         let history = vec![
             ChatMessage::new("user", "Hola"),
