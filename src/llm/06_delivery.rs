@@ -134,7 +134,7 @@ fn compact_continuation_messages(
     let system_content = if system_policy.trim().is_empty() {
         continuation_state
     } else {
-        format!("{}\\n\\n{}", system_policy.trim(), continuation_state)
+        format!("{}\n\n{}", system_policy.trim(), continuation_state)
     };
     vec![
         ChatMessage::new("system", system_content),
@@ -170,7 +170,7 @@ where
     let system_policy = initial_messages
         .first()
         .filter(|message| message.role == "system")
-        .map(|message| message.content.split("\\n\\n").next().unwrap_or(&message.content).trim().to_owned())
+        .map(|message| message.content.split("\n\n").next().unwrap_or(&message.content).trim().to_owned())
         .unwrap_or_default();
     let max_calls = MAX_DELIVERY_CALLS;
     let mut request_messages = initial_messages.to_vec();
