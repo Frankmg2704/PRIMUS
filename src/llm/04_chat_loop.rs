@@ -213,10 +213,8 @@ pub fn run_chat(
                     emit_desktop_event("GENERATION_LIMIT_REACHED");
                     println!("\n[PRIMUS] Se alcanzó un límite configurado para esta respuesta.");
                 }
-                if !result.cancelled {
-                    if let Some(warning) = result.warning.as_deref() {
-                        println!("\n[PRIMUS] {warning}");
-                    }
+                if let Some(warning) = result.warning.as_deref().filter(|_| !result.cancelled) {
+                    println!("\n[PRIMUS] {warning}");
                 }
                 if !result.answer.is_empty() {
                     history.push(ChatMessage::new("user", prompt));
