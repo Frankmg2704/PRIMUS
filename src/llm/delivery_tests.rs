@@ -27,7 +27,7 @@
 
     #[test]
     fn continuation_context_is_compact_and_does_not_replay_full_history() {
-        let history = vec![
+        let history = [
             ChatMessage::new("system", "Instrucciones"),
             ChatMessage::new("user", "HISTORIAL_ANTERIOR"),
             ChatMessage::new("assistant", "RESPUESTA_ANTERIOR"),
