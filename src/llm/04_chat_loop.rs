@@ -118,6 +118,7 @@ pub fn run_chat(
             delivery_words,
             max_response_words,
             max_tokens,
+            Duration::from_secs(timeout_secs.saturating_mul(3).min(900)),
             |request_messages, token_limit| {
                 let mut completion = call_chat(
                     &address,
