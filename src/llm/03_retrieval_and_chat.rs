@@ -57,8 +57,8 @@ fn retrieval_terms(input: &str) -> Vec<String> {
             identifiers.push(format!("{}-{}", pair[0], pair[1]));
         }
     }
-    identifiers.sort_by_key(|term| std::cmp::Reverse(term.len()));
-    identifiers.dedup();
+    // Keep the exact user-written identifier ahead of normalized variants.
+    // The later case-insensitive deduplication preserves this priority.
 
     let mut prioritized = identifiers;
     prioritized.extend(terms);
