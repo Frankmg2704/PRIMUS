@@ -1,6 +1,6 @@
 # PRIMUS roadmap
 
-**Updated:** 2026-12-17
+**Updated:** 2026-12-18
 
 **Initial product target:** local desktop PC application (Windows first; Linux where practical). Android/mobile is explicitly deferred until after a functional PC release.
 
@@ -57,7 +57,7 @@
 **Exit criteria:** v1 data migrates without loss; claim support, lifecycle, and evidence trust remain separate; provenance and state transitions are auditable; default answer retrieval abstains on unsupported or conflicting claims; backup/restore/export/import round trips preserve history; FTS rebuild and integrity checks pass.
 
 ## Phase 3 — First measurable learning loop
-**Status:** Three-seed model-free evaluation completed. B4 showed repeatable scoped improvement in recovery with no regression in order flow; autonomous learning is not established.
+**Status:** v0.3's original B0–B4 comparison remains intact. v0.4's two-family typed-graph lifecycle and separate C0–C4 classifier controls passed six family/seed persistent integrations and six 200-task blind holdouts in Windows CI; this is synthetic evidence only.
 
 - [x] Select a small isolated typed task environment with two workflow families.
 - [x] Record training episodes and outcomes through the PRIMUS memory CLI.
@@ -67,18 +67,21 @@
 - [x] Pass the reduced held-out smoke comparison and measure paired negative transfer.
 - [x] Run the predeclared 20-train/20-held-out-per-family evaluation over three seeds and publish per-family paired results.
 - [ ] Reject or revise procedure candidates that fail held-out acceptance criteria.
+- [x] Extend v0.4 to a structurally distinct `incident_flow` family and validate the complete Rust/SQLite candidate, contradiction, revision, JSONL restart, and integrity lifecycle over three seeds per family.
+- [x] Compare separate C0–C4 classifier controls over six 200-task blind holdouts; C4 achieved 100% precision/recall with zero false positives. Preserve the original v0.3 B0–B4 definitions unchanged.
+- [ ] Extend adversarial memory-poisoning tests through persisted evidence, restart, retrieval, and selective repair.
 
 **Scoped simulator exit criterion met:** retained experience improved recovery in all three seeds with no paired regression in order flow. This does not establish generalization beyond the declared simulator or autonomous procedure discovery.
 ## Phase 4 — Curiosity and reflection
-**Status:** Planned after first learning loop
+**Status:** First bounded scheduler is implemented and integrated in `integration/next`; autonomous curiosity and reflection are still incomplete.
 
-- [ ] Create question/contradiction/failure candidate queue.
-- [ ] Implement bounded expected-value scoring.
-- [ ] Add budgets, cooldowns, duplicate suppression, and cancellation.
-- [ ] Implement resumable reflection/consolidation job.
-- [ ] Compare curiosity against simple baselines.
-- [ ] Measure useful discoveries per CPU-second and per model call.
-- [ ] Prove no runaway loop under adversarial/no-progress conditions.
+- [x] Add a bounded candidate queue, expected-value scoring, duplicate suppression, cooldowns, queue/depth/deadline/session limits, multi-dimensional budget reservation, pause/resume, and cooperative cancellation.
+- [x] Compare the actual scheduler against FIFO, deterministic-random, uncertainty-only, and user-priority-first over 100 synthetic seeds; it beat the strongest baseline in 100/100 seeds. See [benchmark protocol and results](CURIOSITY_RANKING_BENCHMARK.md).
+- [ ] Generate candidate questions from blocking unknowns, contradictions, stale claims, and recurring failures.
+- [ ] Add SQLite-backed job checkpoints, idempotency, crash recovery, audit, and backup/JSONL support.
+- [ ] Implement bounded research workers with explicit capability/permission gates; no network/model use by default.
+- [ ] Implement resumable reflection/consolidation with evidence-gated proposals.
+- [ ] Measure useful discoveries per CPU-second and per model call, and test no-progress/runaway conditions.
 
 **Exit criteria:** curiosity leads to measurable learning progress under enforced limits; reflection is auditable and idempotent.
 
