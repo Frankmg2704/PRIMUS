@@ -1,7 +1,6 @@
 use crate::curiosity::{
     CuriosityCandidate, CuriosityPolicy, PersistedJobState, PersistedSessionState,
 };
-use std::collections::{HashMap, HashSet};
 
 fn validate_curiosity_session_record(record: &JsonlCuriositySession) -> Result<()> {
     validate_jsonl_text(&record.id, "curiosity_session.id", 128)?;
