@@ -14,13 +14,19 @@ pub fn finish_curiosity_job(
     result_json: Option<&str>,
     now_ms: u64,
 ) -> Result<PersistentCompletion> {
-    if let Some(value) = result_json {
+    let result_commit_eligible = if let Some(value) = result_json {
         if value.len() > 65_536 {
             return Err(anyhow!("curiosity result exceeds 65536 bytes"));
         }
-        serde_json::from_str::<serde_json::Value>(value)
+        let parsed = serde_json::from_str::<serde_json::Value>(value)
             .context("curiosity result must be valid JSON")?;
-    }
+        parsed
+            .get("commit_eligible")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(true)
+    } else {
+        true
+    };
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let job = load_job(&tx, job_id)?.ok_or_else(|| anyhow!("curiosity job does not exist"))?;
     if job.state != PersistedJobState::Running || job.lease_token.as_deref() != Some(lease_token) {
@@ -43,6 +49,7 @@ pub fn finish_curiosity_job(
     };
     let eligible_for_commit = outcome == CuriosityOutcome::UsefulResult
         && result_json.is_some()
+        && result_commit_eligible
         && state == PersistedJobState::Completed
         && !over_budget;
 
