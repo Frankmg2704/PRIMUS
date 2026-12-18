@@ -125,6 +125,13 @@ mod tests {
     use crate::Cli;
     use clap::Parser;
 
+    fn test_now_ms() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64
+    }
+
     #[test]
     fn research_request_cli_parses_all_user_handoff_commands() {
         let cases: [&[&str]; 4] = [
@@ -156,7 +163,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let database = directory.path().join("research-request-cli.db");
         let conn = primus::open_database(&database).unwrap();
-        let now = now_ms().unwrap();
+        let now = test_now_ms();
         let request = ResearchRequest {
             id: "cli-request-1".to_owned(),
             candidate_id: "cli-candidate-1".to_owned(),
@@ -194,7 +201,7 @@ mod tests {
         )
         .unwrap();
 
-        let restored = get_research_request(&conn, &request.id, now_ms().unwrap())
+        let restored = get_research_request(&conn, &request.id, test_now_ms())
             .unwrap()
             .unwrap();
         assert_eq!(restored.status, ResearchRequestStatus::Supplied);
