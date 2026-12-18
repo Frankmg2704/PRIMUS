@@ -57,7 +57,7 @@ fn retrieval_terms(input: &str) -> Vec<String> {
             identifiers.push(format!("{}-{}", pair[0], pair[1]));
         }
     }
-    identifiers.sort_by_key(|term| std::cmp::Reverse(term.len()));
+    identifiers.sort_by_key(|term| (term.contains('-'), std::cmp::Reverse(term.len())));
     identifiers.dedup();
 
     let mut prioritized = identifiers;
