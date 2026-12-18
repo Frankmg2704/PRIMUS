@@ -61,12 +61,28 @@ jobs:
             }
           }
 
+      - name: Compare B0-B4 baselines on blind holdouts
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "primus-lab001-v04-baselines"
+          New-Item -ItemType Directory -Force -Path $root | Out-Null
+          $seeds = @(4201, 20261217, 8675309)
+          $families = @("order_flow", "incident_flow")
+          foreach ($family in $families) {
+            foreach ($seed in $seeds) {
+              $out = Join-Path $root "$family-seed-$seed.json"
+              python experiments/primus-lab001-v04/baseline_comparison.py --family $family --seed $seed --output $out
+              if ($LASTEXITCODE -ne 0) { throw "LAB-001 B0-B4 baseline comparison failed for $family seed $seed." }
+            }
+          }
+
       - name: Upload LAB-001 v0.4 multi-seed reports and portable profiles
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: primus-lab001-v04-multi-seed-persistence
+          name: primus-lab001-v04-evaluation-reports
           path: |
             ${{ runner.temp }}/primus-lab001-v04-persistence/**
+            ${{ runner.temp }}/primus-lab001-v04-baselines/**
           if-no-files-found: error
           retention-days: 30
