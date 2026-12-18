@@ -9,7 +9,7 @@ pub fn create_curiosity_session(
     conn: &Connection,
     config: &CuriositySessionConfig,
 ) -> Result<PersistedCuriositySession> {
-    config.validate().map_err(anyhow)?;
+    config.validate().map_err(|error| anyhow!(error))?;
     let policy_json = serde_json::to_string(&config.policy)?;
     let tx = conn.unchecked_transaction()?;
     let now = i64::try_from(config.created_at_ms)?;
