@@ -1,6 +1,3 @@
-use anyhow::{anyhow, Result};
-use std::collections::HashSet;
-
 #[derive(Default)]
 struct JsonlResearchRequestAccumulator {
     requests: Vec<JsonlResearchRequest>,
