@@ -240,3 +240,92 @@ fn validate_all_jsonl_references(
     }
     Ok(())
 }
+
+
+#[derive(Default)]
+struct CuriosityJsonlAccumulator {
+    sessions: Vec<JsonlCuriositySession>,
+    jobs: Vec<JsonlCuriosityJob>,
+    cooldowns: Vec<JsonlCuriosityCooldown>,
+    job_events: Vec<JsonlCuriosityJobEvent>,
+    session_events: Vec<JsonlCuriositySessionEvent>,
+    session_ids: HashSet<String>,
+    job_ids: HashSet<String>,
+    idempotency_keys: HashSet<(String, String)>,
+    active_dedupe: HashSet<(String, String)>,
+    cooldown_keys: HashSet<(String, String)>,
+    job_event_ids: HashSet<String>,
+    session_event_ids: HashSet<String>,
+}
+
+impl CuriosityJsonlAccumulator {
+    fn push_session(&mut self, record: JsonlCuriositySession) -> Result<()> {
+        validate_curiosity_session_record(&record)?;
+        if !self.session_ids.insert(record.id.clone()) {
+            return Err(anyhow!("duplicate curiosity session ID"));
+        }
+        self.sessions.push(record);
+        Ok(())
+    }
+
+    fn push_job(&mut self, record: JsonlCuriosityJob) -> Result<()> {
+        let session = self
+            .sessions
+            .iter()
+            .find(|session| session.id == record.session_id)
+            .ok_or_else(|| anyhow!("curiosity job appears before its session record"))?;
+        validate_curiosity_job_record(
+            &record,
+            session,
+            &mut self.idempotency_keys,
+            &mut self.active_dedupe,
+        )?;
+        if !self.job_ids.insert(record.id.clone()) {
+            return Err(anyhow!("duplicate curiosity job ID"));
+        }
+        self.jobs.push(record);
+        Ok(())
+    }
+
+    fn push_cooldown(&mut self, record: JsonlCuriosityCooldown) -> Result<()> {
+        validate_curiosity_cooldown_record(&record)?;
+        if !self
+            .cooldown_keys
+            .insert((record.session_id.clone(), record.dedupe_key.clone()))
+        {
+            return Err(anyhow!("duplicate curiosity cooldown key"));
+        }
+        self.cooldowns.push(record);
+        Ok(())
+    }
+
+    fn push_job_event(&mut self, record: JsonlCuriosityJobEvent) -> Result<()> {
+        validate_curiosity_event_fields(
+            &record.event_id,
+            &record.event_type,
+            &record.actor,
+            &record.details_json,
+        )?;
+        validate_jsonl_text(&record.job_id, "curiosity_job_event.job_id", 128)?;
+        if record.occurred_at_ms < 0 || !self.job_event_ids.insert(record.event_id.clone()) {
+            return Err(anyhow!("invalid or duplicate curiosity job event"));
+        }
+        self.job_events.push(record);
+        Ok(())
+    }
+
+    fn push_session_event(&mut self, record: JsonlCuriositySessionEvent) -> Result<()> {
+        validate_curiosity_event_fields(
+            &record.event_id,
+            &record.event_type,
+            &record.actor,
+            &record.details_json,
+        )?;
+        validate_jsonl_text(&record.session_id, "curiosity_session_event.session_id", 128)?;
+        if record.occurred_at_ms < 0 || !self.session_event_ids.insert(record.event_id.clone()) {
+            return Err(anyhow!("invalid or duplicate curiosity session event"));
+        }
+        self.session_events.push(record);
+        Ok(())
+    }
+}
