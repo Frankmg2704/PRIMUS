@@ -1,14 +1,10 @@
-use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
 use super::super::super::persistence_types::PersistedJobState;
+use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
 use anyhow::Result;
 use rusqlite::{params, Connection};
 use serde_json::json;
 
-pub fn request_curiosity_job_cancel(
-    conn: &Connection,
-    job_id: &str,
-    now_ms: u64,
-) -> Result<bool> {
+pub fn request_curiosity_job_cancel(conn: &Connection, job_id: &str, now_ms: u64) -> Result<bool> {
     let tx = conn.unchecked_transaction()?;
     let Some(job) = load_job(&tx, job_id)? else {
         return Ok(false);
