@@ -38,7 +38,7 @@ This is **not yet autonomous curiosity**: it still does not generate questions, 
 
 ## Reflection implementation checkpoint
 
-A first deterministic, read-only proposal engine is under development on `feature/reflection-engine` (ADR-0013). It flags candidate claims without curated support, contested claims, candidate procedures needing validation, old curated evidence, and exact duplicate records. It does not write memory, merge records, archive knowledge, invoke a model, or perform research. Persistence of reflection runs/proposals and explicit human/host decisions remain separate stages.
+A first deterministic, read-only proposal engine is under development on `feature/reflection-engine` (ADR-0013). It flags candidate claims without curated support, contested claims, candidate procedures needing validation, old curated evidence, and exact duplicate records. It does not write memory, merge records, archive knowledge, invoke a model, or perform research. The engine passed Windows CI run [50304311913](https://github.com/Frankmg2704/PRIMUS/actions/runs/50304311913); it remains on its feature branch. Persistence of reflection runs/proposals and explicit human/host decisions remain separate stages.
 
 ## Consolidation and promotion
 Consolidation is manual/event-triggered by default: select a small page; exclude quarantined/private/leased records; propose changes; validate against evidence/conflicts; write new versions; preserve parents and decision ledger; record cost/outcome; make jobs resumable and idempotent with backoff. Never silently delete or overwrite durable knowledge.
