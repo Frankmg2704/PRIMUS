@@ -44,6 +44,13 @@
     }
 
     #[test]
+    fn recent_history_intent_detects_last_conversation_questions() {
+        assert!(is_recent_history_query("¿Qué fue lo último que hablamos?"));
+        assert!(is_recent_history_query("Recuerda nuestra conversación anterior"));
+        assert!(!is_recent_history_query("Explícame qué es memoria persistente"));
+    }
+
+    #[test]
     fn retrieval_terms_prioritize_exact_alphanumeric_identifiers() {
         let terms = retrieval_terms(
             "¿Qué significa memoria persistente? Repite literalmente MEMORYPROBE2026 y COBALTO731."
