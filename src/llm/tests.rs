@@ -510,6 +510,7 @@
             200,
             128,
             Duration::from_secs(10),
+            &AtomicBool::new(false),
             |_, _| {
                 calls += 1;
                 Ok(ChatCompletion {
@@ -647,6 +648,7 @@
             300,
             128,
             Duration::ZERO,
+            &AtomicBool::new(false),
             |_, _| {
                 calls += 1;
                 Ok(ChatCompletion {
@@ -659,5 +661,31 @@
         assert_eq!(calls, 0);
         assert!(result.limit_reached);
         assert!(result.warning.unwrap().contains("tiempo máximo"));
+        assert!(result.answer.is_empty());
+    }
+
+    #[test]
+    fn bounded_delivery_honors_cancellation_before_starting_another_call() {
+        let initial = vec![ChatMessage::new("user", "Genera una respuesta extensa.")];
+        let cancel = AtomicBool::new(true);
+        let mut calls = 0usize;
+        let result = generate_bounded_response(
+            &initial,
+            100,
+            300,
+            128,
+            Duration::from_secs(10),
+            &cancel,
+            |_, _| {
+                calls += 1;
+                Ok(ChatCompletion {
+                    content: "No debería ejecutarse.".to_owned(),
+                    finish_reason: CompletionFinishReason::Stop,
+                })
+            },
+            |_, _| {},
+        ).unwrap();
+        assert_eq!(calls, 0);
+        assert!(result.cancelled);
         assert!(result.answer.is_empty());
     }
