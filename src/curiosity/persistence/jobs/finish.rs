@@ -1,6 +1,6 @@
-use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
 use super::super::super::persistence_types::{PersistedJobState, PersistentCompletion};
 use super::super::super::{CuriosityCost, CuriosityOutcome};
+use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
 use anyhow::{anyhow, Context, Result};
 use rusqlite::{params, Connection};
 use serde_json::json;
@@ -22,11 +22,8 @@ pub fn finish_curiosity_job(
             .context("curiosity result must be valid JSON")?;
     }
     let tx = conn.unchecked_transaction()?;
-    let job = load_job(&tx, job_id)?
-        .ok_or_else(|| anyhow!("curiosity job does not exist"))?;
-    if job.state != PersistedJobState::Running
-        || job.lease_token.as_deref() != Some(lease_token)
-    {
+    let job = load_job(&tx, job_id)?.ok_or_else(|| anyhow!("curiosity job does not exist"))?;
+    if job.state != PersistedJobState::Running || job.lease_token.as_deref() != Some(lease_token) {
         return Err(anyhow!("curiosity job lease is stale or no longer active"));
     }
     let session = load_session(&tx, &job.session_id)?
@@ -78,7 +75,13 @@ pub fn finish_curiosity_job(
             i64::from(actual_cost.evidence_items),
             i64::try_from(now_ms)?,
             result_json,
-            if over_budget { Some("budget_overrun") } else if deadline_exceeded { Some("deadline_exceeded") } else { None },
+            if over_budget {
+                Some("budget_overrun")
+            } else if deadline_exceeded {
+                Some("deadline_exceeded")
+            } else {
+                None
+            },
             job_id,
             lease_token
         ],
