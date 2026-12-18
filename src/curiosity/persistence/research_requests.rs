@@ -18,15 +18,21 @@ pub struct ResearchRequestEvent {
 
 fn validate_request(request: &ResearchRequest) -> Result<()> {
     if request.id.trim().is_empty() || request.id.len() > 128 {
-        return Err(anyhow!("research request ID is required and must be at most 128 bytes"));
+        return Err(anyhow!(
+            "research request ID is required and must be at most 128 bytes"
+        ));
     }
     if request.candidate_id.trim().is_empty() || request.candidate_id.len() > 128 {
-        return Err(anyhow!("research candidate ID is required and must be at most 128 bytes"));
+        return Err(anyhow!(
+            "research candidate ID is required and must be at most 128 bytes"
+        ));
     }
     if request.question.trim().is_empty()
         || request.question.chars().count() > MAX_REQUEST_TEXT_CHARS
     {
-        return Err(anyhow!("research question is required and must be at most 2000 characters"));
+        return Err(anyhow!(
+            "research question is required and must be at most 2000 characters"
+        ));
     }
     if request.rationale.trim().is_empty()
         || request.rationale.chars().count() > MAX_REQUEST_TEXT_CHARS
