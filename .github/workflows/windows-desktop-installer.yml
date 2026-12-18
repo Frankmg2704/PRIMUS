@@ -1,9 +1,9 @@
 name: PRIMUS Windows desktop installer
 on:
   push:
-    branches: ["feature/windows-desktop-installer"]
+    branches: [develop, "feature/**", "fix/**"]
   pull_request:
-    branches: [main]
+    branches: [main, develop, "feature/windows-desktop-installer"]
   workflow_dispatch:
     inputs:
       run_qwen_inference:
@@ -111,7 +111,7 @@ jobs:
           retention-days: 30
 
   qwen-inference:
-    if: (github.event_name == 'workflow_dispatch' && inputs.run_qwen_inference) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[qwen-inference]'))
+    if: (github.event_name == 'workflow_dispatch' && inputs.run_qwen_inference) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[qwen-inference]')) || (github.event_name == 'push' && (github.ref_name == 'fix/qwen-chat-template-and-utf8' || github.ref_name == 'fix/desktop-stop-and-memory-recall')) || (github.event_name == 'pull_request' && github.base_ref == 'develop')
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -152,8 +152,9 @@ jobs:
           $model = Join-Path $env:RUNNER_TEMP "qwen-model/Qwen3.5-0.8B-Q4_K_M.gguf"
           $db = Join-Path $env:RUNNER_TEMP "primus-qwen-inference/primus.db"
           New-Item -ItemType Directory -Force -Path (Split-Path -Parent $db) | Out-Null
-          $prompt = "Explica en español, en una sola frase, qué es una memoria persistente. Incluye literalmente la etiqueta MEMORYPROBE2026 y la palabra memoria. No respondas únicamente con la etiqueta."
-          $chatInput = @($prompt, "/salir") -join "`n"
+          $prompt = "Recuerda esta palabra de prueba exactamente: NARANJA-731. Confirma en español que la recordarás y repite literalmente NARANJA-731."
+          $followup = "¿Qué palabra de prueba te pedí que recordaras? Responde con el texto exacto que te dije."
+          $chatInput = @($prompt, $followup, "/salir") -join "`n"
           $chatOutput = @($chatInput | & $exe --db $db chat --model $model --llama-server $env:PRIMUS_LLAMA_SERVER --threads 2 --context 1024 --max-tokens 128 --timeout-secs 300 2>&1 | ForEach-Object { [string]$_ })
           $chatExit = $LASTEXITCODE
           $chatText = $chatOutput -join "`n"
@@ -166,16 +167,20 @@ jobs:
             }
           }
           if ($chatExit -ne 0) { throw "Qwen chat exited with code $chatExit. $chatText" }
-          $answerMatch = [regex]::Match($chatText, '(?ms)PRIMUS>\s*(.+?)(?=\s*Tú>|$)')
-          if (!$answerMatch.Success) { throw "The model did not return assistant content. $chatText" }
-          $answer = $answerMatch.Groups[1].Value.Trim()
-          if ($answer.Length -lt 25 -or $answer -notmatch "MEMORYPROBE2026" -or $answer -notmatch "(?i)memoria") {
+          $answerMatches = [regex]::Matches($chatText, '(?ms)PRIMUS>\s*(.+?)(?=\s*Tú>|$)')
+          if ($answerMatches.Count -lt 2) { throw "The model did not return two assistant turns. $chatText" }
+          $answer = $answerMatches[0].Groups[1].Value.Trim()
+          $followupAnswer = $answerMatches[1].Groups[1].Value.Trim()
+          if ($answer.Length -lt 8 -or $answer -notmatch "NARANJA-731") {
             throw "The model did not produce a meaningful Spanish answer containing the persistence marker. Answer: $answer"
           }
-          $searchOutput = @(& $exe --db $db search MEMORYPROBE2026 2>&1 | ForEach-Object { [string]$_ })
+          if ($followupAnswer.Length -lt 8 -or $followupAnswer -notmatch "NARANJA-731") {
+            throw "The second turn failed to use retrieved episodic context or return its marker. Answer: $followupAnswer"
+          }
+          $searchOutput = @(& $exe --db $db search NARANJA-731 2>&1 | ForEach-Object { [string]$_ })
           if ($LASTEXITCODE -ne 0) { throw "Persistent episode search failed." }
           $searchText = $searchOutput -join "`n"
-          if ($searchText -notmatch "MEMORYPROBE2026") { throw "The chat episode was not found after the session ended. $searchText" }
+          if ($searchText -notmatch "NARANJA-731") { throw "The chat episode was not found after the session ended. $searchText" }
           $doctor = @(& $exe --db $db doctor 2>&1 | ForEach-Object { [string]$_ }) -join "`n"
           if ($LASTEXITCODE -ne 0 -or $doctor -notmatch "sqlite_integrity=ok") { throw "SQLite doctor failed. $doctor" }
           Write-Host "REAL QWEN INFERENCE: PASS"
