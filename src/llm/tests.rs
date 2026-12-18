@@ -146,3 +146,13 @@
             "previous-conversation retrieval must include the most recent saved episode"
         );
     }
+
+
+#[test]
+fn system_prompt_requires_user_supplied_research_and_forbids_autonomous_search() {
+    let prompt = make_system_prompt().content;
+    assert!(prompt.contains("formula una solicitud concreta al usuario"));
+    assert!(prompt.contains("espera a que te proporcione la información"));
+    assert!(prompt.contains("Está prohibido buscar por tu cuenta"));
+    assert!(prompt.contains("La curiosidad solo puede solicitar información"));
+}
