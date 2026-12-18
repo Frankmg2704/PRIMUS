@@ -39,3 +39,12 @@ The manual hardware acceptance checklist is maintained in [TEST_PLAN_WINDOWS.md]
 The source tree now enforces a maximum of 500 lines per Rust, C#, and PowerShell source file through `scripts/check-line-limits.ps1`. The memory core and local LLM adapter are split into responsibility-based implementation units without changing their public entry points.
 
 The Windows workflow also offers an opt-in `run_qwen_inference` dispatch input. Enabling it downloads the Qwen GGUF and runs an actual CPU inference, checks the expected response marker, verifies the conversation episode remains searchable after the process exits, and runs SQLite integrity validation. This longer test is intentionally not part of every normal push build.
+
+
+## Regression checks added after manual Qwen test
+
+- Chat request contains exactly one `system` message, at index 0; retrieved memory and episodic context are merged into that message.
+- Conversation history remains ordered after the system message, followed by the current user turn.
+- A non-system role returned by the retrieval-context builder is rejected rather than silently serialized.
+- Desktop process stdout/stderr are decoded as UTF-8 so Spanish accents and ñ survive the Rust-to-WinForms pipe.
+- Default completion budget is 384 tokens (previously 128); input context remains configurable and defaults to 2048 tokens.
