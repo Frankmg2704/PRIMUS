@@ -1,5 +1,5 @@
 use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
-use super::super::super::persistence_types::{PersistedCuriosityJob, PersistedJobState, PersistedSessionState};
+use super::super::super::persistence_types::{PersistedCuriosityJob, PersistedSessionState};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection};
 use serde_json::json;
