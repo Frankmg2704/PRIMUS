@@ -108,15 +108,15 @@ pub fn import_jsonl_database(
                         id, status, created_at_ms, updated_at_ms,
                         max_compute_units, max_wall_time_ms, max_model_calls, max_evidence_items,
                         used_compute_units, used_wall_time_ms, used_model_calls, used_evidence_items,
-                        max_queue, max_jobs, dispatched_jobs, max_depth, version, policy_json
-                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+                        max_queue, max_jobs, dispatched_jobs, max_depth, version, policy_json, policy_version
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
                     params![
                         record.id, record.status, record.created_at_ms, record.updated_at_ms,
                         record.max_compute_units, record.max_wall_time_ms, record.max_model_calls,
                         record.max_evidence_items, record.used_compute_units, record.used_wall_time_ms,
                         record.used_model_calls, record.used_evidence_items, record.max_queue,
                         record.max_jobs, record.dispatched_jobs, record.max_depth, record.version,
-                        record.policy_json
+                        record.policy_json, record.policy_version
                     ],
                 )?;
             }
