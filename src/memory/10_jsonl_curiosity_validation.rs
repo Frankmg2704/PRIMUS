@@ -1,0 +1,213 @@
+use crate::curiosity::{
+    CuriosityCandidate, CuriosityPolicy, PersistedJobState, PersistedSessionState,
+};
+use anyhow::{anyhow, Result};
+use std::collections::{HashMap, HashSet};
+
+fn validate_curiosity_session_record(record: &JsonlCuriositySession) -> Result<()> {
+    validate_jsonl_text(&record.id, "curiosity_session.id", 128)?;
+    PersistedSessionState::parse(&record.status).map_err(anyhow)?;
+    if record.created_at_ms < 0
+        || record.updated_at_ms < record.created_at_ms
+        || record.max_compute_units < 0
+        || record.max_wall_time_ms <= 0
+        || record.max_model_calls < 0
+        || record.max_evidence_items < 0
+        || record.used_compute_units < 0
+        || record.used_wall_time_ms < 0
+        || record.used_model_calls < 0
+        || record.used_evidence_items < 0
+        || record.max_queue <= 0
+        || record.max_jobs <= 0
+        || record.dispatched_jobs < 0
+        || record.dispatched_jobs > record.max_jobs
+        || record.max_depth < 0
+        || record.max_depth > u8::MAX as i64
+        || record.version <= 0
+    {
+        return Err(anyhow!("invalid curiosity session limits, counters, or timestamps"));
+    }
+    let policy: CuriosityPolicy = serde_json::from_str(&record.policy_json)?;
+    policy.validate().map_err(anyhow)?;
+    Ok(())
+}
+
+fn validate_curiosity_job_record(
+    record: &JsonlCuriosityJob,
+    session: &JsonlCuriositySession,
+    idempotency_keys: &mut HashSet<(String, String)>,
+    active_dedupe: &mut HashSet<(String, String)>,
+) -> Result<()> {
+    validate_jsonl_text(&record.id, "curiosity_job.id", 128)?;
+    validate_jsonl_text(&record.session_id, "curiosity_job.session_id", 128)?;
+    validate_jsonl_text(&record.idempotency_key, "curiosity_job.idempotency_key", 128)?;
+    validate_jsonl_text(&record.dedupe_key, "curiosity_job.dedupe_key", 256)?;
+    validate_jsonl_text(&record.question, "curiosity_job.question", 2_000)?;
+    validate_jsonl_text(&record.origin, "curiosity_job.origin", 64)?;
+    validate_jsonl_text(&record.candidate_json, "curiosity_job.candidate_json", 32_768)?;
+    let state = PersistedJobState::parse(&record.state).map_err(anyhow)?;
+    if !matches!(
+        record.origin.as_str(),
+        "blocking_unknown" | "contradiction" | "stale_claim" | "recurring_failure"
+            | "procedure_uncertainty" | "discriminating_experiment" | "user_requested"
+    ) {
+        return Err(anyhow!("invalid curiosity job origin"));
+    }
+    if !record.score.is_finite()
+        || record.estimated_compute_units < 0
+        || record.estimated_wall_time_ms <= 0
+        || record.estimated_model_calls < 0
+        || record.estimated_evidence_items < 0
+        || record.created_at_ms < 0
+        || record.updated_at_ms < record.created_at_ms
+        || record.deadline_ms <= record.created_at_ms
+        || !matches!(record.cancel_requested, 0 | 1)
+    {
+        return Err(anyhow!("invalid curiosity job score, costs, flags, or timestamps"));
+    }
+    let actual_cost_fields = [
+        record.actual_compute_units.is_some(),
+        record.actual_wall_time_ms.is_some(),
+        record.actual_model_calls.is_some(),
+        record.actual_evidence_items.is_some(),
+    ];
+    if actual_cost_fields.iter().any(|value| *value)
+        && actual_cost_fields.iter().any(|value| !*value)
+    {
+        return Err(anyhow!("curiosity job contains a partial actual-cost record"));
+    }
+    for value in [
+        record.actual_compute_units,
+        record.actual_wall_time_ms,
+        record.actual_model_calls,
+        record.actual_evidence_items,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if value < 0 {
+            return Err(anyhow!("curiosity job actual costs cannot be negative"));
+        }
+    }
+    if state == PersistedJobState::Running {
+        if record.lease_token.as_deref().is_none_or(str::is_empty)
+            || record.lease_expires_at_ms.is_none_or(|value| value < 0)
+        {
+            return Err(anyhow!("running curiosity job requires a valid lease"));
+        }
+    } else if record.lease_token.is_some() || record.lease_expires_at_ms.is_some() {
+        return Err(anyhow!("non-running curiosity job cannot retain a lease"));
+    }
+    if let Some(result) = &record.result_json {
+        if result.len() > 65_536 {
+            return Err(anyhow!("curiosity job result exceeds its size limit"));
+        }
+        serde_json::from_str::<serde_json::Value>(result)?;
+    }
+    if record.error_code.as_ref().is_some_and(|value| value.len() > 128) {
+        return Err(anyhow!("curiosity job error code exceeds its size limit"));
+    }
+
+    let candidate: CuriosityCandidate = serde_json::from_str(&record.candidate_json)?;
+    candidate.validate(u8::try_from(session.max_depth)?).map_err(anyhow)?;
+    if candidate.question != record.question
+        || candidate.origin.as_str() != record.origin
+        || candidate.dedupe_key != record.dedupe_key
+        || candidate.deadline_ms != u64::try_from(record.deadline_ms)?
+        || candidate.estimated_cost.compute_units != u64::try_from(record.estimated_compute_units)?
+        || candidate.estimated_cost.wall_time_ms != u64::try_from(record.estimated_wall_time_ms)?
+        || candidate.estimated_cost.model_calls != u32::try_from(record.estimated_model_calls)?
+        || candidate.estimated_cost.evidence_items != u32::try_from(record.estimated_evidence_items)?
+    {
+        return Err(anyhow!("curiosity job columns do not match its candidate payload"));
+    }
+    let idempotency = (record.session_id.clone(), record.idempotency_key.clone());
+    if !idempotency_keys.insert(idempotency) {
+        return Err(anyhow!("duplicate curiosity job idempotency key"));
+    }
+    if matches!(state, PersistedJobState::Queued | PersistedJobState::Running)
+        && !active_dedupe.insert((record.session_id.clone(), record.dedupe_key.clone()))
+    {
+        return Err(anyhow!("multiple active curiosity jobs share a dedupe key"));
+    }
+    Ok(())
+}
+
+fn validate_curiosity_cooldown_record(record: &JsonlCuriosityCooldown) -> Result<()> {
+    validate_jsonl_text(&record.session_id, "curiosity_cooldown.session_id", 128)?;
+    validate_jsonl_text(&record.dedupe_key, "curiosity_cooldown.dedupe_key", 256)?;
+    validate_jsonl_text(&record.reason, "curiosity_cooldown.reason", 128)?;
+    if record.expires_at_ms < 0 {
+        return Err(anyhow!("curiosity cooldown expiry cannot be negative"));
+    }
+    if let Some(job_id) = &record.last_job_id {
+        validate_jsonl_text(job_id, "curiosity_cooldown.last_job_id", 128)?;
+    }
+    Ok(())
+}
+
+fn validate_curiosity_event_fields(
+    event_id: &str,
+    event_type: &str,
+    actor: &str,
+    details_json: &str,
+) -> Result<()> {
+    validate_jsonl_text(event_id, "curiosity_event.event_id", 128)?;
+    validate_jsonl_text(event_type, "curiosity_event.event_type", 128)?;
+    validate_jsonl_text(actor, "curiosity_event.actor", 128)?;
+    if details_json.len() > 16_384 {
+        return Err(anyhow!("curiosity event details exceed the size limit"));
+    }
+    serde_json::from_str::<serde_json::Value>(details_json)?;
+    Ok(())
+}
+
+fn validate_curiosity_references(
+    sessions: &[JsonlCuriositySession],
+    jobs: &[JsonlCuriosityJob],
+    cooldowns: &[JsonlCuriosityCooldown],
+    job_events: &[JsonlCuriosityJobEvent],
+    session_events: &[JsonlCuriositySessionEvent],
+) -> Result<()> {
+    let session_map: HashMap<&str, &JsonlCuriositySession> =
+        sessions.iter().map(|item| (item.id.as_str(), item)).collect();
+    let job_map: HashMap<&str, &JsonlCuriosityJob> =
+        jobs.iter().map(|item| (item.id.as_str(), item)).collect();
+    for job in jobs {
+        if !session_map.contains_key(job.session_id.as_str()) {
+            return Err(anyhow!("curiosity job references a missing session"));
+        }
+        if let Some(parent_id) = &job.parent_job_id {
+            let parent = job_map
+                .get(parent_id.as_str())
+                .ok_or_else(|| anyhow!("curiosity retry references a missing parent job"))?;
+            if parent.session_id != job.session_id || parent.state != "interrupted" {
+                return Err(anyhow!("curiosity retry parent must be an interrupted job in the same session"));
+            }
+        }
+    }
+    for cooldown in cooldowns {
+        if !session_map.contains_key(cooldown.session_id.as_str()) {
+            return Err(anyhow!("curiosity cooldown references a missing session"));
+        }
+        if let Some(job_id) = &cooldown.last_job_id {
+            let job = job_map
+                .get(job_id.as_str())
+                .ok_or_else(|| anyhow!("curiosity cooldown references a missing job"))?;
+            if job.session_id != cooldown.session_id {
+                return Err(anyhow!("curiosity cooldown job belongs to another session"));
+            }
+        }
+    }
+    for event in job_events {
+        if !job_map.contains_key(event.job_id.as_str()) {
+            return Err(anyhow!("curiosity job event references a missing job"));
+        }
+    }
+    for event in session_events {
+        if !session_map.contains_key(event.session_id.as_str()) {
+            return Err(anyhow!("curiosity session event references a missing session"));
+        }
+    }
+    Ok(())
+}
