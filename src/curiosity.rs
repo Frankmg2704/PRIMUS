@@ -8,7 +8,9 @@ mod types;
 
 pub use persistence::*;
 pub use persistence_types::*;
-pub use question_generation::{generate_curiosity_questions, QuestionGenerationPolicy, QuestionGenerationReport};
+pub use question_generation::{
+    generate_curiosity_questions, QuestionGenerationPolicy, QuestionGenerationReport,
+};
 pub use research_request::*;
 pub use scheduler::CuriosityScheduler;
 pub use types::*;
