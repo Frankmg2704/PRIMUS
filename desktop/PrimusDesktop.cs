@@ -46,12 +46,14 @@ internal sealed class MainWindow : Form
     private readonly TextBox message = new TextBox();
     private readonly Button send = new Button();
     private readonly Button start = new Button();
+    private readonly Button stop = new Button();
     private readonly Button refresh = new Button();
     private readonly Label status = new Label();
     private readonly ProgressBar activity = new ProgressBar();
     private Process chat;
     private bool closing;
     private bool modelReady;
+    private bool engineRunning;
     public MainWindow()
     {
         modelDir = Path.Combine(dataDir, "models");
@@ -132,6 +134,11 @@ internal sealed class MainWindow : Form
         start.AutoSize = true;
         start.Click += async delegate { await StartChat(); };
         toolbar.Controls.Add(start);
+        stop.Text = "Detener modelo";
+        stop.AutoSize = true;
+        stop.Enabled = false;
+        stop.Click += async delegate { await StopChat(); };
+        toolbar.Controls.Add(stop);
         root.Controls.Add(toolbar, 0, 0);
         transcript.Dock = DockStyle.Fill;
         transcript.Multiline = true;
@@ -190,7 +197,7 @@ internal sealed class MainWindow : Form
             ForeColor = Color.DimGray,
             Padding = new Padding(2, 8, 2, 0)
         }, 0, 4);
-        SetChatEnabled(false);
+        SetEngineRunning(false);
         SetGenerating(false);
     }
     private void LoadSettings()
@@ -305,7 +312,7 @@ internal sealed class MainWindow : Form
         chat = new Process { StartInfo = info, EnableRaisingEvents = true };
         try
         {
-            SetChatEnabled(false);
+            SetEngineRunning(true);
             SetGenerating(false);
             SetStatus("Iniciando motor y cargando el modelo...", true);
             chat.Start();
@@ -324,7 +331,52 @@ internal sealed class MainWindow : Form
                 chat.Dispose();
                 chat = null;
             }
-            SetChatEnabled(false);
+            SetEngineRunning(false);
+        }
+    }
+    private async Task StopChat()
+    {
+        Process process = chat;
+        if (process == null || process.HasExited)
+        {
+            SetEngineRunning(false);
+            return;
+        }
+
+        stop.Enabled = false;
+        SetStatus("Deteniendo el modelo y liberando recursos...", true);
+        try
+        {
+            // The CLI processes /salir after any current generation completes.
+            WriteUtf8Line(process, "/salir");
+            process.StandardInput.Close();
+            bool exited = await Task.Run(() => process.WaitForExit(8000));
+            if (!exited && !process.HasExited)
+            {
+                Append("La parada normal tardó demasiado; cerrando el árbol del motor..." + Environment.NewLine);
+                using (var killer = Process.Start(new ProcessStartInfo
+                {
+                    FileName = "taskkill.exe",
+                    Arguments = "/PID " + process.Id + " /T /F",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }))
+                {
+                    if (killer != null)
+                        await Task.Run(() => killer.WaitForExit(3000));
+                }
+                await Task.Run(() => process.WaitForExit(3000));
+            }
+        }
+        catch (Exception error)
+        {
+            Append("Error al detener el modelo: " + error.Message + Environment.NewLine);
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill();
+            }
+            catch (Exception) { }
         }
     }
     private async void ReadOutput(Process process)
@@ -340,7 +392,8 @@ internal sealed class MainWindow : Form
                     break;
                 if (line.Contains("[PRIMUS_EVENT:MODEL_READY]"))
                 {
-                    SetChatEnabled(true);
+                    modelReady = true;
+                    SetGenerating(false);
                     SetStatus("Modelo listo. Ya puedes conversar.", false);
                     continue;
                 }
@@ -372,12 +425,17 @@ internal sealed class MainWindow : Form
         {
             try { process.WaitForExit(2000); }
             catch (InvalidOperationException) { }
-            SetChatEnabled(false);
+            SetEngineRunning(false);
             SetGenerating(false);
             SetStatus(process.HasExited && process.ExitCode == 0
                 ? "Motor detenido."
                 : "El motor terminó con un error.", false);
             Append(Environment.NewLine + "Sesión finalizada." + Environment.NewLine);
+            if (Object.ReferenceEquals(chat, process))
+            {
+                chat.Dispose();
+                chat = null;
+            }
         }
     }
     private async void ReadErrors(Process process)
@@ -445,14 +503,16 @@ internal sealed class MainWindow : Form
         send.Enabled = modelReady && !busy;
         message.Enabled = modelReady && !busy;
     }
-    private void SetChatEnabled(bool active)
+    private void SetEngineRunning(bool active)
     {
+        engineRunning = active;
         start.Enabled = !active;
+        stop.Enabled = active;
         models.Enabled = !active;
         refresh.Enabled = !active;
         threads.Enabled = !active;
         context.Enabled = !active;
-        modelReady = active;
+        modelReady = false;
         SetGenerating(false);
     }
     private void OnClosing(object sender, FormClosingEventArgs args)
