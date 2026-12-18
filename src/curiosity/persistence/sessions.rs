@@ -3,7 +3,7 @@ use super::super::persistence_types::{
 };
 use super::shared::{apply_cooldown, insert_job_event, insert_session_event, load_session};
 use anyhow::{anyhow, Result};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, Transaction, TransactionBehavior};
 
 pub fn create_curiosity_session(
     conn: &Connection,
@@ -11,7 +11,7 @@ pub fn create_curiosity_session(
 ) -> Result<PersistedCuriositySession> {
     config.validate().map_err(|error| anyhow!(error))?;
     let policy_json = serde_json::to_string(&config.policy)?;
-    let tx = conn.unchecked_transaction()?;
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let now = i64::try_from(config.created_at_ms)?;
     tx.execute(
         "INSERT INTO curiosity_sessions(
@@ -89,7 +89,7 @@ fn transition_session(
     event: &str,
     now_ms: u64,
 ) -> Result<bool> {
-    let tx = conn.unchecked_transaction()?;
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let changed = tx.execute(
         "UPDATE curiosity_sessions
          SET status = ?1, updated_at_ms = ?2, version = version + 1
@@ -115,7 +115,7 @@ pub fn complete_curiosity_session(
     session_id: &str,
     now_ms: u64,
 ) -> Result<bool> {
-    let tx = conn.unchecked_transaction()?;
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let active_jobs: i64 = tx.query_row(
         "SELECT COUNT(*) FROM curiosity_jobs
          WHERE session_id = ?1 AND state IN ('queued','running')",
@@ -148,7 +148,7 @@ pub fn complete_curiosity_session(
 }
 
 pub fn cancel_curiosity_session(conn: &Connection, session_id: &str, now_ms: u64) -> Result<bool> {
-    let tx = conn.unchecked_transaction()?;
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let Some(session) = load_session(&tx, session_id)? else {
         return Ok(false);
     };
