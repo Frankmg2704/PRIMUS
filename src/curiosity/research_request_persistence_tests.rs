@@ -214,7 +214,13 @@ fn research_request_history_is_preserved_by_sqlite_backup_and_restore() {
         )
         .unwrap();
         create_research_request(&source, &request).unwrap();
-        mark_research_request_supplied(&source, &request.id, 1_200).unwrap();
+        submit_research_request_response(
+            &source,
+            &request.id,
+            "Backup keeps this untrusted response.",
+            1_200,
+        )
+        .unwrap();
         crate::backup_database(&source, &backup_path).unwrap();
     }
 
@@ -224,7 +230,11 @@ fn research_request_history_is_preserved_by_sqlite_backup_and_restore() {
         .unwrap()
         .unwrap();
     assert_eq!(request.status, ResearchRequestStatus::Supplied);
-    assert_eq!(list_research_request_events(&restored, &request.id).unwrap().len(), 2);
+    let events = list_research_request_events(&restored, &request.id).unwrap();
+    assert_eq!(events.len(), 2);
+    let details: serde_json::Value = serde_json::from_str(&events[1].details_json).unwrap();
+    assert_eq!(details["response_text"], "Backup keeps this untrusted response.");
+    assert_eq!(details["trust_state"], "untrusted");
 }
 
 #[test]
@@ -274,7 +284,7 @@ fn user_supplied_response_is_preserved_as_untrusted_event_not_as_knowledge() {
         .unwrap();
     assert_eq!(after_knowledge, before_knowledge);
     assert!(
-        search_answerable_records(&conn, "192.0.2.44", 10)
+        crate::search_answerable_records(&conn, "192.0.2.44", 10)
             .unwrap()
             .is_empty(),
         "a supplied response must not become an answerable fact"
