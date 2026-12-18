@@ -1,3 +1,4 @@
+    #[test]
     fn jsonl_export_refuses_source_with_foreign_key_violations() {
         let (dir, conn) = db();
         conn.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
@@ -252,4 +253,3 @@
         assert_eq!(integrity_check(&conn).unwrap(), "ok");
     }
 }
-
