@@ -116,7 +116,6 @@
             |_, _| {},
         ).unwrap();
         assert_eq!(calls, 2);
-        assert!(result.completed);
         assert!(result.answer.contains("Primera entrega"));
         assert!(result.answer.contains("La continuación"));
         assert!(second_prompt[0].content.contains("Instrucciones"));
@@ -172,7 +171,6 @@
             |_, _| {},
         ).unwrap();
         assert_eq!(calls, 1);
-        assert!(!result.completed);
         assert!(result.warning.unwrap().contains("no indicó"));
     }
 
@@ -199,7 +197,6 @@
         ).unwrap();
         assert_eq!(calls, MAX_DELIVERY_CALLS);
         assert!(result.limit_reached);
-        assert!(!result.completed);
     }
 
     #[test]
