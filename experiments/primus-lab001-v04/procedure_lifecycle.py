@@ -8,7 +8,8 @@ from typing import Any, Sequence
 from applicability import ConservativeDecisionTree
 from graph_model import (
     GraphTask, ProcedureCandidate, bind_procedure, derive_candidate,
-    execute_plan, is_procedure_in_scope, make_task,
+    execute_plan, is_procedure_in_scope, is_incident_procedure_in_scope,
+    make_task,
 )
 
 class ProcedureStatus(str, Enum):
@@ -18,6 +19,16 @@ class ProcedureStatus(str, Enum):
     REJECTED = "rejected"
     CONTESTED = "contested"
     SUPERSEDED = "superseded"
+
+
+
+def is_task_in_scope(task: GraphTask) -> bool:
+    """Dispatch simulator ground truth by declared task family."""
+    if task.family == "order_flow":
+        return is_procedure_in_scope(task)
+    if task.family == "incident_flow":
+        return is_incident_procedure_in_scope(task)
+    return False
 
 
 @dataclass
@@ -70,7 +81,7 @@ def validate_candidate(
     budget_violations = 0
 
     for task in validation_tasks:
-        expected = is_procedure_in_scope(task)
+        expected = is_task_in_scope(task)
         predicted = applicability.predict(task.features)
         if expected:
             eligible += 1
@@ -179,7 +190,7 @@ def evaluate_blind_holdout(
     for task in holdout_tasks:
         if applicability.predict(task.features) is True:
             predicted += 1
-            if is_procedure_in_scope(task):
+            if is_task_in_scope(task):
                 correct += 1
             try:
                 if execute_plan(task, bind_procedure(record.procedure, task)).success:
@@ -198,7 +209,7 @@ def evaluate_blind_holdout(
 
 def build_applicability_model(training_tasks: Sequence[GraphTask]) -> ConservativeDecisionTree:
     return ConservativeDecisionTree.fit([
-        (task.features, is_procedure_in_scope(task)) for task in training_tasks
+        (task.features, is_task_in_scope(task)) for task in training_tasks
     ])
 
 
