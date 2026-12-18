@@ -117,6 +117,7 @@ struct JsonlCuriositySession {
     max_depth: i64,
     version: i64,
     policy_json: String,
+    policy_version: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
