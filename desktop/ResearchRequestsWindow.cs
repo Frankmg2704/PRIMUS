@@ -76,9 +76,21 @@ internal sealed class ResearchRequestsWindow : Form
 
     private static string Quote(string value)
     {
-        return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        var result = new StringBuilder();
+        result.Append('"');
+        int backslashes = 0;
+        foreach (char character in value)
+        {
+            if (character == '\\') { backslashes++; continue; }
+            if (character == '"') result.Append('\\', backslashes * 2 + 1);
+            else result.Append('\\', backslashes);
+            result.Append(character);
+            backslashes = 0;
+        }
+        result.Append('\\', backslashes * 2);
+        result.Append('"');
+        return result.ToString();
     }
-
     private async Task<string> RunCore(string args)
     {
         if (!File.Exists(core)) throw new FileNotFoundException("No se encontró primus-core.exe.", core);
