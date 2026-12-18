@@ -166,7 +166,13 @@ jobs:
             }
           }
           if ($chatExit -ne 0) { throw "Qwen chat exited with code $chatExit. $chatText" }
-          $answerMatch = [regex]::Match($chatText, '(?m)^PRIMUS>\s*(.+)
+          $answerMatch = [regex]::Match($chatText, '(?m)^PRIMUS>\s*(.+)')
+          if (!$answerMatch.Success) { throw "The model did not return assistant content. $chatText" }
+          $answer = $answerMatch.Groups[1].Value.Trim()
+          if ($answer.Length -lt 25 -or $answer -notmatch "MEMORYPROBE2026" -or $answer -notmatch "(?i)memoria") {
+            throw "The model did not produce a meaningful Spanish answer containing the persistence marker. Answer: $answer"
+          }
+          $searchOutput = @(& $exe --db $db search MEMORYPROBE2026 2>&1 | ForEach-Object { [string]$_ })
           if ($LASTEXITCODE -ne 0) { throw "Persistent episode search failed." }
           $searchText = $searchOutput -join "`n"
           if ($searchText -notmatch "MEMORYPROBE2026") { throw "The chat episode was not found after the session ended. $searchText" }
