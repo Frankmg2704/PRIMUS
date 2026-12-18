@@ -54,11 +54,13 @@ fn rank_recent_chat_episodes(
         return Ok(Vec::new());
     }
 
-    let query_terms = retrieval_terms(input)
-        .iter()
-        .map(|term| fold_retrieval_token(term))
+    let mut query_terms = retrieval_terms(input)
+        .into_iter()
+        .map(|term| fold_retrieval_token(&term))
         .filter(|term| !term.is_empty())
-        .collect::<HashSet<_>>();
+        .collect::<Vec<_>>();
+    query_terms.sort_unstable();
+    query_terms.dedup();
     if query_terms.is_empty() {
         return Ok(Vec::new());
     }
