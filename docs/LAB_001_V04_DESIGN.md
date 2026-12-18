@@ -119,7 +119,7 @@ Retain B0–B4 as comparable reference policies:
 - B3: unguarded procedure use.
 - B4: conservative applicability-gated procedure use.
 
-Add a separately reported validation-gated proposal condition only if the protocol can keep training, validation, and blind holdout strictly separated. Do not silently replace or redefine B0–B4, because that would break comparison with v0.3.
+Preserve the original v0.3 B0–B4 definitions unchanged. Additional classifier-only controls in v0.4 use a separate C0–C4 namespace and do not replace the v0.3 baselines. A validation-gated proposal condition may be added only if training, validation, and blind holdout remain strictly separated.
 
 Every baseline must receive the same task instances, executor, action budget, and declared compute limits. Each memory condition uses an isolated database and must pass export/import/restart checks before holdout evaluation.
 
