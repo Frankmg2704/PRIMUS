@@ -1,5 +1,6 @@
 use anyhow::{anyhow, Context, Result};
 use clap::{Parser, Subcommand};
+use primus::research::{run_local_research, LocalResearchPolicy};
 use primus::{
     add_evidence, add_record, backup_database, export_jsonl_database, get_record,
     import_jsonl_database, integrity_check, link_evidence, list_evidence_for_claim, open_database,
@@ -137,6 +138,12 @@ enum Command {
     ResearchRequests {
         #[command(subcommand)]
         command: research_requests_cli::ResearchRequestsCommand,
+    },
+    /// Inspect bounded local evidence only; this command never accesses the network or writes memory.
+    ResearchLocal {
+        question: String,
+        #[arg(long, default_value_t = 10)]
+        max_results: usize,
     },
     Doctor,
 }
@@ -452,6 +459,17 @@ fn main() -> Result<()> {
         }
         Command::ResearchRequests { command } => {
             research_requests_cli::run(&conn, command)?;
+        }
+        Command::ResearchLocal {
+            question,
+            max_results,
+        } => {
+            let policy = LocalResearchPolicy {
+                max_records: max_results,
+                ..LocalResearchPolicy::default()
+            };
+            let report = run_local_research(&conn, &question, &policy)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
         }
         Command::Doctor => {
             verify_fts_index(&conn)?;
