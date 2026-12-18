@@ -16,6 +16,27 @@ pub enum ResearchRequestStatus {
     Expired,
 }
 
+impl ResearchRequestStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Supplied => "supplied",
+            Self::Declined => "declined",
+            Self::Expired => "expired",
+        }
+    }
+
+    pub fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "pending" => Ok(Self::Pending),
+            "supplied" => Ok(Self::Supplied),
+            "declined" => Ok(Self::Declined),
+            "expired" => Ok(Self::Expired),
+            _ => Err(format!("invalid research request status: {value}")),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResearchRequest {
     pub id: String,
@@ -24,6 +45,8 @@ pub struct ResearchRequest {
     pub rationale: String,
     pub requested_at_ms: u64,
     pub expires_at_ms: u64,
+    pub updated_at_ms: u64,
+    pub version: u64,
     pub status: ResearchRequestStatus,
 }
 
@@ -67,6 +90,8 @@ impl ResearchRequest {
             rationale,
             requested_at_ms,
             expires_at_ms,
+            updated_at_ms: requested_at_ms,
+            version: 1,
             status: ResearchRequestStatus::Pending,
         })
     }
@@ -82,12 +107,16 @@ impl ResearchRequest {
     pub fn mark_supplied(&mut self, now_ms: u64) -> Result<(), String> {
         self.ensure_pending(now_ms)?;
         self.status = ResearchRequestStatus::Supplied;
+        self.updated_at_ms = now_ms;
+        self.version = self.version.saturating_add(1);
         Ok(())
     }
 
     pub fn decline(&mut self, now_ms: u64) -> Result<(), String> {
         self.ensure_pending(now_ms)?;
         self.status = ResearchRequestStatus::Declined;
+        self.updated_at_ms = now_ms;
+        self.version = self.version.saturating_add(1);
         Ok(())
     }
 
@@ -95,8 +124,13 @@ impl ResearchRequest {
         if self.status != ResearchRequestStatus::Pending {
             return Err("research request is no longer pending".into());
         }
+        if now_ms < self.requested_at_ms {
+            return Err("research request decision time precedes its creation".into());
+        }
         if now_ms >= self.expires_at_ms {
             self.status = ResearchRequestStatus::Expired;
+            self.updated_at_ms = now_ms;
+            self.version = self.version.saturating_add(1);
             return Err("research request has expired".into());
         }
         Ok(())

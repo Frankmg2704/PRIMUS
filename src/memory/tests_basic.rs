@@ -54,9 +54,81 @@
     #[test]
     fn migration_is_idempotent_and_fts5_is_available() {
         let (_dir, conn) = db();
-        assert_eq!(schema_version(&conn).unwrap(), 3);
+        assert_eq!(schema_version(&conn).unwrap(), 4);
         migrate(&conn).unwrap();
-        assert_eq!(schema_version(&conn).unwrap(), 3);
+        assert_eq!(schema_version(&conn).unwrap(), 4);
+    }
+
+    #[test]
+    fn schema_v3_database_migrates_once_to_v4_without_losing_existing_rows() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("schema-v3-migration.db");
+        let existing_id = {
+            let conn = open_database(&path).unwrap();
+            let existing = add_record(
+                &conn,
+                "fact",
+                "Existing memory survives schema v4 migration",
+                "provisional",
+                "test:schema-v3-migration",
+                None,
+            )
+            .unwrap();
+
+            conn.execute_batch(
+                "DROP TRIGGER curiosity_research_request_immutable_fields;
+                 DROP TRIGGER curiosity_research_request_no_delete;
+                 DROP TRIGGER curiosity_research_request_events_no_update;
+                 DROP TRIGGER curiosity_research_request_events_no_delete;
+                 DROP TABLE curiosity_research_request_events;
+                 DROP TABLE curiosity_research_requests;
+                 DELETE FROM audit_events
+                  WHERE entity_type = 'schema' AND entity_id = '4' AND event_type = 'schema_migrated';
+                 DELETE FROM schema_migrations WHERE version = 4;",
+            )
+            .unwrap();
+            assert_eq!(schema_version(&conn).unwrap(), 3);
+            existing.id
+        };
+
+        let migrated = open_database(&path).unwrap();
+        assert_eq!(schema_version(&migrated).unwrap(), 4);
+        assert_eq!(integrity_check(&migrated).unwrap(), "ok");
+        assert_eq!(
+            get_record(&migrated, &existing_id).unwrap().unwrap().text,
+            "Existing memory survives schema v4 migration"
+        );
+
+        let migration_count: i64 = migrated
+            .query_row(
+                "SELECT COUNT(*) FROM schema_migrations WHERE version = 4",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let audit_count: i64 = migrated
+            .query_row(
+                "SELECT COUNT(*) FROM audit_events
+                 WHERE entity_type = 'schema' AND entity_id = '4' AND event_type = 'schema_migrated'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(migration_count, 1);
+        assert_eq!(audit_count, 1);
+
+        drop(migrated);
+        let reopened = open_database(&path).unwrap();
+        assert_eq!(schema_version(&reopened).unwrap(), 4);
+        let repeated_audit_count: i64 = reopened
+            .query_row(
+                "SELECT COUNT(*) FROM audit_events
+                 WHERE entity_type = 'schema' AND entity_id = '4' AND event_type = 'schema_migrated'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(repeated_audit_count, 1);
     }
 
     #[test]
@@ -249,7 +321,7 @@
         }
 
         let conn = open_database(&path).unwrap();
-        assert_eq!(schema_version(&conn).unwrap(), 3);
+        assert_eq!(schema_version(&conn).unwrap(), 4);
 
         let old = get_record(&conn, "old").unwrap().unwrap();
         assert_eq!(old.text, "Old memory");
@@ -276,7 +348,7 @@
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(migration_events, 2);
+        assert_eq!(migration_events, 3);
     }
 
     #[test]

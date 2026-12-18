@@ -209,6 +209,8 @@ struct DatabaseContentCounts {
     curiosity_cooldowns: i64,
     curiosity_job_events: i64,
     curiosity_session_events: i64,
+    curiosity_research_requests: i64,
+    curiosity_research_request_events: i64,
 }
 
 fn database_content_counts(conn: &Connection) -> Result<DatabaseContentCounts> {
@@ -222,6 +224,8 @@ fn database_content_counts(conn: &Connection) -> Result<DatabaseContentCounts> {
         curiosity_cooldowns: optional_table_count(conn, "curiosity_cooldowns")?,
         curiosity_job_events: optional_table_count(conn, "curiosity_job_events")?,
         curiosity_session_events: optional_table_count(conn, "curiosity_session_events")?,
+        curiosity_research_requests: optional_table_count(conn, "curiosity_research_requests")?,
+        curiosity_research_request_events: optional_table_count(conn, "curiosity_research_request_events")?,
     })
 }
 
@@ -242,6 +246,8 @@ fn jsonl_counts(conn: &Connection) -> Result<JsonlCounts> {
         curiosity_cooldowns: counts.curiosity_cooldowns as u64,
         curiosity_job_events: counts.curiosity_job_events as u64,
         curiosity_session_events: counts.curiosity_session_events as u64,
+        curiosity_research_requests: counts.curiosity_research_requests as u64,
+        curiosity_research_request_events: counts.curiosity_research_request_events as u64,
     })
 }
 

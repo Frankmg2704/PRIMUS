@@ -210,7 +210,7 @@ $backupDoctor = Invoke-PrimusCommand -Label "doctor-verified-backup" -Arguments 
 )
 $backupDoctorText = $backupDoctor.Output -join [Environment]::NewLine
 if ($backupDoctorText -notmatch "sqlite_integrity=ok" -or
-    $backupDoctorText -notmatch "schema_version=3" -or
+    $backupDoctorText -notmatch "schema_version=4" -or
     $backupDoctorText -notmatch "evidence_records=2") {
     throw "Backup integrity, schema, or evidence counts did not validate. Output: $backupDoctorText"
 }
@@ -253,7 +253,7 @@ $restoreDoctor = Invoke-PrimusCommand -Label "doctor-restored-database" -Argumen
 )
 $restoreDoctorText = $restoreDoctor.Output -join [Environment]::NewLine
 if ($restoreDoctorText -notmatch "sqlite_integrity=ok" -or
-    $restoreDoctorText -notmatch "schema_version=3" -or
+    $restoreDoctorText -notmatch "schema_version=4" -or
     $restoreDoctorText -notmatch "evidence_records=2") {
     throw "Restored database failed doctor validation. Output: $restoreDoctorText"
 }
@@ -316,7 +316,7 @@ $jsonlDoctor = Invoke-PrimusCommand -Label "doctor-jsonl-import" -Arguments (
 )
 $jsonlDoctorText = $jsonlDoctor.Output -join [Environment]::NewLine
 if ($jsonlDoctorText -notmatch "sqlite_integrity=ok" -or
-    $jsonlDoctorText -notmatch "schema_version=3" -or
+    $jsonlDoctorText -notmatch "schema_version=4" -or
     $jsonlDoctorText -notmatch "evidence_records=2") {
     throw "Imported JSONL database failed doctor validation. Output: $jsonlDoctorText"
 }
@@ -394,7 +394,7 @@ if ($doctorText -notmatch "sqlite_integrity=ok") {
 if ($doctorText -notmatch "fts5_integrity=ok") {
     throw "FTS5 integrity check did not report ok. Output: $doctorText"
 }
-if ($doctorText -notmatch "schema_version=3") {
+if ($doctorText -notmatch "schema_version=4") {
     throw "Schema v2 was not active. Output: $doctorText"
 }
 if ($doctorText -notmatch "evidence_records=2") {

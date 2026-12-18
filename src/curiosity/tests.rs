@@ -401,7 +401,7 @@ fn persistent_cancel_and_crash_recovery_never_auto_requeue() {
 }
 
 #[test]
-fn persistent_curiosity_round_trips_through_jsonl_v2_and_restart() {
+fn persistent_curiosity_round_trips_through_jsonl_v3_and_restart() {
     let temp = tempfile::tempdir().unwrap();
     let source_path = temp.path().join("curiosity-source.db");
     let export_path = temp.path().join("curiosity.jsonl");
@@ -427,7 +427,7 @@ fn persistent_curiosity_round_trips_through_jsonl_v2_and_restart() {
     crate::import_jsonl_database(&export_path, &imported_path).unwrap();
 
     let imported = crate::open_database(&imported_path).unwrap();
-    assert_eq!(crate::schema_version(&imported).unwrap(), 3);
+    assert_eq!(crate::schema_version(&imported).unwrap(), 4);
     let session = get_curiosity_session(&imported, "session-jsonl").unwrap().unwrap();
     assert_eq!(session.state, PersistedSessionState::Completed);
     let jobs = list_curiosity_jobs(&imported, "session-jsonl").unwrap();

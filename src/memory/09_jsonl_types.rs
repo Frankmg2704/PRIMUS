@@ -1,4 +1,4 @@
-const JSONL_FORMAT_VERSION: u32 = 2;
+const JSONL_FORMAT_VERSION: u32 = 3;
 const MAX_JSONL_FILE_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_JSONL_LINE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_JSONL_RECORDS: usize = 200_000;
@@ -21,6 +21,10 @@ struct JsonlCounts {
     curiosity_job_events: u64,
     #[serde(default)]
     curiosity_session_events: u64,
+    #[serde(default)]
+    curiosity_research_requests: u64,
+    #[serde(default)]
+    curiosity_research_request_events: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -185,6 +189,31 @@ struct JsonlCuriositySessionEvent {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct JsonlResearchRequest {
+    id: String,
+    candidate_id: String,
+    question: String,
+    rationale: String,
+    requested_at_ms: i64,
+    expires_at_ms: i64,
+    updated_at_ms: i64,
+    version: i64,
+    status: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JsonlResearchRequestEvent {
+    event_id: String,
+    request_id: String,
+    event_type: String,
+    actor: String,
+    occurred_at_ms: i64,
+    details_json: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct JsonlFooter {
     counts: JsonlCounts,
     sha256: String,
@@ -203,6 +232,8 @@ enum JsonlLine {
     CuriosityCooldown(JsonlCuriosityCooldown),
     CuriosityJobEvent(JsonlCuriosityJobEvent),
     CuriositySessionEvent(JsonlCuriositySessionEvent),
+    ResearchRequest(JsonlResearchRequest),
+    ResearchRequestEvent(JsonlResearchRequestEvent),
     AuditEvent(JsonlAuditEvent),
     Footer(JsonlFooter),
 }
@@ -219,5 +250,7 @@ struct ValidatedJsonl {
     curiosity_cooldowns: Vec<JsonlCuriosityCooldown>,
     curiosity_job_events: Vec<JsonlCuriosityJobEvent>,
     curiosity_session_events: Vec<JsonlCuriositySessionEvent>,
+    research_requests: Vec<JsonlResearchRequest>,
+    research_request_events: Vec<JsonlResearchRequestEvent>,
 }
 

@@ -4,6 +4,7 @@ pub mod reflection;
 include!("memory/01_types_and_hash.rs");
 include!("memory/09_jsonl_types.rs");
 include!("memory/10_jsonl_curiosity_validation.rs");
+include!("memory/11_jsonl_research_requests.rs");
 include!("memory/02_database_schema.rs");
 include!("memory/03_knowledge_records.rs");
 include!("memory/04_evidence_lifecycle.rs");
@@ -20,4 +21,5 @@ mod tests {
     include!("memory/tests_backup.rs");
     include!("memory/tests_jsonl_roundtrip.rs");
     include!("memory/tests_jsonl_rejection.rs");
+    include!("memory/tests_jsonl_legacy.rs");
 }

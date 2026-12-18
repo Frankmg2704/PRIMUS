@@ -110,6 +110,15 @@ fn migrate(conn: &Connection) -> Result<()> {
         migrate_v3(conn)?;
     }
 
+    let current: i64 = conn.query_row(
+        "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
+        [],
+        |row| row.get(0),
+    )?;
+    if current < 4 {
+        migrate_v4(conn)?;
+    }
+
     // Fail early if this SQLite build does not include FTS5.
     conn.query_row("SELECT count(*) FROM knowledge_fts", [], |row| {
         row.get::<_, i64>(0)
@@ -356,6 +365,84 @@ fn migrate_v3(conn: &Connection) -> Result<()> {
     tx.execute(
         "INSERT INTO schema_migrations(version, applied_at) VALUES (?1, ?2)",
         params![3, now_unix()?],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+
+fn migrate_v4(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(
+        "CREATE TABLE curiosity_research_requests (
+            id TEXT PRIMARY KEY CHECK(length(trim(id)) > 0 AND length(id) <= 128),
+            candidate_id TEXT NOT NULL CHECK(length(trim(candidate_id)) > 0 AND length(candidate_id) <= 128),
+            question TEXT NOT NULL CHECK(length(trim(question)) > 0 AND length(question) <= 2000),
+            rationale TEXT NOT NULL CHECK(length(trim(rationale)) > 0 AND length(rationale) <= 2000),
+            requested_at_ms INTEGER NOT NULL CHECK(requested_at_ms >= 0),
+            expires_at_ms INTEGER NOT NULL CHECK(expires_at_ms > requested_at_ms),
+            updated_at_ms INTEGER NOT NULL CHECK(updated_at_ms >= requested_at_ms),
+            version INTEGER NOT NULL DEFAULT 1 CHECK(version > 0),
+            status TEXT NOT NULL CHECK(status IN ('pending','supplied','declined','expired'))
+        );
+
+        CREATE TABLE curiosity_research_request_events (
+            event_id TEXT PRIMARY KEY CHECK(length(trim(event_id)) > 0 AND length(event_id) <= 128),
+            request_id TEXT NOT NULL REFERENCES curiosity_research_requests(id) ON DELETE RESTRICT,
+            event_type TEXT NOT NULL CHECK(event_type IN (
+                'request_created','request_supplied','request_declined','request_expired'
+            )),
+            actor TEXT NOT NULL CHECK(length(trim(actor)) > 0 AND length(actor) <= 128),
+            occurred_at_ms INTEGER NOT NULL CHECK(occurred_at_ms >= 0),
+            details_json TEXT NOT NULL CHECK(length(details_json) <= 16384)
+        );
+
+        CREATE INDEX idx_curiosity_research_request_status_expiry
+            ON curiosity_research_requests(status, expires_at_ms, requested_at_ms);
+        CREATE INDEX idx_curiosity_research_request_events_request_time
+            ON curiosity_research_request_events(request_id, occurred_at_ms, event_id);
+
+        CREATE TRIGGER curiosity_research_request_immutable_fields
+            BEFORE UPDATE ON curiosity_research_requests
+            WHEN NEW.id != OLD.id
+              OR NEW.candidate_id != OLD.candidate_id
+              OR NEW.question != OLD.question
+              OR NEW.rationale != OLD.rationale
+              OR NEW.requested_at_ms != OLD.requested_at_ms
+              OR NEW.expires_at_ms != OLD.expires_at_ms
+              OR OLD.status != 'pending'
+              OR NEW.status = 'pending'
+              OR NEW.version != OLD.version + 1
+              OR NEW.updated_at_ms < OLD.updated_at_ms
+            BEGIN SELECT RAISE(ABORT, 'research request fields are immutable; only one terminal transition is allowed'); END;
+
+        CREATE TRIGGER curiosity_research_request_no_delete
+            BEFORE DELETE ON curiosity_research_requests
+            BEGIN SELECT RAISE(ABORT, 'research requests are retained for audit'); END;
+
+        CREATE TRIGGER curiosity_research_request_events_no_update
+            BEFORE UPDATE ON curiosity_research_request_events
+            BEGIN SELECT RAISE(ABORT, 'research request events are append-only'); END;
+        CREATE TRIGGER curiosity_research_request_events_no_delete
+            BEFORE DELETE ON curiosity_research_request_events
+            BEGIN SELECT RAISE(ABORT, 'research request events are append-only'); END;"
+    )?;
+
+    insert_audit_event(
+        &tx,
+        AuditEvent {
+            entity_type: "schema",
+            entity_id: "4",
+            event_type: "schema_migrated",
+            actor: "migration",
+            reason: "Added durable user-mediated curiosity research requests with append-only decision history.",
+            from_value: Some("3"),
+            to_value: Some("4"),
+        },
+    )?;
+    tx.execute(
+        "INSERT INTO schema_migrations(version, applied_at) VALUES (?1, ?2)",
+        params![4, now_unix()?],
     )?;
     tx.commit()?;
     Ok(())
