@@ -636,3 +636,28 @@
         assert!(result.limit_reached);
         assert!(!result.completed);
     }
+
+    #[test]
+    fn bounded_delivery_respects_overall_deadline_before_starting_a_call() {
+        let initial = vec![ChatMessage::new("user", "Responde.")];
+        let mut calls = 0usize;
+        let result = generate_bounded_response(
+            &initial,
+            100,
+            300,
+            128,
+            Duration::ZERO,
+            |_, _| {
+                calls += 1;
+                Ok(ChatCompletion {
+                    content: "No debería generarse.".to_owned(),
+                    finish_reason: CompletionFinishReason::Stop,
+                })
+            },
+            |_, _| {},
+        ).unwrap();
+        assert_eq!(calls, 0);
+        assert!(result.limit_reached);
+        assert!(result.warning.unwrap().contains("tiempo máximo"));
+        assert!(result.answer.is_empty());
+    }
