@@ -2,7 +2,7 @@ use super::super::super::persistence_types::{PersistedJobState, PersistentComple
 use super::super::super::{CuriosityCost, CuriosityOutcome};
 use super::super::shared::{apply_cooldown, insert_job_event, load_job, load_session};
 use anyhow::{anyhow, Context, Result};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, Transaction, TransactionBehavior};
 use serde_json::json;
 
 pub fn finish_curiosity_job(
@@ -21,7 +21,7 @@ pub fn finish_curiosity_job(
         serde_json::from_str::<serde_json::Value>(value)
             .context("curiosity result must be valid JSON")?;
     }
-    let tx = conn.unchecked_transaction()?;
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let job = load_job(&tx, job_id)?.ok_or_else(|| anyhow!("curiosity job does not exist"))?;
     if job.state != PersistedJobState::Running || job.lease_token.as_deref() != Some(lease_token) {
         return Err(anyhow!("curiosity job lease is stale or no longer active"));
