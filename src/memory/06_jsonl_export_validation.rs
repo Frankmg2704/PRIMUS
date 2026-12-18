@@ -201,7 +201,10 @@ pub fn export_jsonl_database(conn: &Connection, destination: impl AsRef<Path>) -
         {
             let mut statement = tx.prepare(
                 "SELECT event_id, request_id, event_type, actor, occurred_at_ms, details_json
-                 FROM curiosity_research_request_events ORDER BY occurred_at_ms ASC, event_id ASC",
+                 FROM curiosity_research_request_events
+                 ORDER BY request_id ASC, occurred_at_ms ASC,
+                          CASE event_type WHEN 'request_created' THEN 0 ELSE 1 END ASC,
+                          event_id ASC",
             )?;
             let mut rows = statement.query([])?;
             while let Some(row) = rows.next()? {
