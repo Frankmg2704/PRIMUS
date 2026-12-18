@@ -235,6 +235,11 @@ where
         }
         let mut new_deliveries = split_response_deliveries(&content, delivery_words);
         for delivery in new_deliveries.drain(..) {
+            if cancel.load(Ordering::SeqCst) {
+                cancelled = true;
+                warning = Some("Respuesta cancelada por el usuario.".to_owned());
+                break;
+            }
             let words = count_response_words(&delivery);
             if words == 0 { continue; }
             let left = max_response_words.saturating_sub(total_words);
@@ -259,7 +264,7 @@ where
                 break;
             }
         }
-        if limit_reached {
+        if cancelled || limit_reached {
             break;
         }
         match completion.finish_reason {
