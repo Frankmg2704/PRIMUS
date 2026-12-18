@@ -138,19 +138,19 @@ def run_comparison(family: str, seed: int, count: int = 100) -> dict[str, Any]:
         for name, predictor in predictors.items()
     ]
     return {
-        "experiment": "PRIMUS-LAB-001-v0.4-baselines",
+        "experiment": "PRIMUS-LAB-001-v0.4-classifier-controls",
         "family": family,
         "seed": seed,
         "training_tasks": len(training),
         "training_eligible": len(eligible),
         "holdout_tasks": len(holdout),
         "holdout_seed": seed + 100_003,
-        "baseline_protocol": {
-            "B0": "always abstain",
-            "B1": "always attempt procedure",
-            "B2": "predict training majority class; abstain on tie",
-            "B3": "exact observed feature-vector lookup; abstain on unseen/conflicting vectors",
-            "B4": "current conservative decision tree",
+        "classifier_control_protocol": {
+            "C0": "always abstain",
+            "C1": "always attempt procedure",
+            "C2": "predict training majority class; abstain on tie",
+            "C3": "exact observed feature-vector lookup; abstain on unseen/conflicting vectors",
+            "C4": "current conservative decision tree",
         },
         "reports": reports,
         "holdout_used_for_updates": False,
