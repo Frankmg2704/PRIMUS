@@ -133,43 +133,43 @@ fn raw_to_session(raw: RawSession) -> Result<PersistedCuriositySession> {
 pub(super) fn load_job(conn: &Connection, job_id: &str) -> Result<Option<PersistedCuriosityJob>> {
     let raw = conn
         .query_row(
-        "SELECT id, session_id, parent_job_id, idempotency_key, candidate_json, score, state,
+            "SELECT id, session_id, parent_job_id, idempotency_key, candidate_json, score, state,
                 estimated_compute_units, estimated_wall_time_ms, estimated_model_calls,
                 estimated_evidence_items, actual_compute_units, actual_wall_time_ms,
                 actual_model_calls, actual_evidence_items, created_at_ms, updated_at_ms,
                 deadline_ms, lease_token, lease_expires_at_ms, cancel_requested,
                 result_json, error_code
-         FROM curiosity_jobs WHERE id = ?1",
-        [job_id],
-        |row| {
-            Ok(RawJob {
-                id: row.get(0)?,
-                session_id: row.get(1)?,
-                parent_job_id: row.get(2)?,
-                idempotency_key: row.get(3)?,
-                candidate_json: row.get(4)?,
-                score: row.get(5)?,
-                state: row.get(6)?,
-                estimated_compute_units: row.get(7)?,
-                estimated_wall_time_ms: row.get(8)?,
-                estimated_model_calls: row.get(9)?,
-                estimated_evidence_items: row.get(10)?,
-                actual_compute_units: row.get(11)?,
-                actual_wall_time_ms: row.get(12)?,
-                actual_model_calls: row.get(13)?,
-                actual_evidence_items: row.get(14)?,
-                created_at_ms: row.get(15)?,
-                updated_at_ms: row.get(16)?,
-                deadline_ms: row.get(17)?,
-                lease_token: row.get(18)?,
-                lease_expires_at_ms: row.get(19)?,
-                cancel_requested: row.get(20)?,
-                result_json: row.get(21)?,
-                error_code: row.get(22)?,
-            })
-        },
-    )
-    .optional()?;
+             FROM curiosity_jobs WHERE id = ?1",
+            [job_id],
+            |row| {
+                Ok(RawJob {
+                    id: row.get(0)?,
+                    session_id: row.get(1)?,
+                    parent_job_id: row.get(2)?,
+                    idempotency_key: row.get(3)?,
+                    candidate_json: row.get(4)?,
+                    score: row.get(5)?,
+                    state: row.get(6)?,
+                    estimated_compute_units: row.get(7)?,
+                    estimated_wall_time_ms: row.get(8)?,
+                    estimated_model_calls: row.get(9)?,
+                    estimated_evidence_items: row.get(10)?,
+                    actual_compute_units: row.get(11)?,
+                    actual_wall_time_ms: row.get(12)?,
+                    actual_model_calls: row.get(13)?,
+                    actual_evidence_items: row.get(14)?,
+                    created_at_ms: row.get(15)?,
+                    updated_at_ms: row.get(16)?,
+                    deadline_ms: row.get(17)?,
+                    lease_token: row.get(18)?,
+                    lease_expires_at_ms: row.get(19)?,
+                    cancel_requested: row.get(20)?,
+                    result_json: row.get(21)?,
+                    error_code: row.get(22)?,
+                })
+            },
+        )
+        .optional()?;
     raw.map(raw_to_job).transpose()
 }
 
