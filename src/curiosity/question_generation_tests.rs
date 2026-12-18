@@ -1,7 +1,11 @@
     use super::*;
     use crate::{
-        add_record, open_database, reflection::ReflectionProposalKind, CandidateOrigin,
-        CuriosityCandidate, CuriosityCost, PersistedCuriosityJob, PersistedJobState,
+        add_record, open_database,
+        curiosity::{
+            CandidateOrigin, CuriosityCandidate, CuriosityCost, PersistedCuriosityJob,
+            PersistedJobState,
+        },
+        reflection::{ReflectionProposal, ReflectionProposalKind},
     };
     use tempfile::tempdir;
 
