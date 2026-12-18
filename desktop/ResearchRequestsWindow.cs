@@ -52,6 +52,7 @@ internal sealed class ResearchRequestsWindow : Form
         responsePanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         responsePanel.Controls.Add(new Label { Text = "Respuesta del usuario (se conserva como NO VERIFICADA):", AutoSize = true }, 0, 0);
         response.Multiline = true;
+        response.MaxLength = 5000;
         response.Dock = DockStyle.Fill;
         response.ScrollBars = ScrollBars.Vertical;
         responsePanel.Controls.Add(response, 0, 1);
