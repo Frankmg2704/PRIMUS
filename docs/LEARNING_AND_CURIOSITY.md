@@ -51,7 +51,7 @@ The request-only boundary is now represented by an initial `ResearchRequest` mod
 
 The Qwen chat adapter now has a tested conversational-recall path:
 - Every user/assistant exchange is persisted as a provisional, unverified `episode` in SQLite by the Rust backend. The model does not write to SQLite directly; retrieved episodes are supplied in its context.
-- Explicit remember/save commands are handled deterministically before model inference: Rust extracts the user-supplied value, writes the full exchange as a provisional episode, and confirms the exact value only after SQLite returns success. A failed insert produces an explicit failure message; Qwen cannot falsely claim it saved something.
+- Leading explicit remember commands such as “recuerda”, “memoriza”, “no olvides”, “ten presente”, “acuérdate”, “registra”, “anota” and “apunta” are handled deterministically before model inference: Rust extracts the user-supplied value, writes the full exchange as a provisional episode, and confirms the exact value only after SQLite returns success. A failed insert produces an explicit failure message; Qwen cannot falsely claim it saved something. File-operation requests such as “guarda el archivo” are deliberately not treated as memory commands.
 - Recall questions (“¿Recuerdas...?”) are not treated as save commands. Qwen remains responsible for interpreting retrieved prior discussions and answering semantic follow-ups.
 - Retrieval searches prior episodes through FTS5, prioritizes exact alphanumeric identifiers, and searches meaningful terms individually so one unhelpful word does not hide an older matching topic.
 - Explicit referential questions such as “¿Eso ya lo hablamos?” receive up to the three most recent episodes.
