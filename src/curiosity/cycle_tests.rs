@@ -198,3 +198,85 @@ fn cycle_requires_an_active_session_and_a_model_free_worker_estimate() {
     short_lease.worker.lease_duration_ms = 1_000;
     assert!(short_lease.validate().is_err());
 }
+
+
+#[test]
+fn recent_job_history_is_newest_first_and_hard_bounded() {
+    use crate::open_database;
+    use crate::curiosity::{
+        create_curiosity_session, enqueue_curiosity_job, list_recent_curiosity_jobs,
+        CandidateOrigin, CuriosityBudget, CuriosityCandidate, CuriosityCost, CuriosityPolicy,
+        CuriositySessionConfig,
+    };
+    use tempfile::tempdir;
+
+    let directory = tempdir().unwrap();
+    let conn = open_database(directory.path().join("recent-curiosity-jobs.db")).unwrap();
+    let scheduler_policy = CuriosityPolicy {
+        minimum_score: -1.0,
+        cooldown_ms: 0,
+        max_queue: 10,
+        max_jobs_per_session: 10,
+        max_depth: 1,
+    };
+    create_curiosity_session(
+        &conn,
+        &CuriositySessionConfig {
+            id: "recent-session".to_owned(),
+            created_at_ms: 10,
+            budget: CuriosityBudget::new(CuriosityCost {
+                compute_units: 100,
+                wall_time_ms: 60_000,
+                model_calls: 0,
+                evidence_items: 10,
+            }),
+            policy: scheduler_policy,
+            policy_version: 1,
+            max_queue: 10,
+            max_jobs: 10,
+            max_depth: 1,
+        },
+    )
+    .unwrap();
+
+    for index in 0..3 {
+        let now_ms = 20 + index;
+        let candidate = CuriosityCandidate {
+            id: format!("recent-candidate-{index}"),
+            dedupe_key: format!("recent-key-{index}"),
+            question: format!("Find local SQLite evidence for item {index}."),
+            origin: CandidateOrigin::BlockingUnknown,
+            relevance: 0.9,
+            uncertainty: 0.9,
+            expected_learning_progress: 0.9,
+            success_probability: 0.9,
+            risk: 0.1,
+            interruption_cost: 0.1,
+            user_priority: 2,
+            depth: 1,
+            created_at_ms: now_ms,
+            deadline_ms: 10_000,
+            estimated_cost: CuriosityCost {
+                compute_units: 10,
+                wall_time_ms: 30_000,
+                model_calls: 0,
+                evidence_items: 3,
+            },
+        };
+        enqueue_curiosity_job(
+            &conn,
+            "recent-session",
+            &format!("recent-idem-{index}"),
+            candidate,
+            now_ms,
+        )
+        .unwrap();
+    }
+
+    let recent = list_recent_curiosity_jobs(&conn, "recent-session", 2).unwrap();
+    assert_eq!(recent.len(), 2);
+    assert_eq!(recent[0].candidate.id, "recent-candidate-2");
+    assert_eq!(recent[1].candidate.id, "recent-candidate-1");
+    assert!(list_recent_curiosity_jobs(&conn, "recent-session", 0).is_err());
+    assert!(list_recent_curiosity_jobs(&conn, "recent-session", 1_001).is_err());
+}
