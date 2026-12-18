@@ -16,6 +16,8 @@ For each family/seed pair:
 
 The experiment is six independent family/seed comparisons, not a pooled score that could conceal a weak family.
 
+Each generated task also carries a unique, high-cardinality `context_nonce` that is observable but irrelevant to applicability. It is included in the full feature vector so exact lookup must abstain on unseen holdout contexts, while a rule learner should ignore it because it has no repeated support. This tests abstraction beyond memorizing complete feature tuples.
+
 ## Predeclared classifier controls (separate from the original v0.3 B0–B4)
 
 | ID | Baseline | Expected purpose |
