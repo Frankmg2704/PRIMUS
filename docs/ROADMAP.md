@@ -73,7 +73,7 @@
 
 **Scoped simulator exit criterion met:** retained experience improved recovery in all three seeds with no paired regression in order flow. This does not establish generalization beyond the declared simulator or autonomous procedure discovery.
 ## Phase 4 — Curiosity and reflection
-**Status:** The bounded scheduler, durable curiosity sessions/jobs, read-only reflection proposals, deterministic question generation (PR #18), and durable request-only user handoff are present in `develop`. PR #11 added SQLite schema v4, append-only decision events, backup/restore and JSONL v3 compatibility. CLI commands and the Windows desktop request queue support bounded user responses stored as untrusted append-only history. Manual interactive Windows acceptance remains open. No autonomous research worker is implemented.
+**Status:** The bounded scheduler, durable curiosity sessions/jobs, read-only reflection proposals, deterministic question generation (PR #18), bounded local evidence retrieval (PR #19), and persistent local research worker (PR #20) are integrated into `develop`. PR #11 added SQLite schema v4, append-only decision events, backup/restore and JSONL v3 compatibility. The worker leases at most one job per call, enforces resource caps, polls persisted cancellation, preserves evidence provenance, and stores reports as explicitly ineligible for knowledge promotion. External research, model calls, background polling, and automatic retries remain disabled. Manual desktop acceptance remains open.
 
 - [x] Add a bounded candidate queue, expected-value scoring, duplicate suppression, cooldowns, queue/depth/deadline/session limits, multi-dimensional budget reservation, pause/resume and cooperative cancellation.
 - [x] Compare the scheduler against FIFO, deterministic-random, uncertainty-only and user-priority-first over 100 synthetic seeds; it beat the strongest baseline in 100/100 seeds. See [benchmark protocol and results](CURIOSITY_RANKING_BENCHMARK.md).
@@ -84,7 +84,10 @@
 - [x] Add a CLI/desktop queue for pending user requests and a bounded response-intake action. Supplied text remains explicitly untrusted and separate from curated evidence until reviewed.
 - [ ] Complete manual interactive Windows acceptance of the request queue and response handoff.
 - [x] Generate bounded deterministic candidate questions from evidence gaps, contradictions, stale claims, procedure uncertainty and repeated explicit failures (PR #18; integrated into `develop`).
-- [ ] Implement bounded research workers with explicit capability/permission gates; local-only evidence first, network/model disabled by default.
+- [x] Implement bounded local evidence retrieval over SQLite/FTS5 with provenance, trust-zone preservation, output limits and truncation reporting (PR #19).
+- [x] Execute persisted local research jobs with atomic leases, cancellation checkpoints, budget reconciliation and reports explicitly ineligible for knowledge promotion (PR #20).
+- [ ] Orchestrate reflection → deterministic question generation → idempotent enqueue → one local worker execution under an explicit host/session trigger; no background loop by default.
+- [ ] Design optional external-source adapters behind explicit capability/permission gates; network and model access remain disabled by default.
 - [ ] Implement resumable reflection/consolidation with evidence-gated proposals.
 - [ ] Measure useful discoveries per CPU-second and per model call, and test no-progress/runaway conditions.
 
