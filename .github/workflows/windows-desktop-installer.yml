@@ -166,7 +166,7 @@ jobs:
             }
           }
           if ($chatExit -ne 0) { throw "Qwen chat exited with code $chatExit. $chatText" }
-          if ($chatText -notmatch "PRIMUS>\\s*\\S") { throw "The model did not return non-empty assistant content. $chatText" }
+          if ($chatText -notmatch 'PRIMUS>\s*\S') { throw "The model did not return non-empty assistant content. $chatText" }
           $searchOutput = @(& $exe --db $db search MEMORYPROBE2026 2>&1 | ForEach-Object { [string]$_ })
           if ($LASTEXITCODE -ne 0) { throw "Persistent episode search failed." }
           $searchText = $searchOutput -join "`n"
