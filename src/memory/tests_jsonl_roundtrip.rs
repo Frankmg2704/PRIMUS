@@ -344,7 +344,6 @@ fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v3() {
         serde_json::from_str(lines.last().unwrap()).unwrap();
     header["format_version"] = serde_json::json!(1);
     header["schema_version"] = serde_json::json!(2);
-    footer["schema_version"] = serde_json::json!(2);
     for key in [
         "curiosity_sessions",
         "curiosity_jobs",
@@ -359,7 +358,8 @@ fn legacy_jsonl_v1_schema_v2_imports_into_current_schema_v3() {
     footer["counts"]["schema_migrations"] = serde_json::json!(2);
 
     let mut middle = Vec::new();
-    for line in lines.drain(1..lines.len() - 1) {
+    let footer_index = lines.len() - 1;
+    for line in lines.drain(1..footer_index) {
         let value: serde_json::Value = serde_json::from_str(&line).unwrap();
         if value["type"] == "schema_migration" && value["version"] == 3 {
             continue;
