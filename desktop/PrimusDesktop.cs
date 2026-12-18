@@ -4,7 +4,6 @@ using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-
 internal static class Program
 {
     [STAThread]
@@ -12,7 +11,6 @@ internal static class Program
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-
         if (Array.Exists(args, a => String.Equals(
             a, "--smoke-test", StringComparison.OrdinalIgnoreCase)))
         {
@@ -31,12 +29,10 @@ internal static class Program
                 return 1;
             }
         }
-
         Application.Run(new MainWindow());
         return 0;
     }
 }
-
 internal sealed class MainWindow : Form
 {
     private readonly string dataDir = Path.Combine(
@@ -56,24 +52,20 @@ internal sealed class MainWindow : Form
     private Process chat;
     private bool closing;
     private bool modelReady;
-
     public MainWindow()
     {
         modelDir = Path.Combine(dataDir, "models");
         Directory.CreateDirectory(dataDir);
         Directory.CreateDirectory(modelDir);
-
         Text = "PRIMUS";
         MinimumSize = new Size(720, 520);
         Size = new Size(900, 680);
         StartPosition = FormStartPosition.CenterScreen;
-
         BuildUi();
         LoadSettings();
         RefreshModels();
         FormClosing += OnClosing;
     }
-
     private void BuildUi()
     {
         var root = new TableLayoutPanel
@@ -89,7 +81,6 @@ internal sealed class MainWindow : Form
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         Controls.Add(root);
-
         var toolbar = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -102,11 +93,9 @@ internal sealed class MainWindow : Form
             AutoSize = true,
             Margin = new Padding(3, 9, 3, 3)
         });
-
         models.Width = 300;
         models.DropDownStyle = ComboBoxStyle.DropDownList;
         toolbar.Controls.Add(models);
-
         var openFolder = new Button { Text = "Abrir modelos", AutoSize = true };
         openFolder.Click += delegate
         {
@@ -114,12 +103,10 @@ internal sealed class MainWindow : Form
             Process.Start("explorer.exe", modelDir);
         };
         toolbar.Controls.Add(openFolder);
-
         refresh.Text = "Actualizar";
         refresh.AutoSize = true;
         refresh.Click += delegate { RefreshModels(); };
         toolbar.Controls.Add(refresh);
-
         toolbar.Controls.Add(new Label
         {
             Text = "Hilos:",
@@ -130,7 +117,6 @@ internal sealed class MainWindow : Form
         threads.Maximum = 4;
         threads.Width = 48;
         toolbar.Controls.Add(threads);
-
         toolbar.Controls.Add(new Label
         {
             Text = "Contexto:",
@@ -142,13 +128,11 @@ internal sealed class MainWindow : Form
         context.Increment = 512;
         context.Width = 72;
         toolbar.Controls.Add(context);
-
         start.Text = "Iniciar modelo";
         start.AutoSize = true;
         start.Click += async delegate { await StartChat(); };
         toolbar.Controls.Add(start);
         root.Controls.Add(toolbar, 0, 0);
-
         transcript.Dock = DockStyle.Fill;
         transcript.Multiline = true;
         transcript.ReadOnly = true;
@@ -156,7 +140,6 @@ internal sealed class MainWindow : Form
         transcript.Font = new Font("Segoe UI", 10);
         transcript.BackColor = Color.White;
         root.Controls.Add(transcript, 0, 1);
-
         var entry = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -165,7 +148,6 @@ internal sealed class MainWindow : Form
         };
         entry.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         entry.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-
         message.Dock = DockStyle.Fill;
         message.Multiline = true;
         message.Height = 58;
@@ -178,14 +160,12 @@ internal sealed class MainWindow : Form
             }
         };
         entry.Controls.Add(message, 0, 0);
-
         send.Text = "Enviar";
         send.Width = 90;
         send.Height = 58;
         send.Click += delegate { SendMessage(); };
         entry.Controls.Add(send, 1, 0);
         root.Controls.Add(entry, 0, 2);
-
         var activityRow = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -196,7 +176,6 @@ internal sealed class MainWindow : Form
         status.AutoSize = true;
         status.Margin = new Padding(2, 7, 12, 3);
         activityRow.Controls.Add(status);
-
         activity.Width = 170;
         activity.Height = 18;
         activity.Style = ProgressBarStyle.Marquee;
@@ -204,7 +183,6 @@ internal sealed class MainWindow : Form
         activity.Visible = false;
         activityRow.Controls.Add(activity);
         root.Controls.Add(activityRow, 0, 3);
-
         root.Controls.Add(new Label
         {
             Text = "IA local · CPU · Tus conversaciones permanecen en este equipo.",
@@ -212,11 +190,9 @@ internal sealed class MainWindow : Form
             ForeColor = Color.DimGray,
             Padding = new Padding(2, 8, 2, 0)
         }, 0, 4);
-
         SetChatEnabled(false);
         SetGenerating(false);
     }
-
     private void LoadSettings()
     {
         threads.Value = 2;
@@ -224,21 +200,18 @@ internal sealed class MainWindow : Form
         string file = Path.Combine(dataDir, "desktop.conf");
         if (!File.Exists(file))
             return;
-
         foreach (string line in File.ReadAllLines(file))
         {
             string[] parts = line.Split(new[] { '=' }, 2);
             decimal value;
             if (parts.Length != 2 || !Decimal.TryParse(parts[1], out value))
                 continue;
-
             if (parts[0] == "threads")
                 threads.Value = Math.Max(1, Math.Min(4, value));
             if (parts[0] == "context")
                 context.Value = Math.Max(512, Math.Min(8192, value));
         }
     }
-
     private void SaveSettings()
     {
         File.WriteAllLines(Path.Combine(dataDir, "desktop.conf"), new[]
@@ -247,13 +220,11 @@ internal sealed class MainWindow : Form
             "context=" + context.Value
         });
     }
-
     private static string QuoteArgument(string value)
     {
         var result = new System.Text.StringBuilder();
         result.Append('"');
         int backslashes = 0;
-
         foreach (char character in value)
         {
             if (character == '\\')
@@ -261,34 +232,27 @@ internal sealed class MainWindow : Form
                 backslashes++;
                 continue;
             }
-
             if (character == '"')
                 result.Append('\\', backslashes * 2 + 1);
             else
                 result.Append('\\', backslashes);
-
             result.Append(character);
             backslashes = 0;
         }
-
         result.Append('\\', backslashes * 2);
         result.Append('"');
         return result.ToString();
     }
-
     private void RefreshModels()
     {
         string selected = models.SelectedItem as string;
         models.Items.Clear();
-
         foreach (string file in Directory.GetFiles(modelDir, "*.gguf"))
             models.Items.Add(file);
-
         if (selected != null && models.Items.Contains(selected))
             models.SelectedItem = selected;
         else if (models.Items.Count > 0)
             models.SelectedIndex = 0;
-
         if (models.Items.Count == 0)
         {
             Append("Copia el modelo .gguf en: " + modelDir + Environment.NewLine);
@@ -299,12 +263,10 @@ internal sealed class MainWindow : Form
             SetStatus("Modelo detectado. Listo para iniciar.", false);
         }
     }
-
     private async Task StartChat()
     {
         if (chat != null && !chat.HasExited)
             return;
-
         RefreshModels();
         if (models.SelectedItem == null)
         {
@@ -313,7 +275,6 @@ internal sealed class MainWindow : Form
                 "PRIMUS");
             return;
         }
-
         string appDir = AppDomain.CurrentDomain.BaseDirectory;
         string core = Path.Combine(appDir, "primus-core.exe");
         string server = Path.Combine(appDir, "llama-server.exe");
@@ -322,7 +283,6 @@ internal sealed class MainWindow : Form
             MessageBox.Show("Faltan archivos del motor. Reinstala PRIMUS.", "PRIMUS");
             return;
         }
-
         SaveSettings();
         var info = new ProcessStartInfo(core)
         {
@@ -339,7 +299,6 @@ internal sealed class MainWindow : Form
             " --threads " + threads.Value +
             " --context " + context.Value;
         info.EnvironmentVariables["PRIMUS_DESKTOP_EVENTS"] = "1";
-
         chat = new Process { StartInfo = info, EnableRaisingEvents = true };
         try
         {
@@ -360,7 +319,6 @@ internal sealed class MainWindow : Form
             SetChatEnabled(false);
         }
     }
-
     private async void ReadOutput(Process process)
     {
         try
@@ -370,7 +328,6 @@ internal sealed class MainWindow : Form
             {
                 if (closing || IsDisposed)
                     break;
-
                 if (line.Contains("[PRIMUS_EVENT:MODEL_READY]"))
                 {
                     SetChatEnabled(true);
@@ -389,7 +346,6 @@ internal sealed class MainWindow : Form
                     SetStatus("Modelo listo. Ya puedes conversar.", false);
                     continue;
                 }
-
                 if (line.StartsWith("Tú> "))
                     line = line.Substring(4);
                 if (line.StartsWith("PRIMUS> "))
@@ -402,12 +358,10 @@ internal sealed class MainWindow : Form
             if (!closing && !IsDisposed)
                 Append("Error leyendo salida: " + error.Message + Environment.NewLine);
         }
-
         if (!closing && !IsDisposed)
         {
             try { process.WaitForExit(2000); }
             catch (InvalidOperationException) { }
-
             SetChatEnabled(false);
             SetGenerating(false);
             SetStatus(process.HasExited && process.ExitCode == 0
@@ -416,7 +370,6 @@ internal sealed class MainWindow : Form
             Append(Environment.NewLine + "Sesión finalizada." + Environment.NewLine);
         }
     }
-
     private async void ReadErrors(Process process)
     {
         try
@@ -427,13 +380,11 @@ internal sealed class MainWindow : Form
         }
         catch (Exception) { }
     }
-
     private void SendMessage()
     {
         if (!modelReady || chat == null || chat.HasExited ||
             String.IsNullOrWhiteSpace(message.Text))
             return;
-
         try
         {
             string prompt = message.Text.Trim();
@@ -451,7 +402,6 @@ internal sealed class MainWindow : Form
             Append("Error enviando mensaje: " + error.Message + Environment.NewLine);
         }
     }
-
     private void Append(string value)
     {
         if (IsDisposed || !IsHandleCreated)
@@ -464,7 +414,6 @@ internal sealed class MainWindow : Form
         }
         transcript.AppendText(value);
     }
-
     private void SetStatus(string value, bool busy)
     {
         if (IsDisposed)
@@ -472,13 +421,11 @@ internal sealed class MainWindow : Form
         status.Text = value;
         activity.Visible = busy;
     }
-
     private void SetGenerating(bool busy)
     {
         send.Enabled = modelReady && !busy;
         message.Enabled = modelReady && !busy;
     }
-
     private void SetChatEnabled(bool active)
     {
         start.Enabled = !active;
@@ -489,7 +436,6 @@ internal sealed class MainWindow : Form
         modelReady = active;
         SetGenerating(false);
     }
-
     private void OnClosing(object sender, FormClosingEventArgs args)
     {
         closing = true;
@@ -497,7 +443,6 @@ internal sealed class MainWindow : Form
         {
             if (chat == null || chat.HasExited)
                 return;
-
             chat.StandardInput.WriteLine("/salir");
             chat.StandardInput.Close();
             if (!chat.WaitForExit(5000))
