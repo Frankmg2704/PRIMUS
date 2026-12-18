@@ -144,3 +144,20 @@ fn build_fts_query(query: &str) -> Option<String> {
     }
 }
 
+
+
+/// Lists active records for bounded maintenance/review jobs, including
+/// candidate and contested records that answer retrieval intentionally hides.
+pub fn list_records_for_review(conn: &Connection, limit: usize) -> Result<Vec<KnowledgeRecord>> {
+    let mut statement = conn.prepare(
+        "SELECT id, kind, text, status, source, created_at, supersedes_id,
+                support_state, lifecycle_state, legacy_status
+         FROM knowledge
+         WHERE lifecycle_state = 'active'
+         ORDER BY created_at DESC, id ASC
+         LIMIT ?1",
+    )?;
+    let rows = statement.query_map([limit.min(500) as i64], row_to_record)?;
+    rows.collect::<rusqlite::Result<Vec<_>>>()
+        .context("listing active records for review")
+}
