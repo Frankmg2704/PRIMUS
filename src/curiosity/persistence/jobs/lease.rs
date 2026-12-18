@@ -155,7 +155,7 @@ pub fn lease_next_curiosity_job(
         }),
     )?;
     tx.commit()?;
-    load_job(conn, &job.id).map(|job| job)
+    load_job(conn, &job.id)
 }
 
 fn reject_queued_jobs(
