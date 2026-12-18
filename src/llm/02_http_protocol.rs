@@ -100,33 +100,44 @@ fn decode_chunked(mut input: &[u8]) -> Result<Vec<u8>> {
     Ok(output)
 }
 
-fn extract_assistant_content(response: &[u8]) -> Result<String> {
+fn extract_chat_completion(response: &[u8]) -> Result<ChatCompletion> {
     let value: Value =
         serde_json::from_slice(response).context("parsing llama.cpp chat-completion JSON")?;
     let content = value
         .pointer("/choices/0/message/content")
         .ok_or_else(|| anyhow!("llama.cpp returned no assistant message: {}", value))?;
 
-    if let Some(text) = content.as_str() {
-        let answer = text.trim();
-        if answer.is_empty() {
-            return Err(anyhow!("llama.cpp returned an empty assistant response"));
-        }
-        return Ok(answer.to_owned());
-    }
-    if let Some(parts) = content.as_array() {
-        let joined = parts
+    let answer = if let Some(text) = content.as_str() {
+        text.trim().to_owned()
+    } else if let Some(parts) = content.as_array() {
+        parts
             .iter()
             .filter_map(|part| part.get("text").and_then(Value::as_str))
             .collect::<Vec<_>>()
-            .join("");
-        if !joined.trim().is_empty() {
-            return Ok(joined.trim().to_owned());
-        }
-        return Err(anyhow!("llama.cpp returned empty assistant content parts"));
+            .join("")
+            .trim()
+            .to_owned()
+    } else {
+        return Err(anyhow!(
+            "llama.cpp returned assistant content in an unsupported format"
+        ));
+    };
+    if answer.is_empty() {
+        return Err(anyhow!("llama.cpp returned an empty assistant response"));
     }
-    Err(anyhow!(
-        "llama.cpp returned assistant content in an unsupported format"
-    ))
+
+    let finish_reason = match value
+        .pointer("/choices/0/finish_reason")
+        .and_then(Value::as_str)
+    {
+        Some("stop") => CompletionFinishReason::Stop,
+        Some("length") => CompletionFinishReason::Length,
+        _ => CompletionFinishReason::Unknown,
+    };
+    Ok(ChatCompletion { content: answer, finish_reason })
+}
+
+fn extract_assistant_content(response: &[u8]) -> Result<String> {
+    extract_chat_completion(response).map(|completion| completion.content)
 }
 
