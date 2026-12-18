@@ -296,6 +296,27 @@ fn migrate_v3(conn: &Connection) -> Result<()> {
         CREATE UNIQUE INDEX idx_curiosity_active_dedupe
             ON curiosity_jobs(session_id, dedupe_key)
             WHERE state IN ('queued','running');
+        CREATE TRIGGER curiosity_queue_capacity_insert
+            BEFORE INSERT ON curiosity_jobs
+            WHEN NEW.state = 'queued'
+             AND (
+                SELECT COUNT(*) FROM curiosity_jobs
+                WHERE session_id = NEW.session_id AND state = 'queued'
+             ) >= (
+                SELECT max_queue FROM curiosity_sessions WHERE id = NEW.session_id
+             )
+            BEGIN SELECT RAISE(ABORT, 'curiosity queue capacity reached'); END;
+        CREATE TRIGGER curiosity_queue_capacity_update
+            BEFORE UPDATE OF state ON curiosity_jobs
+            WHEN NEW.state = 'queued' AND OLD.state != 'queued'
+             AND (
+                SELECT COUNT(*) FROM curiosity_jobs
+                WHERE session_id = NEW.session_id AND state = 'queued'
+             ) >= (
+                SELECT max_queue FROM curiosity_sessions WHERE id = NEW.session_id
+             )
+            BEGIN SELECT RAISE(ABORT, 'curiosity queue capacity reached'); END;
+
         CREATE INDEX idx_curiosity_jobs_session_state
             ON curiosity_jobs(session_id, state, score DESC, created_at_ms ASC);
         CREATE INDEX idx_curiosity_jobs_deadline
