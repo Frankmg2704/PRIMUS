@@ -232,7 +232,17 @@ pub struct CuriosityResult {
     pub score: f64,
     pub actual_cost: CuriosityCost,
     pub over_budget: bool,
+    pub deadline_exceeded: bool,
     pub completed_at_ms: u64,
+}
+
+impl CuriosityResult {
+    /// Only a useful, in-budget, on-time result may be considered for knowledge commit.
+    pub fn is_eligible_for_commit(&self) -> bool {
+        self.outcome == CuriosityOutcome::UsefulResult
+            && !self.over_budget
+            && !self.deadline_exceeded
+    }
 }
 
 #[derive(Clone, Debug, Default)]
