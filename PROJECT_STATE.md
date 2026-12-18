@@ -23,8 +23,10 @@
 - Explicit referential questions such as “¿Eso ya lo hablamos?” receive up to the three most recent episodes.
 - If an ordinary question has no lexical episode match, the backend supplies at most two recent episodes as low-confidence candidates. Qwen is told to use them only when meaningfully relevant and not to force a connection.
 - If lexical retrieval does find an older related episode, unrelated recent candidates are not added.
-- The system prompt now describes backend-managed persistence and asks Qwen to acknowledge earlier discussion, repeat user-supplied names/codes, and distinguish recall from factual verification.
-- Regression tests cover same-session retrieval, previous-conversation recall, referential follow-up, older-topic lookup after unrelated turns, SQLite reopen, and no-shared-term paraphrase fallback.
+- Explicit user commands such as “recuerda”, “memoriza”, “guarda”, “registra” and “anota” are handled deterministically by the Rust backend. It extracts the supplied value, stores the complete turn as a provisional episode, and confirms the exact value only when SQLite reports a successful insert. Qwen is bypassed for this acknowledgement; recall and topic interpretation remain model-assisted.
+- Recall questions such as “¿Recuerdas...?” and explicit references to a previous conversation stay on the normal retrieval path rather than being misclassified as save requests.
+- The system prompt describes backend-managed persistence and asks Qwen to acknowledge earlier discussion, repeat user-supplied names/codes, and distinguish recall from factual verification.
+- Regression tests cover explicit remember-command capture, recall-question false-positive protection, successful SQLite persistence, same-session retrieval, previous-conversation recall, referential follow-up, older-topic lookup after unrelated turns, SQLite reopen, and no-shared-term paraphrase fallback.
 
 ### Curiosity boundary
 
@@ -40,13 +42,15 @@
 
 ### Validation evidence — integration candidate
 
-- **Validated code commit:**  f34d6e5dc94726066256895c3fbb38d584ccd8bfe19a393dace1cc5effd36814 on integration/develop-desktop-memory.
-- **Rust CI run 50331297962 — success:** formatting, all Rust tests, Clippy with warnings denied, release build, Windows CLI smoke/benchmark, LAB-001 simulator tests and smoke pilot, and report/CLI artifacts.
-- **Windows installer run 50331297943 — success:** Rust gate, desktop GUI build/smoke, llama.cpp CPU payload, Inno Setup compile, silent install/launch/uninstall, and installer upload.
-- **Real Qwen cross-session paraphrase test — success:** a first chat process is explicitly asked to memorize NARANJA-731, then exits. A fresh second process opens the same SQLite database and is asked “¿Cómo bautizamos esa pieza?” without repeating the original search terms. Qwen returned the exact marker. The database doctor reported schema_version=3, sqlite_integrity=ok, and fts5_integrity=ok. Qwen run produced inference-log artifact ID 17241324015.
-- **Windows installer artifact:** primus-windows-desktop-installer, artifact ID 17241369036, approximately 14.23 MB; available from workflow run https://github.com/Frankmg2704/PRIMUS/actions/runs/50331297943.
-- **Integration PR:** PR #8, targets develop. The code validation above is green; docs/checkpoint updates after the validated code commit are documentation-only. main remains untouched.
-- **Not yet verified on the user's actual PC:** changing context/threads after pressing Detener modelo, GUI behavior during an active generation, persistence in the packaged application across full close/reopen, and resource usage on the i3/16 GB system and the older i3/8 GB system.
+- **Current code/CI head:** ba9492d51abbb58db32b53358c33e06379647e3d90c457bfe0e47c190c08f853 on integration/develop-desktop-memory.
+- **Rust CI run 50333585351 — success:** format, all Rust tests (including deterministic memory-command capture and retrieval tests), Clippy with warnings denied, release build, Windows CLI smoke/benchmark, LAB-001 simulator tests and smoke pilot.
+- **Rust PR validation run 50333594555 — success** on the same head.
+- **Windows installer job, run 50333594532 — success:** Rust gate, desktop GUI build/smoke, pinned llama.cpp CPU payload, Inno Setup compile, silent install/launch/uninstall, and installer upload.
+- **Real Qwen memory test:** in push run 50333585406, the real-inference step completed successfully. First session used the deterministic Rust capture path and confirmed the stored marker; a fresh second process reopened the same SQLite DB and Qwen answered the no-shared-terms paraphrase “¿Cómo bautizamos esa pieza?” with NARANJA-731. Logs report REAL QWEN FIRST SESSION: PASS, REAL QWEN CROSS-SESSION RECALL: PASS, sqlite_integrity=ok, and fts5_integrity=ok. The Qwen step and its log-artifact upload passed, although the overall workflow job was later marked cancelled during run cleanup; do not describe the entire run as green.
+- **Installer artifact:** primus-windows-desktop-installer, artifact ID 17242359042, 14,234,359 bytes; generated by the successful installer job in workflow run https://github.com/Frankmg2704/PRIMUS/actions/runs/50333594532.
+- **Qwen inference log artifact:** 17243822277; its step log confirms both session checks and SQLite/FTS5 integrity.
+- **Integration PR:** PR #8, targets develop. main remains untouched.
+- **Not yet verified on the user's actual PC:** changing context/threads after pressing Detener modelo, GUI behavior during an active generation, persistence in the packaged application across a full close/reopen, and CPU/RAM performance on the i3/16 GB system and the older i3/8 GB system.
 
 ### Next actions
 
