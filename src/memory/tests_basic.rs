@@ -348,7 +348,7 @@
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(migration_events, 2);
+        assert_eq!(migration_events, 3);
     }
 
     #[test]
