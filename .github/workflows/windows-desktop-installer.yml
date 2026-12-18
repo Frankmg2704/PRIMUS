@@ -144,6 +144,7 @@ jobs:
       - name: Download and validate Qwen3.5 GGUF
         shell: pwsh
         run: .\scripts\download-qwen35-model.ps1 -Destination (Join-Path $env:RUNNER_TEMP "qwen-model")
+# [qwen-inference] Keep the real-model integration test enabled for this validation commit.
       - name: Run real inference and verify cross-session recall
         shell: pwsh
         run: |
